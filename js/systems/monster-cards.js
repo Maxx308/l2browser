@@ -53,9 +53,6 @@ function renderMonsters() {
 //  tiles    «Плитки»  — компьютер: сетка 3×2 горизонтальных карточек;
 //                       телефон: плитки-картинки 2×3, нажал — та же шторка.
 //
-//  Пока в локациях по 5 тварей, шестое место — заглушка «Скоро» (HUNT_SLOTS_PER_LOC):
-//  сетки 6 → 3+3 → 2+2+2 получаются ровными. Заглушка — только картинка: в списки
-//  монстров она не попадает, бой с ней не начать. Появится 6-я тварь — заглушка уйдёт сама.
 //  Что листается и что шторка, решает monsters.css; здесь это читается из стилей.
 // ========================================================
 const HUNT_VARIANTS = ['normal', 'ancient', 'bloody'];
@@ -64,7 +61,6 @@ const HUNT_LAYOUTS = ['row', 'showcase', 'tiles'];
 const HUNT_LAYOUT_NAMES = { row: 'Ряд', showcase: 'Витрина', tiles: 'Плитки' };
 const HUNT_LAYOUT_CLASS = { row: 'slot-grid', showcase: 'hunt-showcase', tiles: 'hunt-tiles' };
 const HUNT_LAYOUT_KEY = 'l2browser_hunt_layout';
-const HUNT_SLOTS_PER_LOC = 6;
 // slots — карточки текущей локации, current — выбранная (по центру ленты / в витрине),
 // focus[локация] — id монстра, на котором остановились (после боя раскладка не прыгает в начало).
 const HUNT_ROW = { slots: [], current: 0, focus: {} };
@@ -140,9 +136,6 @@ function renderHuntLayout(grid, list, fromMine, layout) {
   strip.style.display = go.style.display = (isRow && list.length) ? '' : 'none';
 
   HUNT_ROW.slots = list.map(t => buildMonsterSlot(t, fromMine, layout));
-  if (list.length) {
-    for (let k = list.length; k < HUNT_SLOTS_PER_LOC; k++) HUNT_ROW.slots.push(buildStubSlot(layout));
-  }
 
   if (isRow) {
     HUNT_ROW.slots.forEach(s => { grid.appendChild(s.el); strip.appendChild(s.pick); });
@@ -178,8 +171,8 @@ function renderHuntLayout(grid, list, fromMine, layout) {
   // С какой карточки начать: где остановились → последняя цель охоты → первая.
   const loc = state.player.currentLocation;
   const last = state.battle.lastTarget && state.battle.lastTarget.id;
-  let start = HUNT_ROW.slots.findIndex(s => !s.stub && s.template.id === HUNT_ROW.focus[loc]);
-  if (start < 0) start = HUNT_ROW.slots.findIndex(s => !s.stub && s.template.id === last);
+  let start = HUNT_ROW.slots.findIndex(s => s.template.id === HUNT_ROW.focus[loc]);
+  if (start < 0) start = HUNT_ROW.slots.findIndex(s => s.template.id === last);
   setHuntCurrent(Math.max(0, start));
   centerHuntSlot(HUNT_ROW.current, false);
 
@@ -224,10 +217,10 @@ function onHuntPick(slot) {
 }
 
 // Значок выбора монстра: миниатюра (Ряд), строка списка (Витрина) или плитка (Плитки).
-function buildHuntPick(layout, stub) {
+function buildHuntPick(layout) {
   const pick = document.createElement('button');
   pick.type = 'button';
-  pick.className = (layout === 'row' ? 'hunt-thumb' : layout === 'showcase' ? 'hunt-prow' : 'hunt-tile') + (stub ? ' pick-stub' : '');
+  pick.className = layout === 'row' ? 'hunt-thumb' : layout === 'showcase' ? 'hunt-prow' : 'hunt-tile';
   return pick;
 }
 
@@ -242,7 +235,7 @@ function updateHuntPick(slot) {
   const variantId = getHuntVariant(slot.template.id);
   const monster = buildMonsterInstance(slot.template, variantId);
   HUNT_VARIANTS.forEach(v => pick.classList.toggle(MONSTER_VARIANTS[v].cssClass, v === variantId));
-  const art = `url('${monster.art}')`;
+  const art = `url('${huntRewardPortrait(slot.template.id, variantId) || monster.art}')`;
   if (slot.layout === 'row') {
     pick.style.backgroundImage = art;
     pick.innerHTML = `<span>${monster.level}</span>`;
@@ -269,7 +262,7 @@ function buildMonsterSlot(template, fromMine, layout) {
   const tabsBox = document.createElement('div');
   tabsBox.className = 'slot-tabs';
 
-  const pick = buildHuntPick(layout, false);
+  const pick = buildHuntPick(layout);
   pick.title = template.name;
 
   const slot = { el, pick, template, layout, cards: {}, tabs: {} };
@@ -310,45 +303,6 @@ function buildMonsterSlot(template, fromMine, layout) {
   return slot;
 }
 
-// Заглушка на месте будущей твари: та же рамка, картинки нет, нажать нельзя.
-function buildStubSlot(layout) {
-  const el = document.createElement('div');
-  el.className = 'monster-slot slot-stub';
-  const card = document.createElement('div');
-  card.className = 'monster-card variant-normal monster-stub slot-front';
-  card.innerHTML = `
-    <div class="monster-portrait-img stub-art"><span>?</span></div>
-    <div class="monster-head"><span class="monster-lvl">?</span><div class="monster-name">Скоро</div></div>
-    <div class="stub-text">Здесь появится новая тварь</div>`;
-  const cardsBox = document.createElement('div');
-  cardsBox.className = 'slot-cards';
-  cardsBox.appendChild(card);
-  const tabsBox = document.createElement('div');
-  tabsBox.className = 'slot-tabs';
-  HUNT_VARIANTS.forEach(v => {
-    const tab = document.createElement('button');
-    tab.type = 'button';
-    tab.className = 'slot-tab tab-' + v;
-    tab.disabled = true;
-    tab.innerHTML = `<span>${HUNT_TAB_NAMES[v]}</span>`;
-    tabsBox.appendChild(tab);
-  });
-  el.appendChild(cardsBox);
-  el.appendChild(tabsBox);
-
-  const pick = buildHuntPick(layout, true);
-  pick.title = 'Скоро здесь появится новая тварь';
-  if (layout === 'row') pick.innerHTML = '<span>?</span>';
-  else if (layout === 'showcase') pick.innerHTML = '<span class="prow-art"></span><span class="prow-lvl">?</span><span class="prow-text"><b>Скоро</b><small>Новая тварь ещё не пришла</small></span>';
-  else pick.innerHTML = '<span class="tile-label"><span class="tile-lvl">?</span><span class="tile-name">Скоро</span></span>';
-
-  const slot = { el, pick, layout, stub: true, template: { id: '__stub', name: 'Новая тварь' } };
-  slot.fight = () => { if (typeof showToast === 'function') showToast('❔', 'Скоро здесь появится новая тварь'); };
-  pick.onclick = () => onHuntPick(slot);
-  card.onclick = () => slot.fight();
-  return slot;
-}
-
 // Показать подтип в карточке. byPlayer — игрок нажал закладку (запомнить выбор, показать разницу статов).
 function showSlotVariant(slot, variantId, byPlayer) {
   const id = slot.template.id;
@@ -370,6 +324,7 @@ function showSlotVariant(slot, variantId, byPlayer) {
     showVariantDeltas(slot.cards[prev], slot.cards[variantId]);
   }
   updateHuntGoButton();
+  syncHuntRewardMotion();
 }
 
 // Выбранная карточка: подсветить её значок, подписать кнопку «В бой».
@@ -380,19 +335,18 @@ function setHuntCurrent(i) {
     s.pick.classList.toggle('active', k === i);
   });
   const s = HUNT_ROW.slots[i];
-  if (s && !s.stub) HUNT_ROW.focus[state.player.currentLocation] = s.template.id;
+  if (s) HUNT_ROW.focus[state.player.currentLocation] = s.template.id;
   updateHuntGoButton();
+  syncHuntRewardMotion();
 }
 
 function updateHuntGoButton() {
   const s = HUNT_ROW.slots[HUNT_ROW.current];
   if (!s) return;
-  const html = s.stub
-    ? '<span>Скоро здесь появится новая тварь</span>'
-    : `<span class="hunt-go-ico">⚔</span><span>В бой · ${buildMonsterInstance(s.template, getHuntVariant(s.template.id)).name}</span>`;
+  const monster = buildMonsterInstance(s.template, getHuntVariant(s.template.id));
+  const html = `<span class="hunt-go-ico">⚔</span><span>В бой · ${monster.name}</span>`;
   document.querySelectorAll('#hunt-go, #monsters-grid .hunt-stage-go').forEach(b => {
     b.innerHTML = html;
-    b.disabled = !!s.stub;
   });
 }
 
@@ -490,7 +444,7 @@ const MONSTER_TITLE_ICONS = {
   magnificent: { img: 'magnificent', css: 'magnificent', name: 'Великолепный охотник' },
 };
 // Пороги, на которых о твари открывается новое (KILL_THRESHOLDS): атака, добыча, Оболы, титул.
-const KILL_REVEAL_STEPS = [KILL_THRESHOLDS.atk, KILL_THRESHOLDS.drop, KILL_THRESHOLDS.gold, KILL_THRESHOLDS.title];
+const KILL_REVEAL_STEPS = [KILL_THRESHOLDS.atk, KILL_THRESHOLDS.drop, KILL_THRESHOLDS.gold, KILL_THRESHOLDS.title, HUNT_REWARD_KILLS];
 
 // ---------- КАРТОЧКА МОНСТРА ----------
 function buildMonsterCard(template, variantId, fromMine = false, { preview = false, highlightDrop } = {}) {
@@ -518,18 +472,22 @@ function buildMonsterCard(template, variantId, fromMine = false, { preview = fal
   const goldStr = unlockedGold ? `${monster.goldMin}–${monster.goldMax}` : '???';
   // v0.36.4: с титулом шансы показываем уже с его множителем: «20% → 30%»
   const titleMult = getTitleDropMultiplier(template.id, variantId);
-  const chanceHtml = (base, open) => {
+  const awayTitleMult = getAwayTitleDropMultiplier(titleMult);
+  const chanceHtml = (base, open, mult) => {
     if (!open) return `<span class="chance chance-hidden">???%</span>`;
-    if (titleMult <= 1) return `<span class="chance">${base}%</span>`;
-    return `<span class="chance titled" title="Без титула ${base}%, с титулом ×${titleMult}"><s>${base}%</s> ${titlePct(base * titleMult)}%</span>`;
+    if (mult <= 1) return `<span class="chance">${base}%</span>`;
+    return `<span class="chance titled" title="Базовый шанс ${base}%, с бонусами титулов ${titlePct(base * mult)}%"><s>${base}%</s> ${titlePct(base * mult)}%</span>`;
   };
 
-  let dropRows = `<div class="row">${SVG.gold}<span>Оболы: ${goldStr}</span>${chanceHtml(monster.goldChance, unlockedGold)}</div>`;
+  let dropRows = `<div class="row">${SVG.gold}<span>Оболы: ${goldStr}</span>${chanceHtml(monster.goldChance, unlockedGold, titleMult)}</div>`;
+  if (awayTitleMult > 1 && monster.drops.length > 0) {
+    dropRows += `<div><b>Бонус охотника +${MAGNIFICENT_AWAY_DROP_BONUS}% к дропу</b></div>`;
+  }
 
   monster.drops.forEach(d => {
     const iconHtml = getDropIconHtml(d);
     const rowClass = d.name === highlightDrop ? 'row drop-highlight' : 'row';
-    dropRows += `<div class="${rowClass}">${iconHtml}<span>${d.name}</span>${chanceHtml(d.chance, unlockedDrop)}</div>`;
+    dropRows += `<div class="${rowClass}">${iconHtml}<span>${d.name}</span>${chanceHtml(d.chance, unlockedDrop, titleMult * awayTitleMult)}</div>`;
   });
 
   // ---- СТАТЫ: значок сверху, число снизу ----
@@ -568,10 +526,15 @@ function buildMonsterCard(template, variantId, fromMine = false, { preview = fal
     (typeof primeTimeLineHtml === 'function' ? primeTimeLineHtml(template) : '');
   // v0.36.4: на пути к «Охотнику» рядом со счётом — бледная корона, по нажатию — окно титула
   const toTitle = !preview && nextGoal === KILL_THRESHOLDS.title;
-  const killsHtml = `<div class="monster-kills${toTitle ? ' to-title' : ''}"${toTitle ? ' data-title-info' : ''} title="${toTitle ? `До титула «Охотник» — ${KILL_THRESHOLDS.title} убийств. Нажмите, что он даёт` : 'Убито. Следующая цифра — сколько нужно, чтобы узнать о твари больше'}"><img class="kills-ico" src="img/tags/kills.webp" alt=""><span>${killsText}</span>${toTitle ? '<img class="kills-title-ico" src="img/tags/hunter.webp" alt="">' : ''}</div>`;
+  const toReward = !preview && nextGoal === HUNT_REWARD_KILLS;
+  const killsHint = toTitle ? `До титула «Охотник» — ${KILL_THRESHOLDS.title} убийств`
+    : toReward ? 'До награды за охоту — 10 000 убийств' : 'Убито. Следующая цифра — порог награды';
+  const killsHtml = `<div class="monster-kills${toTitle || toReward ? ' to-title' : ''}"${toTitle || toReward ? ' data-title-info' : ''} title="${killsHint}"><img class="kills-ico" src="img/tags/kills.webp" alt=""><span>${killsText}</span>${toTitle ? '<img class="kills-title-ico" src="img/tags/hunter.webp" alt="">' : ''}</div>`;
 
+  const rewardArt = huntRewardPortrait(template.id, variantId);
+  const rewardData = rewardArt ? ` data-hunt-reward-art="${rewardArt}" data-hunt-reward-id="${template.id}" data-hunt-reward-variant="${variantId}"` : '';
   card.innerHTML = `
-    <div class="monster-portrait-img" style="background-image:url('${monster.art}')">${packBadgeHtml(template)}${monsterTagsHtml(monster)}</div>
+    <div class="monster-portrait-img" style="background-image:url('${rewardArt || monster.art}')"${rewardData}>${packBadgeHtml(template)}${monsterTagsHtml(monster)}</div>
     <div class="monster-head">
       <span class="monster-lvl" title="Уровень ${monster.level}">${monster.level}</span>
       <div class="monster-name">${template.name}</div>
@@ -615,11 +578,13 @@ function titleExampleHtml(monsterId, variantId, mult) {
   const t = getMonstersByLocation(getMonsterLocation(monsterId)).find(m => m.id === monsterId);
   if (!t) return '';
   const inst = buildMonsterInstance(t, variantId);
-  const rows = [{ name: 'Оболы', chance: inst.goldChance }].concat((inst.drops || []).slice(0, 2).map(d => ({ name: d.name, chance: d.chance })));
-  const over = rows.some(r => r.chance * mult > 100)
+  const itemMult = mult * getAwayTitleDropMultiplier(mult);
+  const rows = [{ name: 'Оболы', chance: inst.goldChance, total: inst.goldChance * mult }]
+    .concat((inst.drops || []).slice(0, 2).map(d => ({ name: d.name, chance: d.chance, total: d.chance * itemMult })));
+  const over = rows.some(r => r.total > 100)
     ? '<div class="title-example-note">Больше 100% — значит, иногда выпадает сразу две штуки.</div>' : '';
   return `<div class="title-example">${rows.map(r =>
-    `<div><span>${r.name}</span><b><s>${titlePct(r.chance)}%</s> → ${titlePct(r.chance * mult)}%</b></div>`).join('')}${over}</div>`;
+    `<div><span>${r.name}</span><b><s>${titlePct(r.chance)}%</s> → ${titlePct(r.total)}%</b></div>`).join('')}${over}</div>`;
 }
 
 // Что нужно для титула tier: { done, text, missing: [..] }.
@@ -671,6 +636,7 @@ function titleLadderHtml(monsterId, variantId) {
       <div class="title-step-body">
         <div class="title-step-head"><b>${def.name}</b><span>×${TITLE_DROP_MULT[tier]}</span><em>${info.done ? '✓' : info.count}</em></div>
         <div class="title-step-text">${info.text}</div>
+        ${tier === 'magnificent' ? `<div class="title-step-text">Даёт постоянные +${MAGNIFICENT_AWAY_DROP_BONUS}% к шансу дропа предметов в остальных локациях до получения там «Великолепного охотника».</div>` : ''}
         ${miss}
       </div>
     </div>`;
@@ -692,8 +658,12 @@ function openTitleInfo(monsterId, variantId) {
   titleOverlay(`
     <div class="title-head"><span>${def ? `<img src="img/tags/${def.img}.webp" alt="">` : '👑'} Титул: ${name}</span><button type="button" class="title-x" onclick="closeTitleInfo()" aria-label="Закрыть">×</button></div>
     ${now}
+    ${getAwayTitleDropMultiplier(mult) > 1 ? `<div class="title-note">Здесь действует бонус охотника +${MAGNIFICENT_AWAY_DROP_BONUS}% к шансу дропа предметов.</div>` : ''}
     <div class="title-sub">Лестница титулов</div>
     ${titleLadderHtml(monsterId, variantId)}
+    <div class="title-sub">Награды за охоту</div>
+    <div class="title-note">${HUNT_REWARD_PORTRAITS.has(monsterId) ? 'Живой портрет — за 10 000 убийств этого подтипа. ' : ''}+1 к характеристике на выбор — за 10 000 убийств каждого из трёх подтипов.</div>
+    <div class="title-note">${ALL_VARIANTS.map(v => `${HUNT_TAB_NAMES[v]}: ${Math.min(getMonsterKills(monsterId, v), HUNT_REWARD_KILLS).toLocaleString('ru-RU')} / 10 000`).join(' · ')}</div>
     <div class="title-note">Множители не складываются — действует лучший титул. Работают и в экспедициях.</div>
     <div class="title-actions"><button type="button" class="title-btn" onclick="closeTitleInfo()">Понятно</button></div>
   `);
@@ -730,7 +700,7 @@ function titleCelebrate(newTitle, m) {
   let what;
   if (newTitle === 'hunter') what = `${KILL_THRESHOLDS.title} убийств — твари «${m.name}» узнают вас издалека. Шанс добычи и Оболов с неё <b>×${mult}</b>.`;
   else if (newTitle === 'glorious') what = `«Охотник» у всех ${titleVariantGen(m.variantId)} тварей — ${locName}. Шанс добычи и Оболов с каждой из них <b>×${mult}</b>.`;
-  else what = `«Охотник» у всех тварей всех подтипов — ${locName}. Шанс добычи и Оболов со всей локации <b>×${mult}</b>.`;
+  else what = `«Охотник» у всех тварей всех подтипов — ${locName}. Шанс добычи и Оболов со всей локации <b>×${mult}</b>. В других локациях без «Великолепного охотника» действует <b>+${MAGNIFICENT_AWAY_DROP_BONUS}% к шансу дропа предметов</b>.`;
 
   const next = TITLE_LADDER[TITLE_LADDER.indexOf(newTitle) + 1];
   let nextHtml = '';

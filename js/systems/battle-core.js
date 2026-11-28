@@ -216,6 +216,7 @@ function closeBattle() {
   hideMonsterSearching();
 
   document.getElementById('battle-window').classList.remove('active');
+  syncHuntBattleRewardMotion(null, null);
   if (state.player.vipLook) updatePlayerAvatar();
   document.getElementById('hunt-hint').style.display = 'block';
   document.querySelectorAll('.monster-card').forEach(c => c.classList.remove('selected'));

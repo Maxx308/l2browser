@@ -27,10 +27,9 @@ function buffShopDef(kind) {
       emoji: '🔮', listId: 'guild-list', barId: 'guild-setbar',
     };
   }
-  // v0.37: в Ильграде окно открывает Храм или Казармы — только их бафы и их названия
-  const place = tavernInIlgrad() ? ILGRAD_TAVERN_PLACES[__ilgradTavernPlace] : null;
+  const place = tavernInIlgrad() ? ILGRAD_BARRACKS : null;
   const defs = Object.values(TAVERN_BUFFS)
-    .filter(b => !place || (b.ilgrad && b.ilgrad.place === __ilgradTavernPlace))
+    .filter(b => !place || b.ilgrad)
     .map(tavernBuffView);
   return {
     kind, defs, store: p.tavernBuffs,

@@ -143,18 +143,18 @@ const ILGRAD_WINDOW_TITLES = {
   '#forge-overlay .window-title':   '⚒ КУЗНИЦА ИЛЬГРАДА',
   '#mentor-overlay .window-title':  '🕯 ХРАМ · ТАИНСТВО',   // v0.37: навыки — в Храме (решение пользователя 16.11)
   '#guild-overlay .window-title':   '🔮 БАШНЯ МАГОВ',
-  '#tavern-overlay .window-title':  () => ILGRAD_TAVERN_PLACES[__ilgradTavernPlace].title,   // Храм или Казармы
+  '#tavern-overlay .window-title':  ILGRAD_BARRACKS.title,
   '.storage-title':                 '📦 СКЛАД СНАБЖЕНИЯ',
   '.refine-title':                  '🔧 КУЗНИЦА · ПОДГОНКА',
-  '.alchemist-title':               '⚗ ЛАЗАРЕТ · АЛХИМИЯ',
+  '.alchemist-title':               '⚗ АЛХИМИЯ · МАСТЕРСКАЯ АВЕРЬЯНА',
 };
 
 const ILGRAD_SURVIVORS = ['smith', 'refiner', 'guildmage', 'keeper'];
 // Лавка Андервуда → кто стоит за этим прилавком в Ильграде (тексты — js/data/fall-lines.js).
-// v0.37: окно навыков (mentor) — в Храме у Исмеры; окно бафов (hostess) — Храм или Казармы (Таэлин).
+// В Ильграде навыками заведует Исмера, а баффами таверны — Таэлин.
 const ILGRAD_OWNERS = {
   trader: 'garsha', mentor: 'ismera', alchemist: 'averyan',
-  hostess: () => ILGRAD_TAVERN_PLACES[__ilgradTavernPlace].owner,
+  hostess: ILGRAD_BARRACKS.owner,
 };
 function ilgradOwnerOf(npcId) {
   const v = ILGRAD_OWNERS[npcId];
@@ -217,14 +217,12 @@ function openIlgradCommand() {
 }
 
 // ---- v0.37: Казармы и Храм (решение пользователя 16.11) ----
-// Казармы — муштра у Таэлина (бывший «Расслабон»).
+// Казармы — подготовка к вылазке у Таэлина.
 function openIlgradBarracks() {
   if (state.player.currentLocation !== 'ilgrad') return;
-  __ilgradTavernPlace = 'barracks';
   openTavern();
-  applyTownWindowTitles();
 }
-// Храм — благословение (бывший «Отдых») и таинство: прокачка навыков, позже — подклассы.
+// Храм — Таинство для навыков и Посвящение для подклассов.
 // Почему в храме «лучше учится», в игре не объясняем (там то, что держит барьер; знают ли горожане — не решено).
 NPCS.ilgrad_temple = { id: 'ilgrad_temple', name: 'Храм', fullName: 'Храм Ильграда', icon: 'ilgrad_temple', dialogueStart: null };
 NPC_SVG.ilgrad_temple = `<img src="img/city/ilgrad/temple.webp" alt="">`;
@@ -234,7 +232,6 @@ DIALOGUES.ilgrad_temple = {
     hello: {
       text: '*Под сводами тихо, свечи горят ровно, без копоти. Безликая статуя в глубине кажется ближе, чем есть. Камень пола тёплый — в городе, где холодно всё.*',
       options: [
-        { text: '🕯 Благословение', onSelect: () => { __ilgradTavernPlace = 'temple'; openTavern(); applyTownWindowTitles(); } },
         { text: '✦ Таинство (навыки)', onSelect: () => { openMentor(); applyTownWindowTitles(); } },
         { text: '✦ Посвящение (путь)', onSelect: () => openSubclassTemple() },   // v0.38: подклассы с 25 ур.
         { text: 'Уйти', action: 'close' },
@@ -253,25 +250,17 @@ function openIlgradWatch() {
   tryTravel('outskirts');
 }
 
-// Кузница — ковка и подгонка под одной крышей: выбор через окно места.
-NPCS.ilgrad_forge = { id: 'ilgrad_forge', name: 'Кузница', fullName: 'Кузница Ильграда', icon: 'ilgrad_forge', dialogueStart: null };
-NPC_SVG.ilgrad_forge = `<img src="img/city/ilgrad/forge.webp" alt="">`;
-DIALOGUES.ilgrad_forge = {
-  start: 'hello',
-  nodes: {
-    hello: {
-      text: '*Горн гудит без передышки: город ест железо быстрее, чем его успевают ковать. У наковальни — очередь из стражников со щербатыми мечами.*',
-      options: [
-        { text: '⚒ Ковать', onSelect: () => openForge() },
-        { text: '🔧 Подогнать снаряжение', onSelect: () => openRefine() },
-        { text: 'Уйти', action: 'close' },
-      ],
-    },
-  },
-};
 function openIlgradForge() {
   if (state.player.currentLocation !== 'ilgrad') return;
-  openDialogue('ilgrad_forge');
+  const dialog = document.getElementById('ilgrad-forge-dialog');
+  if (!dialog.open) dialog.showModal();
+}
+
+function selectIlgradForgeStation(openStation) {
+  const dialog = document.getElementById('ilgrad-forge-dialog');
+  if (!dialog.open) return;
+  dialog.close();
+  if (state.player.currentLocation === 'ilgrad') openStation();
 }
 
 // ---- Чит-меню: открыть / закрыть Ильград (для проверки, пока нет прорыва) ----

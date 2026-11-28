@@ -190,6 +190,103 @@
     transparent 56%, rgba(185,192,200,0.8) 57%, rgba(185,192,200,0.8) 70%, transparent) center / 100% 1px no-repeat;
 }
 
+/* Вход в Кузницу Ильграда: одно изображение и два рабочих места. */
+[aria-controls="ilgrad-forge-dialog"] .city-icon-img { display: block; }
+
+.ilgrad-forge {
+  width: min(calc(940 * var(--u)), calc(100% - 24px));
+  max-width: none;
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  padding: 0;
+  color: var(--text);
+  background: var(--bg-1);
+  border: 1px solid var(--gold);
+  border-radius: calc(5 * var(--u));
+  box-shadow: var(--shadow);
+}
+
+.ilgrad-forge::backdrop { background: rgba(0, 0, 0, 0.8); }
+
+.ilgrad-forge-header {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: calc(6 * var(--u));
+  padding: calc(7 * var(--u)) calc(10 * var(--u));
+  background: linear-gradient(180deg, var(--bg-2), var(--bg-1));
+  border-bottom: 1px solid var(--border);
+}
+
+.ilgrad-forge-header h2 {
+  grid-column: 2;
+  font-size: clamp(15px, 3.5vw, calc(21 * var(--u)));
+  text-align: center;
+}
+
+.ilgrad-forge-header form { justify-self: end; }
+
+.ilgrad-forge-close {
+  width: max(36px, calc(36 * var(--u)));
+  height: max(36px, calc(36 * var(--u)));
+  font: calc(24 * var(--u))/1 var(--font-text);
+  color: var(--gold-bright);
+  background: var(--bg-2);
+  border: 1px solid var(--border);
+  border-radius: calc(3 * var(--u));
+  cursor: pointer;
+}
+
+.ilgrad-forge-scene {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  aspect-ratio: 3 / 2;
+  background: var(--bg-0) url('../img/city/ilgrad/forge-workshop.webp') center / cover no-repeat;
+}
+
+.ilgrad-forge-station {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: clamp(2px, 0.5vw, calc(5 * var(--u)));
+  min-width: 0;
+  padding: clamp(7px, 2vw, calc(17 * var(--u))) 4px 0;
+  color: var(--gold-bright);
+  font: inherit;
+  line-height: 1.2;
+  text-shadow: 0 2px 4px #000;
+  background: linear-gradient(180deg, rgba(10, 8, 8, 0.9), rgba(10, 8, 8, 0.45) 14%, transparent 30%);
+  border: 0;
+  cursor: pointer;
+}
+
+.ilgrad-forge-station + .ilgrad-forge-station { border-left: 1px solid rgba(224, 190, 122, 0.28); }
+
+.ilgrad-forge-station strong {
+  font: 700 clamp(16px, 4vw, calc(25 * var(--u)))/1.1 'Cinzel', var(--font-text);
+  letter-spacing: 0.04em;
+}
+
+.ilgrad-forge-station span {
+  color: var(--text);
+  font-size: clamp(12px, 2.6vw, calc(15 * var(--u)));
+}
+
+@media (hover: hover) {
+  .ilgrad-forge-station:hover {
+    background-color: rgba(224, 190, 122, 0.12);
+    box-shadow: inset 0 0 0 2px var(--gold);
+  }
+  .ilgrad-forge-close:hover { border-color: var(--gold); }
+}
+
+.ilgrad-forge button:focus-visible,
+[aria-controls="ilgrad-forge-dialog"]:focus-visible {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: -2px;
+}
+
 /* Текстовые подписи внутри карточки.
    Сейчас в HTML их нет (текст внутри картинок),
    но CSS оставляем — на случай использования. */

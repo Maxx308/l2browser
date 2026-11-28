@@ -86,38 +86,39 @@ applyTextFont(getSavedTextFont());
 <!-- v0.36.2: библиотека облака (Supabase, 213 КБ) переехала вниз, к остальным скриптам:
      в шапке она задерживала показ страницы, пока не скачается целиком. -->
 
-<link rel="stylesheet" href="css/base.css?v=0.41">
-<link rel="stylesheet" href="css/effects.css?v=0.41">
-<link rel="stylesheet" href="css/monsters.css?v=0.41">
-<link rel="stylesheet" href="css/city-map.css?v=0.41">
-<link rel="stylesheet" href="css/battle.css?v=0.41">
-<link rel="stylesheet" href="css/debuffs.css?v=0.41">
-<link rel="stylesheet" href="css/battle-autostop.css?v=0.41">
-<link rel="stylesheet" href="css/battle-arena.css?v=0.41">
-<link rel="stylesheet" href="css/underwood-fall.css?v=0.41">
-<link rel="stylesheet" href="css/battle-session.css?v=0.41">
-<link rel="stylesheet" href="css/battle-rest.css?v=0.41">
-<link rel="stylesheet" href="css/inventory.css?v=0.41">
-<link rel="stylesheet" href="css/inventory-equip.css?v=0.41">
-<link rel="stylesheet" href="css/inventory-slots.css?v=0.41">
-<link rel="stylesheet" href="css/windows.css?v=0.41">
-<link rel="stylesheet" href="css/screens.css?v=0.41">
-<link rel="stylesheet" href="css/patches.css?v=0.41">
-<link rel="stylesheet" href="css/settings.css?v=0.41">
-<link rel="stylesheet" href="css/cheat.css?v=0.41">
-<link rel="stylesheet" href="css/overlays.css?v=0.41">
-<link rel="stylesheet" href="css/dialogue.css?v=0.41">
-<link rel="stylesheet" href="css/storage.css?v=0.41">
-<link rel="stylesheet" href="css/refine.css?v=0.41">
-<link rel="stylesheet" href="css/alchemist.css?v=0.41">
-<link rel="stylesheet" href="css/leaderboard.css?v=0.41">
-<link rel="stylesheet" href="css/hero-inspect.css?v=0.41">
-<link rel="stylesheet" href="css/chronicle.css?v=0.41">
-<link rel="stylesheet" href="css/daynight.css?v=0.41">
-<link rel="stylesheet" href="css/expeditions.css?v=0.41">
-<link rel="stylesheet" href="css/subclass.css?v=0.41">
-<link rel="stylesheet" href="css/vip.css?v=0.41">
-<link rel="stylesheet" href="css/tutorial.css?v=0.41">
+<link rel="stylesheet" href="css/base.css?v=0.42">
+<link rel="stylesheet" href="css/effects.css?v=0.42">
+<link rel="stylesheet" href="css/monsters.css?v=0.42">
+<link rel="stylesheet" href="css/city-map.css?v=0.42">
+<link rel="stylesheet" href="css/battle.css?v=0.42">
+<link rel="stylesheet" href="css/debuffs.css?v=0.42">
+<link rel="stylesheet" href="css/battle-autostop.css?v=0.42">
+<link rel="stylesheet" href="css/battle-arena.css?v=0.42">
+<link rel="stylesheet" href="css/underwood-fall.css?v=0.42">
+<link rel="stylesheet" href="css/battle-session.css?v=0.42">
+<link rel="stylesheet" href="css/battle-rest.css?v=0.42">
+<link rel="stylesheet" href="css/inventory.css?v=0.42">
+<link rel="stylesheet" href="css/inventory-equip.css?v=0.42">
+<link rel="stylesheet" href="css/inventory-slots.css?v=0.42">
+<link rel="stylesheet" href="css/windows.css?v=0.42">
+<link rel="stylesheet" href="css/screens.css?v=0.42">
+<link rel="stylesheet" href="css/patches.css?v=0.42">
+<link rel="stylesheet" href="css/settings.css?v=0.42">
+<link rel="stylesheet" href="css/hunt-rewards.css?v=0.42">
+<link rel="stylesheet" href="css/cheat.css?v=0.42">
+<link rel="stylesheet" href="css/overlays.css?v=0.42">
+<link rel="stylesheet" href="css/dialogue.css?v=0.42">
+<link rel="stylesheet" href="css/storage.css?v=0.42">
+<link rel="stylesheet" href="css/refine.css?v=0.42">
+<link rel="stylesheet" href="css/alchemist.css?v=0.42">
+<link rel="stylesheet" href="css/leaderboard.css?v=0.42">
+<link rel="stylesheet" href="css/hero-inspect.css?v=0.42">
+<link rel="stylesheet" href="css/chronicle.css?v=0.42">
+<link rel="stylesheet" href="css/daynight.css?v=0.42">
+<link rel="stylesheet" href="css/expeditions.css?v=0.42">
+<link rel="stylesheet" href="css/subclass.css?v=0.42">
+<link rel="stylesheet" href="css/vip.css?v=0.42">
+<link rel="stylesheet" href="css/tutorial.css?v=0.42">
 </head>
 <body>
 
@@ -392,10 +393,10 @@ applyTextFont(getSavedTextFont());
           <div class="city-icon-img" style="background-image:url('img/city/ilgrad/arsenal.webp')"></div>
           <div class="city-card-label">Арсенал</div>
         </div>
-        <div class="city-card city-card-wood city-card-stone" onclick="openIlgradForge()">
-          <div class="city-icon-img" style="background-image:url('img/city/ilgrad/forge.webp')"></div>
-          <div class="city-card-label">Кузница</div>
-        </div>
+        <button type="button" class="city-card city-card-wood city-card-stone" onclick="openIlgradForge()" aria-label="Кузница" aria-haspopup="dialog" aria-controls="ilgrad-forge-dialog">
+          <span class="city-icon-img" style="background-image:url('img/city/ilgrad/forge.webp')"></span>
+          <span class="city-card-label">Кузница</span>
+        </button>
         <div class="city-card city-card-wood city-card-stone" onclick="openIlgradBarracks()">
           <div class="city-icon-img" style="background-image:url('img/city/ilgrad/barracks.webp')"></div>
           <div class="city-card-label">Казармы</div>
@@ -413,8 +414,8 @@ applyTextFont(getSavedTextFont());
           <div class="city-card-label">Снабжение</div>
         </div>
         <div class="city-card city-card-wood city-card-stone" onclick="openAlchemist()">
-          <div class="city-icon-img" style="background-image:url('img/city/ilgrad/infirmary.webp')"></div>
-          <div class="city-card-label">Лазарет</div>
+          <div class="city-icon-img" style="background-image:url('img/city/ilgrad/alchemy.webp')"></div>
+          <div class="city-card-label">Алхимия</div>
         </div>
         <!-- v0.37: карточку «Стена» (выход на Окраины) убрали — на Окраины ходят через карту -->
       </div>
@@ -600,6 +601,7 @@ applyTextFont(getSavedTextFont());
         <div class="stat-info" id="cs-info-int" style="display:none"></div>
         <div class="stat-info" id="cs-info-wit" style="display:none"></div>
         <div class="stat-info" id="cs-info-men" style="display:none"></div>
+        <button type="button" id="hunt-reward-button" class="title-btn" onclick="openHuntRewards()" hidden>Награды за охоту</button>
       </div>
 
       <details class="cs-grp cs-atk" open data-phone="open"><summary><span class="arr">▶</span><span class="ico">⚔</span>АТАКА</summary>
@@ -1013,6 +1015,25 @@ applyTextFont(getSavedTextFont());
   </div>
 </div>
 
+<dialog class="ilgrad-forge" id="ilgrad-forge-dialog" aria-labelledby="ilgrad-forge-title">
+  <header class="ilgrad-forge-header">
+    <h2 id="ilgrad-forge-title">Кузница Ильграда</h2>
+    <form method="dialog">
+      <button type="submit" class="ilgrad-forge-close" aria-label="Закрыть" autofocus>×</button>
+    </form>
+  </header>
+  <div class="ilgrad-forge-scene">
+    <button type="button" class="ilgrad-forge-station" onclick="selectIlgradForgeStation(openForge)">
+      <strong>Ковка</strong>
+      <span>Гундар</span>
+    </button>
+    <button type="button" class="ilgrad-forge-station" onclick="selectIlgradForgeStation(openRefine)">
+      <strong>Подгонка</strong>
+      <span>Хильда</span>
+    </button>
+  </div>
+</dialog>
+
 <div class="forge-overlay overlay-base" id="forge-overlay">
   <div class="forge-window window-base">
     <div class="window-header">
@@ -1215,6 +1236,13 @@ applyTextFont(getSavedTextFont());
   </div>
 </div>
 
+<dialog id="hunt-reward-dialog" class="hunt-reward-dialog" aria-labelledby="hunt-reward-title">
+  <form method="dialog">
+    <header><h2 id="hunt-reward-title">Награды за охоту</h2><button class="title-btn" aria-label="Закрыть">×</button></header>
+  </form>
+  <p>За 10 000 убийств каждого из трёх подтипов одного монстра можно один раз выбрать +1 к характеристике.</p>
+  <div id="hunt-reward-rows"></div>
+</dialog>
 <div class="settings-overlay" id="settings-overlay">
   <div class="settings-box">
     <div class="settings-title">⚙ НАСТРОЙКИ</div>
@@ -1254,6 +1282,7 @@ applyTextFont(getSavedTextFont());
     <div class="settings-label">РАСКЛАДКА МОНСТРОВ</div>
     <div class="settings-buttons" id="hunt-layout-buttons"></div>
     <div class="settings-hint">Как стоят карточки на охоте. «Ряд» — все в ряд, на телефоне листаются вбок. «Витрина» — список тварей и выбранная крупно. «Плитки» — сетка картинок. Запоминается на этом устройстве.</div>
+    <label class="hunt-motion-setting"><input type="checkbox" id="hunt-motion-setting" checked onchange="setHuntMotionSetting(this.checked)"> Анимация наград за охоту</label>
     </div>
 
     <div class="settings-pane" data-spane="game">
@@ -1537,7 +1566,7 @@ applyTextFont(getSavedTextFont());
      v0.36.2: подключается здесь, а не в шапке (должна стоять раньше js/systems/cloud.js). -->
 <script src="js/vendor/supabase-2.118.0.js" defer></script>
 
-<script src="js/app.bundle.js?v=0.41" defer></script>
+<script src="js/app.bundle.js?v=0.42" defer></script>
 
 </body>
 </html>

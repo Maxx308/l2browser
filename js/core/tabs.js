@@ -51,6 +51,7 @@ function switchTab(tab) {
   if (tab === 'map') updateMapUI();
   if (tab === 'hunt') updateHuntView();
   if (tab === 'chronicle') openChroniclePanel();
+  syncHuntRewardMotion();
 }
 
 // Три возможных вида вкладки «ОХОТА»:

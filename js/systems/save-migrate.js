@@ -60,10 +60,12 @@ const SAVE_PLAYER_DEFAULTS = {
   weaponSkills: {},
   elements: {},
   monsterKills: {},
+  huntRewardChoices: {},
 
   expedition: null,
   expeditionLoot: [],
   expeditionKills: {},
+  expeditionKillRemainders: {},
   huntPace: {},
   huntVariant: {},
 
@@ -104,10 +106,13 @@ function saveIsPlainObject(v) {
 // из-под чужого клиента. Ломать загрузку из-за одного поля нельзя.
 function saveNormalizePlayer(p) {
   // объекты
-  ['equipment', 'learnedSkills', 'weaponSkills', 'elements', 'monsterKills',
-   'guildBuffs', 'tavernBuffs', 'quests', 'expeditionKills', 'huntPace', 'huntVariant'].forEach(k => {
+  ['equipment', 'learnedSkills', 'weaponSkills', 'elements', 'monsterKills', 'huntRewardChoices',
+   'guildBuffs', 'tavernBuffs', 'quests', 'expeditionKills', 'expeditionKillRemainders', 'huntPace', 'huntVariant'].forEach(k => {
     if (!saveIsPlainObject(p[k])) p[k] = saveClone(SAVE_PLAYER_DEFAULTS[k]);
   });
+  for (const [id, stat] of Object.entries(p.huntRewardChoices)) {
+    if (!Object.hasOwn(HUNT_REWARD_STATS, stat) || !getMonsterLocation(id)) delete p.huntRewardChoices[id];
+  }
 
   // экипировка: у старых сейвов нет части слотов (например, shield)
   SAVE_PLAYER_DEFAULTS.equipment && Object.keys(SAVE_PLAYER_DEFAULTS.equipment).forEach(slot => {

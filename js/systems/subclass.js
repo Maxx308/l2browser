@@ -3662,10 +3662,10 @@ SKILLS.fmBellows.autoCheck = function () { return !getDebuff('player', 'bellows'
 // ========================================================
 // Ковка: бросок редкости (Рука мастера — двойной бросок).
 function subclassForgeRarity() {
-  const r1 = rollRarity();
+  const r1 = rollRarity(CRAFT_RARITY_OVERRIDES);
   const d = hasSubclass('dwarf_forgemaster') ? scSkillData('fmSmith') : null;
   if (!d || Math.random() * 100 >= d.reroll) return r1;
-  const r2 = rollRarity();
+  const r2 = rollRarity(CRAFT_RARITY_OVERRIDES);
   return RARITY_ORDER.indexOf(r2) > RARITY_ORDER.indexOf(r1) ? r2 : r1;
 }
 // Ковка: материалы не потратились.

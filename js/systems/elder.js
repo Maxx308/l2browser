@@ -127,6 +127,7 @@ function isAnyOverlayOpen() {
     '.cheat-overlay.active',     // чит-меню
     '.settings-overlay.active',  // настройки
     '.dialogue-overlay.active',  // диалог
+    '#ilgrad-forge-dialog[open]', // выбор в кузнице Ильграда
     '.battle-overlay.active',    // бой
     '.travel-overlay.active',    // переход
     '.slot-picker.active',       // модалка выбора расходников

@@ -57,20 +57,23 @@ function isStatUnlocked(monsterId, variantId, statName) {
 //  ЛОКАЦИИ МОНСТРОВ
 // --------------------------------------------------------
 
-// Возвращает локацию монстра: 'field' или 'mine'.
+const HUNT_TITLE_MONSTERS = {
+  field: MONSTERS,
+  mine: MINE_MONSTERS,
+  outskirts: OUTSKIRTS_MONSTERS,
+};
+
+// Возвращает локацию монстра.
 function getMonsterLocation(monsterId) {
-  if (MONSTERS.some(m => m.id === monsterId)) return 'field';
-  if (MINE_MONSTERS.some(m => m.id === monsterId)) return 'mine';
-  if (OUTSKIRTS_MONSTERS.some(m => m.id === monsterId)) return 'outskirts';
+  for (const [loc, monsters] of Object.entries(HUNT_TITLE_MONSTERS)) {
+    if (monsters.some(m => m.id === monsterId)) return loc;
+  }
   return null;
 }
 
 // Возвращает массив монстров на локации.
 function getMonstersByLocation(loc) {
-  if (loc === 'field') return MONSTERS;
-  if (loc === 'mine')  return MINE_MONSTERS;
-  if (loc === 'outskirts') return OUTSKIRTS_MONSTERS;
-  return [];
+  return Object.hasOwn(HUNT_TITLE_MONSTERS, loc) ? HUNT_TITLE_MONSTERS[loc] : [];
 }
 
 // Отображаемое имя подтипа для тостов.
@@ -89,6 +92,13 @@ function getVariantDisplayName(variantId) {
 
 // Все подтипы, которые надо проверять.
 const ALL_VARIANTS = ['normal', 'ancient', 'bloody'];
+const MAGNIFICENT_AWAY_DROP_BONUS = 5;
+
+function hasMagnificentHuntTitle(monsters) {
+  return monsters.length > 0 && monsters.every(m =>
+    ALL_VARIANTS.every(v => getMonsterKills(m.id, v) >= KILL_THRESHOLDS.title)
+  );
+}
 
 // Возвращает id титула для конкретного монстра × подтипа:
 //   'none' | 'hunter' | 'glorious' | 'magnificent'
@@ -102,10 +112,7 @@ function getMonsterTitle(monsterId, variantId) {
   const allMonsters = getMonstersByLocation(loc);
 
   // «Великолепный»: у ВСЕХ монстров × ВСЕХ подтипов на локации — «Охотник».
-  const allVariants = allMonsters.every(m =>
-    ALL_VARIANTS.every(v => getMonsterKills(m.id, v) >= KILL_THRESHOLDS.title)
-  );
-  if (allVariants) return 'magnificent';
+  if (hasMagnificentHuntTitle(allMonsters)) return 'magnificent';
 
   // «Прославленный»: у ВСЕХ монстров этого подтипа на локации — «Охотник».
   const allSameVariant = allMonsters.every(m =>
@@ -121,6 +128,13 @@ function getMonsterTitle(monsterId, variantId) {
 const TITLE_DROP_MULT = { none: 1.0, hunter: 1.5, glorious: 2.0, magnificent: 3.0 };
 function getTitleDropMultiplier(monsterId, variantId) {
   return TITLE_DROP_MULT[getMonsterTitle(monsterId, variantId)] || 1.0;
+}
+
+// Один бонус к предметам в локациях без местного «Великолепного».
+function getAwayTitleDropMultiplier(localTitleMult) {
+  if (localTitleMult === TITLE_DROP_MULT.magnificent) return 1;
+  const hasMagnificentTitle = Object.values(HUNT_TITLE_MONSTERS).some(hasMagnificentHuntTitle);
+  return hasMagnificentTitle ? 1 + MAGNIFICENT_AWAY_DROP_BONUS / 100 : 1;
 }
 
 // v0.36.4: прогресс к титулам — для окна титула (monster-cards.js).

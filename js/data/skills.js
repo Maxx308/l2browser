@@ -603,11 +603,9 @@ const TAVERN_BUFFS = {
     value: TAVERN_XP_BONUS_PERCENT,
     duration: TAVERN_BUFF_DURATION,
     tooltip: '+10% к получаемому опыту. Таймеры складываются (максимум 12 часов).',
-    // v0.37: в Ильграде тот же бафф даёт Храм (см. tavernBuffView)
     ilgrad: {
-      place: 'temple',
       name: 'Благословение пути',
-      desc: 'Мать Исмера кладёт тёплую ладонь тебе на лоб. Дорога запоминается лучше — опыт приходит быстрее.',
+      desc: 'Перед вылазкой Таэлин разбирает с тобой маршрут и объясняет, на что смотреть за стеной. В дороге опыт приходит быстрее.',
     },
   },
   relax: {
@@ -622,21 +620,19 @@ const TAVERN_BUFFS = {
     tooltip: '+10% шанс получить бонусный опыт владения за удар. Таймеры складываются (максимум 12 часов).',
     // v0.37: в Ильграде — муштра в Казармах у Таэлина (решение пользователя 16.11)
     ilgrad: {
-      place: 'barracks',
       name: 'Муштра',
       desc: 'Таэлин гоняет по уставу, пока рука не начнёт делать всё сама. Голова потом догонит.',
     },
   },
 };
 
-// v0.37: после падения Андервуда таверны нет. Те же бафы в Ильграде дают разные места:
-// «Отдых» — Храм («Благословение пути»), «Расслабон» — Казармы («Муштра»). Механика та же,
-// меняются название и описание (поле ilgrad у бафа); в окне видны только бафы этого места.
-const ILGRAD_TAVERN_PLACES = {
-  temple:   { emoji: '🕯', where: 'Храм',    owner: 'ismera', title: '🕯 ХРАМ · БЛАГОСЛОВЕНИЕ' },
-  barracks: { emoji: '⚔', where: 'Казармы', owner: 'taelin', title: '⚔ КАЗАРМЫ · МУШТРА' },
+// После падения Андервуда Таэлин выдаёт баффы таверны в Казармах.
+const ILGRAD_BARRACKS = {
+  emoji: '⚔',
+  where: 'Казармы',
+  owner: 'taelin',
+  title: '⚔ КАЗАРМЫ · ПОДГОТОВКА',
 };
-let __ilgradTavernPlace = 'temple';   // какое место Ильграда сейчас открыло окно бафов (ilgrad.js)
 function tavernInIlgrad() {
   const p = state.player;
   return !!p && (!!p.underwoodFallen || p.currentLocation === 'ilgrad');
@@ -646,7 +642,7 @@ function tavernBuffView(buff) {
 }
 // Место Ильграда, где продаётся этот бафф (или null — в Андервуде).
 function tavernBuffPlace(buff) {
-  return (buff && buff.ilgrad && tavernInIlgrad()) ? ILGRAD_TAVERN_PLACES[buff.ilgrad.place] : null;
+  return (buff && buff.ilgrad && tavernInIlgrad()) ? ILGRAD_BARRACKS : null;
 }
 function tavernBuffName(buffId) {
   const b = tavernBuffView(TAVERN_BUFFS[buffId]);

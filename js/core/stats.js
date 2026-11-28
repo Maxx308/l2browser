@@ -65,12 +65,13 @@ function calculatePlayerStats(p) {
   });
 
   const sealBonus = p.guildBuffs.sixfoldSeal?.timer > 0 ? GUILD_BUFFS.sixfoldSeal.effects.allStatsFlat : 0;
-  const effSTR = p.STR + bonusSTR + sealBonus;
-  const effDEX = p.DEX + bonusDEX + sealBonus;
-  const effCON = p.CON + bonusCON + sealBonus;
-  const effINT = p.INT + bonusINT + sealBonus;
-  const effWIT = p.WIT + bonusWIT + sealBonus;
-  const effMEN = p.MEN + bonusMEN + sealBonus;
+  const hunt = huntRewardStatBonuses(p);
+  const effSTR = p.STR + bonusSTR + sealBonus + hunt.STR;
+  const effDEX = p.DEX + bonusDEX + sealBonus + hunt.DEX;
+  const effCON = p.CON + bonusCON + sealBonus + hunt.CON;
+  const effINT = p.INT + bonusINT + sealBonus + hunt.INT;
+  const effWIT = p.WIT + bonusWIT + sealBonus + hunt.WIT;
+  const effMEN = p.MEN + bonusMEN + sealBonus + hunt.MEN;
 
   p.effSTR = effSTR;
   p.effDEX = effDEX;

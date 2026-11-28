@@ -340,7 +340,7 @@ function tutRoute() {
     const rowGo = tutQ('#hunt-go');
     if (rowGo) return { key: 'huntRowGo', el: rowGo, ...TT().huntRowGo };
     if (typeof isHuntSheetMode === 'function' && isHuntSheetMode()) {
-      const picks = document.querySelectorAll('#monsters-grid .hunt-prow:not(.pick-stub), #monsters-grid .hunt-tile:not(.pick-stub)');
+      const picks = document.querySelectorAll('#monsters-grid .hunt-prow, #monsters-grid .hunt-tile');
       const pick = Array.from(picks).find(tutVisible);
       return pick ? { key: 'huntPick', el: pick, ...TT().huntCard, act: 'Выбери тварь' } : null;
     }

@@ -609,6 +609,7 @@ function getRarityStatProfile(item) {
 }
 
 const RARITY_ORDER = ['white', 'green', 'blue', 'purple', 'yellow', 'red'];
+const CRAFT_RARITY_OVERRIDES = { white: 22, green: 65 };
 const RARITY_STAT_POOL = ['STR', 'DEX', 'CON', 'INT', 'WIT', 'MEN'];
 const RARITY_STATS_WARRIOR = ['STR', 'DEX', 'CON'];
 const RARITY_STATS_MAGIC   = ['INT', 'WIT', 'MEN'];
@@ -712,12 +713,13 @@ function getTavernBuffPrice() {
 //  РЕДКОСТЬ: вспомогательные функции
 // --------------------------------------------------------
 
-function rollRarity() {
+function rollRarity(overrides) {
+  const chanceFor = id => overrides?.[id] ?? RARITIES[id].chance;
   let total = 0;
-  RARITY_ORDER.forEach(id => { total += RARITIES[id].chance; });
+  RARITY_ORDER.forEach(id => { total += chanceFor(id); });
   let roll = Math.random() * total;
   for (const id of RARITY_ORDER) {
-    const chance = RARITIES[id].chance;
+    const chance = chanceFor(id);
     if (roll < chance) return id;
     roll -= chance;
   }

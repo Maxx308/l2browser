@@ -20,6 +20,7 @@ let selectedStartSlot = null;
 function showStartScreen() {
   if (document.getElementById('equip-compare')?.open) closeEquipmentComparison();
   document.getElementById('start-screen').classList.add('active');
+  syncHuntRewardMotion();
   if (typeof slotsClaimForAccount === 'function') slotsClaimForAccount();   // v0.36.4: чужих героев не показываем
   renderSlots();
   if (typeof renderCloudAuth === 'function') renderCloudAuth();
@@ -721,6 +722,7 @@ function resetStateToFresh() {
   state.player.weaponSkills = {};
   state.player.elements = {};
   state.player.monsterKills = {};
+  state.player.huntRewardChoices = {};
 
   // v0.36.3: поручения, экспедиция, темп охоты и личные настройки прошлого героя
   // не переходят новому. Раньше слот удаляли, создавали персонажа — и квесты
@@ -729,6 +731,7 @@ function resetStateToFresh() {
   state.player.expedition = null;
   state.player.expeditionLoot = [];
   state.player.expeditionKills = {};
+  state.player.expeditionKillRemainders = {};
   state.player.huntPace = {};
   state.player.huntVariant = {};
   state.player.breakthroughResult = 0;

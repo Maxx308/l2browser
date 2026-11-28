@@ -652,7 +652,7 @@ function craftItem(category, recipeId) {
   let bonusStats = {};
 
   if (RARITY_TYPES.includes(res.type)) {
-    rarityId = typeof subclassForgeRarity === 'function' ? subclassForgeRarity() : rollRarity();   // v0.38: Рука мастера
+    rarityId = typeof subclassForgeRarity === 'function' ? subclassForgeRarity() : rollRarity(CRAFT_RARITY_OVERRIDES);
     const rarity = RARITIES[rarityId];
     const profile = getRarityStatProfile(res);
     bonusStats = rollRarityStats(rarity.statPoints, profile);

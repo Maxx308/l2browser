@@ -179,4 +179,10 @@
   .exp-window { padding: 12px; }
   .exp-mons { grid-template-columns: 1fr; }
   .exp-away-pic { height: 110px; }
+  .exp-departure .exp-actions {
+    position: sticky; bottom: 0;
+    display: grid; grid-template-columns: minmax(0, 1fr) auto;
+    padding-top: 8px; background: var(--bg-1);
+  }
+  .exp-departure .exp-btn { padding-inline: 8px; }
 }

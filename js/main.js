@@ -51,6 +51,7 @@ function openSettings() {
   if (typeof renderChatFilterSettings === 'function') renderChatFilterSettings();   // v0.32: вкладка «Чат»
   if (typeof renderTodButtons === 'function') renderTodButtons();   // v0.32: время суток
   if (typeof renderHuntLayoutButtons === 'function') renderHuntLayoutButtons();   // раскладка карточек монстров
+  updateHuntMotionSetting();
   overlay.classList.add('active');
 }
 
@@ -415,6 +416,7 @@ function updateCharacterPanel() {
   document.getElementById('cs-xp-fill').style.width = maxLevel ? '100%' : pct(p.xp, p.xpNext);
 
   // ---- Характеристики (итог + бонус от вещей) ----
+  updateHuntRewardButton();
   ['STR', 'DEX', 'CON', 'INT', 'WIT', 'MEN'].forEach(k => {
     const base = p[k] || 0;
     const eff = p['eff' + k] || base;

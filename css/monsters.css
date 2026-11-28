@@ -823,7 +823,7 @@ button.monster-hunter:hover { transform: scale(1.12); }
    под ними кнопка «В бой».
    ======================================================== */
 .monsters-grid.slot-grid {
-  grid-template-columns: repeat(6, minmax(0, 1fr));   /* 5 тварей + заглушка 6-й */
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: calc(12 * var(--u));
   align-items: stretch;
 }
@@ -1092,19 +1092,6 @@ button.monster-hunter:hover { transform: scale(1.12); }
   text-shadow: 0 1px 3px #000;
 }
 
-/* ---------- Заглушка 6-й твари ---------- */
-.stub-art, .pick-stub .prow-art, .hunt-tile.pick-stub, .hunt-thumb.pick-stub {
-  background: repeating-linear-gradient(45deg, #1c1913, #1c1913 calc(7 * var(--u)), #14120e calc(7 * var(--u)), #14120e calc(14 * var(--u))) !important;
-}
-.monster-card .monster-portrait-img.stub-art { display: flex; align-items: center; justify-content: center; }
-.stub-art span { position: relative; z-index: 1; font: 700 calc(42 * var(--u)) Georgia, serif; color: #5d5134; }
-.monster-card.monster-stub { cursor: default; opacity: .75; }
-.monster-card.monster-stub:hover { border-color: var(--border); box-shadow: none; }
-.stub-text { padding: calc(14 * var(--u)) calc(6 * var(--u)) 0; text-align: center; font-size: var(--fs-tiny); font-style: italic; color: var(--text-dim); }
-.slot-tab:disabled { opacity: .22; cursor: default; }
-.pick-stub { opacity: .6; }
-.hunt-tile.pick-stub::after { background: linear-gradient(180deg, transparent 50%, rgba(10, 9, 8, .9)); }
-
 /* ---------- Компьютер ---------- */
 @media (min-width: 1000px) {
   /* Горизонтальная карточка: картинка слева на всю высоту, статы справа. Та же карточка, другая расстановка. */
@@ -1187,18 +1174,16 @@ button.monster-hunter:hover { transform: scale(1.12); }
   }
   .sheet-open .hunt-sheet-bg { display: block; position: fixed; inset: 0; z-index: 110; background: rgba(0, 0, 0, .62); }
   body.hunt-sheet-lock { overflow: hidden; }
-
-  .hunt-thumb.pick-stub span { color: #8a7a55; }
 }
-/* низкий телефон: плитки поменьше, чтобы все шесть влезли без прокрутки */
+/* низкий телефон: плитки поменьше, чтобы все плитки влезли без прокрутки */
 @media (max-width: 999px) and (max-height: 700px) {
   .hunt-tiles .hunt-pick { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: calc(6 * var(--u)); }
   .hunt-showcase .hunt-prow { min-height: calc(52 * var(--u)); }
   .hunt-showcase .prow-art { width: calc(40 * var(--u)); height: calc(40 * var(--u)); }
 }
-/* телефон лёжа: плитки в один ряд по шесть */
+/* телефон лёжа: плитки в один ряд */
 @media (max-width: 999px) and (max-height: 500px) and (orientation: landscape) {
-  .hunt-tiles .hunt-pick { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .hunt-tiles .hunt-pick { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .hunt-showcase .hunt-pick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (prefers-reduced-motion: reduce) {

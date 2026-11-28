@@ -363,11 +363,14 @@ function bxAddEnemyCard(row, m, delaySec) {
   unit.className = `bx-unit bx-enemy variant-${m.variantId || 'normal'} bx-spawn` + (m.reinforcement ? ' bx-reinforce' : '') +
     (m.soul ? ` bx-has-soul soul-${m.soul}` : '');   // v0.33: душа самоцвета
   unit.style.animationDelay = delaySec + 's';
-  const crop = BX_ART_CROP[m.templateId || m.id];
-  const picStyle = `background-image:url('${m.art || ''}');` + (crop ? `background-size:${crop.size};background-position:${crop.pos};` : '');
+  const id = m.templateId || m.id;
+  const rewardArt = huntRewardPortrait(id, m.variantId);
+  const crop = rewardArt ? null : BX_ART_CROP[id];
+  const picStyle = `background-image:url('${rewardArt || m.art || ''}');` + (crop ? `background-size:${crop.size};background-position:${crop.pos};` : '');
+  const rewardData = rewardArt ? ` data-hunt-reward-art="${rewardArt}" data-hunt-reward-id="${id}" data-hunt-reward-variant="${m.variantId}"` : '';
   unit.innerHTML = `
     <div class="bx-card">
-      <div class="bx-pic" style="${picStyle}"></div>
+      <div class="bx-pic" style="${picStyle}"${rewardData}></div>
       <div class="bx-flash"></div>
       ${typeof soulBadgeHtml === 'function' ? soulBadgeHtml(m) : ''}
       <div class="bx-atb bx-atb-mob" data-icon="☠"></div>
@@ -542,6 +545,7 @@ function bxSync() {
     c.card.classList.toggle('bx-frozen', html.indexOf('debuff-freeze') >= 0);
   });
   if (typeof alliesRender === 'function') alliesRender();   // v0.38: слуги героя под его карточкой
+  syncHuntBattleRewardMotion(st.dataset.loc, cur && cur.hp > 0 ? cur : null);
 }
 
 // --------------------------------------------------------

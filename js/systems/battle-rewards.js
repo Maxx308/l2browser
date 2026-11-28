@@ -113,7 +113,7 @@ function onMonsterDeath(deadMonster) {
   const luckMult = getMixtureLuckMult();
   // v0.25: + «Дроп» от подгонки (раньше считался, но не применялся)
   const refineDropMult = 1 + (p.dropBonusFromRefine || 0) / 100;
-  const totalDropMult = 1 + (titleMult - 1) + (luckMult - 1) + (refineDropMult - 1);
+  const totalDropMult = (titleMult + (luckMult - 1) + (refineDropMult - 1)) * getAwayTitleDropMultiplier(titleMult);
   // v0.25: + «Оболы» от подгонки — больше Оболов с каждой выпавшей кучки
   const refineGoldMult = 1 + (p.goldBonusFromRefine || 0) / 100;
   // v0.29: стайный бонус — по размеру стаи в этом бою (battle-pack.js)
@@ -247,7 +247,10 @@ function onMonsterDeath(deadMonster) {
   // всё равно поднимал титул до «Охотника», закрывал поручения и открывал бестиарий.
   const countsAsKill = !m.fled;
   const oldTitle = getMonsterTitle(m.id, m.variantId);
-  if (countsAsKill) incrementMonsterKills(m.id, m.variantId);
+  if (countsAsKill) {
+    incrementMonsterKills(m.id, m.variantId);
+    huntRewardOnKill(m.id, m.variantId);
+  }
   const newTitle = countsAsKill ? getMonsterTitle(m.id, m.variantId) : oldTitle;
   if (countsAsKill) {
     if (typeof annalsFirst === 'function') annalsFirst('kill', { monster: m.name });   // v0.32: летопись

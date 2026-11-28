@@ -201,7 +201,8 @@ function expHuntStages(opt, hours, effects = expHuntEffects()) {
     const pace = expGetPace(opt.template.id, opt.variantId, effects);
     if (!pace.ok) break;
     const ms = Math.min(remaining, ...pace.effects.map(key => effects[key] * 1000));
-    stages.push({ ms, kph: pace.kph, use: pace.use });
+    const expires = pace.effects.filter(key => effects[key] * 1000 <= ms);
+    stages.push({ ms, kph: pace.kph, use: pace.use, expires });
     remaining -= ms;
     effects = Object.fromEntries(Object.entries(effects)
       .filter(([, sec]) => sec * 1000 > ms)
@@ -361,18 +362,17 @@ function expSimulateTrip(supplies, stages, elapsed) {
 }
 
 // План сборов по окну: сколько берём, сколько докупаем, на сколько часов хватит.
-function expSupplyPlan(opt, hours) {
+function expSupplyPlan(opt, hours, effects = expHuntEffects(), buy = false, gold = state.player.gold) {
   const d = __expDialog || {};
   const take = d.take || {};
-  const stages = expHuntStages(opt, hours);
+  const stages = expHuntStages(opt, hours, effects);
   const rows = expSupplyNeeds(stages);
   const location = state.player.currentLocation;
-  let gold = state.player.gold;
   let cost = 0;
   rows.forEach(r => {
     r.take = Math.max(0, Math.min(99999, Math.floor(take[r.id] !== undefined ? take[r.id] : r.need)));
     const want = Math.max(0, r.take - r.have);
-    const canBuy = d.buy !== false && isShopItemSoldInTown(r.shop, location);
+    const canBuy = buy && isShopItemSoldInTown(r.shop, location);
     r.buy = canBuy ? Math.min(want, Math.floor(gold / r.shop.price)) : 0;
     r.noGold = canBuy && r.buy < want;
     r.soldOnlyInIlgrad = r.shop.town === 'ilgrad' && location !== 'ilgrad';
@@ -385,6 +385,70 @@ function expSupplyPlan(opt, hours) {
   const stock = rows.map(r => ({ id: r.id, name: r.name, qty: r.got }));
   const sim = expSimulateTrip(stock, stages, hours * EXP_HOUR_MS);
   return { rows, cost, sim, stages };
+}
+
+function expEffectName(key) {
+  const [type, id] = key.split(':');
+  if (type === 'guild') return GUILD_BUFFS[id]?.name || id;
+  if (type === 'dish') return DISHES[id]?.name || id;
+  return FOOD_KINDS[id]?.name || id;
+}
+
+function expPreparationPlan(opt, hours, buy) {
+  const p = state.player;
+  const effects = expHuntEffects();
+  const baseline = expSupplyPlan(opt, hours, effects, buy);
+  // Оставляем Оболы на обязательные припасы для похода с текущими усилениями.
+  const reserve = baseline.rows.reduce((cost, r) => cost + (expSupplyKind(r.id).kind === 'hard' ? r.buy * r.shop.price : 0), 0);
+  let budget = p.gold - reserve;
+  const required = hours * 3600;
+  const pace = expGetPace(opt.template.id, opt.variantId, effects);
+  const effectsPlan = (pace.effects || []).filter(key => effects[key] < required).map(key => {
+    const [type, id] = key.split(':');
+    const current = effects[key];
+    const buff = type === 'guild' ? GUILD_BUFFS[id] : null;
+    const food = buff ? [] : p.inventory.filter(item => item.type === 'food' && item.qty > 0 && (type === 'dish'
+      ? item.food?.dish === id : !item.food?.dish && getFoodKindId(item) === id));
+    const duration = buff ? buff.duration : type === 'dish' ? DISH_DURATION : FOOD_DURATION;
+    const need = Math.ceil((required - current) / duration);
+    const space = Math.max(0, Math.floor((MAX_BUFF_DURATION - current) / duration));
+    const sold = buff && isGuildBuffSoldInTown(buff, p.currentLocation) && buffShopAllowed(buff) && !effects['guild:' + buff.packRival];
+    const have = food.reduce((qty, item) => qty + item.qty, 0);
+    const available = buff ? (sold ? Math.floor(budget / buff.price) : 0) : have;
+    const n = buy ? Math.min(need, space, available) : 0;
+    const cost = n * (buff?.price || 0);
+    budget -= cost;
+    effects[key] += n * duration;
+    const issue = space < need ? 'Достигнут предел продления.' : buff
+      ? !sold ? 'Этот баф здесь недоступен.' : available < need ? 'Не хватает Оболов.' : ''
+      : have < need ? 'Недостающее нужно приготовить.' : '';
+    return { key, buff, food, current, need, n, cost, issue };
+  });
+  const effectsCost = effectsPlan.reduce((cost, row) => cost + row.cost, 0);
+  const plan = expSupplyPlan(opt, hours, effects, buy, p.gold - effectsCost);
+  return { ...plan, effectsPlan, cost: plan.cost + effectsCost };
+}
+
+function expPlanPurchaseKey(plan) {
+  return JSON.stringify([plan.cost, plan.rows.filter(r => r.buy > 0).map(r => [r.id, r.buy]),
+    plan.effectsPlan.filter(r => r.n > 0).map(r => [r.key, r.n])]);
+}
+
+function expTripDuration(ms) {
+  if (ms < 60000) return 'меньше минуты';
+  return expFormatDuration(Math.floor(ms / 60000) * 60000);
+}
+
+function expTripEffects(plan) {
+  let elapsed = 0;
+  return plan.stages.flatMap((stage, index) => {
+    elapsed += stage.ms;
+    if (elapsed > plan.sim.ms + 1 || !stage.expires.length) return [];
+    const next = plan.stages[index + 1];
+    if (next && elapsed >= plan.sim.ms - 1) return [];
+    if (!next && !plan.sim.pacedOut) return [];
+    return [{ ms: elapsed, names: stage.expires.map(expEffectName), next }];
+  });
 }
 
 // ---------- ДОБЫЧА: БРОСКИ ПО НАСТОЯЩЕЙ ТАБЛИЦЕ ----------
@@ -427,6 +491,7 @@ function expRollHunt(template, variantId, kills, luck) {
   const m = mult();
   const titleMult = getTitleDropMultiplier(template.id, variantId);
   const dropMult = 1 + (titleMult - 1) + (p.dropBonusFromRefine || 0) / 100;
+  const awayTitleMult = getAwayTitleDropMultiplier(titleMult);
   const goldMult = m * (1 + (p.goldBonusFromRefine || 0) / 100);
   const xpBonus = (p.xpBonus || 0) + (p.xpBonusFromRefine || 0);
   const xpRaw = kills * inst.xpReward * XP_MONSTER_MULTIPLIER * m * (1 + xpBonus / 100);
@@ -452,7 +517,7 @@ function expRollHunt(template, variantId, kills, luck) {
     const dm = (luck && k < luck.kills) ? dropMult + luck.value / 100 : dropMult;
     inst.drops.forEach(d => {
       if (d.soulGem) return;
-      const n = rollDropCount(d.chance * m * dm);
+      const n = rollDropCount(d.chance * m * dm * awayTitleMult);
       for (let i = 0; i < n; i++) {
         if (EXP_RARITY_TYPES.includes(d.type)) {
           if (cap > 0 && copies(d.name) >= cap) continue;
@@ -481,9 +546,10 @@ function openExpeditionDialog(loc) {
   const prev = __expDialog && __expDialog.loc === loc ? __expDialog : null;
   __expDialog = {
     loc,
+    slot: state.activeSlotIndex,
     key: (prev && opts.some(o => o.ok && o.key === prev.key)) ? prev.key : (firstOk ? firstOk.key : null),
     hours: prev ? prev.hours : 4,
-    take: {}, buy: prev ? prev.buy !== false : true,
+    take: {}, buy: !!prev?.buy,
   };
   expRenderDialog();
 }
@@ -511,8 +577,10 @@ function expRenderDialog() {
   const opts = expHuntOptions(d.loc);
   const place = LOCATION_NAMES[d.loc] || d.loc;
   const sel = opts.find(o => o.key === d.key && o.ok) || null;
-  const plan = sel ? expSupplyPlan(sel, d.hours) : null;
   const inTown = isTownLoc(state.player.currentLocation);
+  const plan = sel ? expPreparationPlan(sel, d.hours, inTown && d.buy) : null;
+  d.purchaseKey = plan ? expPlanPurchaseKey(plan) : null;
+  const scrollTop = document.querySelector('#exp-overlay.exp-plan .exp-window')?.scrollTop || 0;
 
   const rows = opts.slice().sort((a, b) => (b.ok - a.ok)).map(o => {
     const kph = o.pace.ok ? Math.round(o.pace.kph) : 0;
@@ -527,75 +595,50 @@ function expRenderDialog() {
 
   const hours = EXPEDITION_HOURS.map(h => `<button type="button" class="exp-hours${d.hours === h ? ' on' : ''}" data-h="${h}">${h} ч</button>`).join('');
 
-  let est = '<div class="exp-est exp-est-empty">Выберите, на кого охотиться.</div>';
-  if (plan) {
-    const sim = plan.sim;
-    const full = !sim.ranOut && !sim.pacedOut;
-    const rewardKills = sim.kills / (full ? 1 : 1 + EXPEDITION_FULL_BONUS);
-    const e = expEstimate(sel.template, sel.variantId, rewardKills);
-    const paceLine = plan.stages.length > 1
-      ? `<div class="exp-rep-supplies">${plan.stages.map(stage => `${expFormatDuration(stage.ms)} по ${expNum(stage.kph * EXPEDITION_RATE)}/ч`).join(' · затем ')}</div>`
-      : '';
-    const paceNotice = sim.pacedOut
-      ? `<div class="exp-pack-warn">Хватит примерно на ${expFormatDuration(sim.ms)}. Затем усиления из замера закончатся. Для более долгого похода нужен обычный замер автоохоты.</div>`
-      : '';
-    const balanceNote = inTown ? `Закупка припасов у Торговца · в кошельке ${expNum(state.player.gold)} Оболов` : 'Прогноз по припасам в сумке';
-    est = `<div class="exp-est">
-      <div>Примерно <b>${expNum(sim.kills)}</b> убийств в походе · <b>+${expNum(e.xp)}</b> опыта, плюс предметы</div>
-      ${huntBalanceHtml(e.gold, plan.cost, balanceNote, true)}
-      ${paceLine}
-      ${paceNotice}
-    </div>`;
-  }
-
-  // v0.36.4: отправиться можно только из города — там же и сборы
   let pack = '';
   if (plan) {
-    if (!plan.rows.length) {
-      pack = `<div class="exp-sub">Сборы</div><div class="exp-note">Припасы не нужны: на этой охоте вы не пили зелий и не брали микстур.</div>`;
-    } else {
-      const lines = plan.rows.map(r => {
-        const icon = SVG[r.shop.icon] || '🧪';
-        const tail = [];
-        tail.push(`в сумке ${expNum(r.have)}`);
-        if (r.buy > 0) tail.push(`<b>докупит ${expNum(r.buy)}</b>`);
-        const reason = r.noGold ? ' · мало Оболов' : (r.soldOnlyInIlgrad ? ' · продаётся в Ильграде' : '');
-        if (r.short > 0) tail.push(`<span class="exp-pack-warn">не хватает ${expNum(r.short)}${reason}</span>`);
-        return `<div class="exp-pack-row">
-          <span class="exp-pack-ico">${icon}</span>
-          <span class="exp-pack-body"><span class="exp-pack-name">${r.shop.name}</span><span class="exp-pack-info">нужно ~${expNum(r.need)} · ${tail.join(' · ')}</span></span>
-          <input type="number" class="exp-pack-qty" min="0" step="1" value="${r.take}" data-id="${r.id}" aria-label="Сколько взять: ${r.shop.name}">
-        </div>`;
-      }).join('');
-      let sum = '';
-      const sim = plan.sim;
-      if (sim.atkOutMs !== null) {
-        sum += sim.atkOutMs < 60000
-          ? `<div class="exp-pack-warn">«${sim.atkName}» не взята — герой бьёт медленнее, чем на вашей охоте.</div>`
-          : `<div class="exp-pack-warn">«${sim.atkName}» кончится примерно через ${expFormatDuration(sim.atkOutMs)} — дальше герой бьёт медленнее.</div>`;
-      }
-      if (sim.ranOut) sum += `<div class="exp-pack-warn">Хватит примерно на ${expFormatDuration(sim.ms)} из ${d.hours} ч: кончится «${sim.ranOut.name}», и герой вернётся раньше.</div>`;
-      else sum += '<div class="exp-pack-ok">Хватит на запланированную охоту. Остаток припасов вернётся в сумку.</div>';
-      pack = `<div class="exp-sub">Сборы</div>
-        <div class="exp-pack">${lines}</div>
-        ${inTown ? `<label class="exp-pack-buy"><input type="checkbox" id="exp-pack-buy"${d.buy !== false ? ' checked' : ''}> Докупить недостающее у Торговца</label>` : ''}
-        <div class="exp-pack-sum">${sum}</div>`;
-    }
+    const supplies = plan.rows.map(r => {
+      const tail = [`нужно ${expNum(r.need)}`, `в сумке ${expNum(r.have)}`];
+      if (r.buy > 0) tail.push(`<b>докупить ${expNum(r.buy)} за ${expNum(r.buy * r.shop.price)} Оболов</b>`);
+      const issue = r.noGold ? ' · мало Оболов' : r.soldOnlyInIlgrad ? ' · продаётся в Ильграде' : '';
+      if (r.short > 0) tail.push(`<span class="exp-pack-warn">не хватает ${expNum(r.short)}${issue}</span>`);
+      return `<div class="exp-pack-row">
+        <span class="exp-pack-ico">${SVG[r.shop.icon] || '🧪'}</span>
+        <span class="exp-pack-body"><span class="exp-pack-name">${r.name}</span><span class="exp-pack-info">${tail.join(' · ')}</span></span>
+        <input type="number" class="exp-pack-qty" min="0" max="99999" step="1" value="${r.take}" data-id="${r.id}" aria-label="Сколько взять: ${r.name}">
+      </div>`;
+    }).join('');
+    const effects = plan.effectsPlan.map(r => {
+      const available = r.food.reduce((qty, item) => qty + item.qty, 0);
+      const needed = r.buff ? `нужно докупить продление ×${r.need}` : `нужно съесть ${r.need} · в сумке ${available}`;
+      const action = r.n > 0 ? ` · <b>${r.buff ? `продлить ×${r.n} за ${expNum(r.cost)} Оболов` : `съесть ${r.n} из сумки`}</b>` : '';
+      return `<div class="exp-pack-row"><span class="exp-pack-body">
+        <span class="exp-pack-name">${expEffectName(r.key)}</span>
+        <span class="exp-pack-info">осталось ${expTripDuration(r.current * 1000)} · ${needed}${action}</span>
+        ${r.issue ? `<span class="exp-pack-info exp-pack-warn">${r.issue}</span>` : ''}
+      </span></div>`;
+    }).join('');
+    pack = `<div class="exp-sub">Подготовка</div>
+      <div class="exp-pack">${supplies}${effects}</div>
+      ${!supplies && !effects ? '<div class="exp-note">Для этого похода дополнительных сборов не требуется.</div>' : ''}
+      ${inTown ? `<label class="exp-pack-buy"><input type="checkbox" id="exp-pack-buy"${d.buy ? ' checked' : ''}> Подготовиться автоматически</label>
+        <div class="exp-note">С галочкой кнопка «Подготовиться» оплатит покупки и применит указанные бафы и еду.</div>` : ''}`;
   }
-  const townNote = inTown ? '' : `<div class="exp-pack-warn exp-town-note">Собраться в экспедицию можно только в городе: вернитесь туда — герой закупится и уйдёт.</div>`;
+  const townNote = inTown ? '' : '<div class="exp-pack-warn exp-town-note">Для сборов и отправления вернитесь в город.</div>';
 
-  expOverlay(`
-    <div class="exp-head"><span>⛺ Экспедиция: ${place}</span><button type="button" class="exp-x" onclick="closeExpeditionDialog()" aria-label="Закрыть">×</button></div>
-    <div class="exp-note">Темп похода — до ${expNum(EXPEDITION_RATE * 100)}% вашей автоохоты. Убийства идут в отдельный счётчик походов. Души самоцветов добываются в бою.</div>
+  const overlay = expOverlay(`
+    <div class="exp-head"><span>⛺ План похода · ${place}</span><button type="button" class="exp-x" onclick="closeExpeditionDialog()" aria-label="Закрыть">×</button></div>
+    <div class="exp-note">Темп похода — до ${expNum(EXPEDITION_RATE * 100)}% вашей автоохоты. В счётчик экспедиций идёт половина убийств. Души самоцветов добываются в бою.</div>
     <div class="exp-sub">На кого</div>
     <div class="exp-mons">${rows}</div>
     <div class="exp-sub">На сколько</div>
     <div class="exp-hours-row">${hours}</div>
-    ${est}
+    ${plan ? expForecastHtml(sel, d.hours, plan, plan.cost, `Стоимость сборов · в кошельке ${expNum(state.player.gold)} Оболов`) : '<div class="exp-est exp-est-empty">Выберите, на кого охотиться.</div>'}
     ${pack}
     ${townNote}
-    <div class="exp-actions"><button type="button" class="exp-btn exp-btn-main"${inTown && plan?.sim.ms > 0 ? '' : ' disabled'} onclick="expStartHunt()">Отправиться</button></div>
-  `);
+    <div class="exp-actions"><button type="button" class="exp-btn exp-btn-main"${inTown && plan ? '' : ' disabled'} onclick="expPrepareHunt()">Подготовиться</button></div>
+  `, 'exp-plan');
+  overlay.firstElementChild.scrollTop = scrollTop;
 
   document.querySelectorAll('#exp-overlay .exp-mon:not(.locked)').forEach(b => {
     b.onclick = () => { __expDialog.key = b.dataset.key; __expDialog.take = {}; expRenderDialog(); };
@@ -604,40 +647,124 @@ function expRenderDialog() {
     b.onclick = () => { __expDialog.hours = +b.dataset.h; __expDialog.take = {}; expRenderDialog(); };
   });
   document.querySelectorAll('#exp-overlay .exp-pack-qty').forEach(inp => {
-    inp.onchange = () => {
-      const v = Math.max(0, Math.floor(+inp.value || 0));
-      __expDialog.take = __expDialog.take || {};
-      __expDialog.take[inp.dataset.id] = v;
-      expRenderDialog();
-    };
+    inp.oninput = () => { d.take[inp.dataset.id] = Math.max(0, Math.min(99999, Math.floor(+inp.value || 0))); };
+    inp.onblur = e => { if (!e.relatedTarget?.closest('#exp-overlay button, #exp-overlay input')) expRenderDialog(); };
   });
   const buyBox = document.getElementById('exp-pack-buy');
   if (buyBox) buyBox.onchange = () => { __expDialog.buy = buyBox.checked; expRenderDialog(); };
 }
 
-async function expStartHunt() {
+function expForecastHtml(target, hours, plan, cost, balanceNote) {
+  const { sim } = plan;
+  const full = !sim.ranOut && !sim.pacedOut;
+  const estimate = expEstimate(target.template, target.variantId, sim.kills / (full ? 1 : 1 + EXPEDITION_FULL_BONUS));
+  const loot = [...new Set(buildMonsterInstance(target.template, target.variantId).drops.filter(d => !d.soulGem && d.chance > 0).map(d => d.name))];
+  const timing = sim.ms <= 0 ? 'Сейчас отправиться не получится.' : full
+    ? `Поход рассчитан на ${hours} ч.`
+    : `Герой вернётся примерно через ${expTripDuration(sim.ms)} из выбранных ${hours} ч.`;
+  const effects = expTripEffects(plan).map(({ ms, names, next }) => `<div class="exp-pack-warn">Через ${expTripDuration(ms)} закончится действие ${names.map(name => `«${name}»`).join(', ')}.${next ? ` Дальше темп по замеру — около ${expNum(next.kph * EXPEDITION_RATE)} убийств/ч.` : ''}</div>`).join('');
+  const stop = sim.ranOut ? `Закончится «${sim.ranOut.name}».` : sim.pacedOut
+    ? sim.ms > 0 ? 'После окончания этих эффектов нет подходящего замера автоохоты.' : 'Нет подходящего замера автоохоты с текущими эффектами.' : '';
+  const mixture = sim.atkOutMs === null ? '' : `<div class="exp-pack-warn">${sim.atkOutMs > 0 ? `«${sim.atkName}» закончится через ${expTripDuration(sim.atkOutMs)}` : `«${sim.atkName}» герой не возьмёт`}. Темп будет ниже.</div>`;
+  return `<div class="exp-est">
+    <div class="${full ? 'exp-pack-ok' : 'exp-pack-warn'}">${timing}</div>
+    <div class="exp-pack-sum">${effects}${stop ? `<div class="exp-pack-warn">${stop}</div>` : ''}${mixture}</div>
+    <div>Убийства · около <b>${expNum(sim.kills)}</b> · опыт <b>+${expNum(estimate.xp)}</b></div>
+    ${sim.kills > 0 && loot.length ? `<details class="exp-rep-supplies"><summary>Возможная добыча</summary>${loot.join(', ')}</details>` : ''}
+    ${huntBalanceHtml(estimate.gold, cost, balanceNote, true)}
+  </div>`;
+}
+
+function expPrepareHunt() {
   const d = __expDialog;
-  if (!d || __expStarting || expIsAway()) return;
-  const o = expHuntOptions(d.loc).find(x => x.key === d.key && x.ok);
-  if (!o) return;
+  if (!d || d.slot !== state.activeSlotIndex || d.prepared || expIsAway()) return;
   if (state.travel.active) { showToast('⛺', 'Сначала дойдите до места'); return; }
   if (!isTownLoc(state.player.currentLocation)) { showToast('⛺', 'Собраться в экспедицию можно только в городе'); return; }
+  const target = expHuntOptions(d.loc).find(x => x.key === d.key);
+  if (!target) return;
+  const plan = expPreparationPlan(target, d.hours, d.buy);
+  if (expPlanPurchaseKey(plan) !== d.purchaseKey) {
+    expRenderDialog();
+    showToast('⛺', 'План сборов обновился. Проверьте его перед подготовкой.');
+    return;
+  }
+
+  const goldBefore = state.player.gold;
+  plan.rows.forEach(r => { if (r.buy > 0) buyItem(r.id, r.buy); });
+  const guild = plan.effectsPlan.filter(r => r.buff && r.n > 0);
+  if (guild.length) buffShopApply('guild', guild);
+  plan.effectsPlan.forEach(r => {
+    let remaining = r.n;
+    for (const item of r.food) {
+      const quantity = Math.min(remaining, item.qty);
+      for (let i = 0; i < quantity; i++) useFood(item);
+      remaining -= quantity;
+      if (remaining <= 0) break;
+    }
+  });
+  d.prepared = { cost: goldBefore - state.player.gold, usedFood: plan.effectsPlan.some(r => !r.buff && r.n > 0) };
+  expRenderDeparture(target);
+}
+
+function expDepartureLabel(plan, hours) {
+  if (plan.sim.ms <= 0) return 'Отправиться';
+  if (!plan.sim.ranOut && !plan.sim.pacedOut) return `Отправиться на ${hours} ч`;
+  if (plan.sim.ms < 60000) return 'Отправиться (меньше минуты)';
+  return `Отправиться на ${expTripDuration(plan.sim.ms)}`;
+}
+
+function expDepartureKey(plan, hours) {
+  return JSON.stringify([expDepartureLabel(plan, hours), plan.sim.ranOut?.id, plan.sim.pacedOut,
+    plan.sim.pacedOut ? plan.stages.at(-1)?.expires : null]);
+}
+
+function expRenderDeparture(target, updated = false) {
+  const d = __expDialog;
+  const plan = expSupplyPlan(target, d.hours);
+  d.prepared.departureKey = expDepartureKey(plan, d.hours);
+  const place = LOCATION_NAMES[d.loc] || d.loc;
+  const supplies = plan.rows.map(r => `${r.name} ×${expNum(r.got)}`).join(', ');
+  const missing = plan.rows.filter(r => r.short > 0).map(r => `${r.name} ×${expNum(r.short)}`).join(', ');
+  expOverlay(`
+    <div class="exp-head"><span>⛺ Отправление · ${place}</span><button type="button" class="exp-x" onclick="closeExpeditionDialog()" aria-label="Закрыть">×</button></div>
+    <div class="exp-note">${target.name} · выбрано ${d.hours} ч</div>
+    ${updated ? '<div class="exp-pack-warn">Срок или причина возврата изменились. Проверьте новый прогноз.</div>' : ''}
+    ${expForecastHtml(target, d.hours, plan, d.prepared.cost, 'Уже потрачено на подготовку этого похода')}
+    ${supplies ? `<div class="exp-pack-sum">Герой возьмёт с собой ${supplies}.</div>` : ''}
+    ${missing ? `<div class="exp-pack-warn exp-pack-sum">Не хватает припасов: ${missing}.</div>` : ''}
+    ${d.prepared.cost > 0 || d.prepared.usedFood ? '<div class="exp-note">Если отложите поход, покупки останутся в сумке, а эффекты продолжат действовать.</div>' : ''}
+    <div class="exp-actions">
+      <button type="button" class="exp-btn exp-btn-main"${plan.sim.ms > 0 ? '' : ' disabled'} onclick="expStartHunt()">${expDepartureLabel(plan, d.hours)}</button>
+      <button type="button" class="exp-btn" onclick="closeExpeditionDialog()">Не сейчас</button>
+    </div>
+  `, 'exp-departure');
+}
+
+async function expStartHunt() {
+  const d = __expDialog;
+  if (!d?.prepared || d.slot !== state.activeSlotIndex || __expStarting || expIsAway()) return;
+  if (state.travel.active || !isTownLoc(state.player.currentLocation)) {
+    showToast('⛺', 'Отправиться в экспедицию можно только из города');
+    return;
+  }
+  const o = expHuntOptions(d.loc).find(x => x.key === d.key);
+  if (!o) return;
 
   const btn = document.querySelector('#exp-overlay .exp-btn-main');
-  const slot = state.activeSlotIndex;
+  if (!btn || btn.disabled) return;
+  const label = btn.textContent;
   __expStarting = true;
-  if (btn) { btn.disabled = true; btn.textContent = 'Собираемся…'; }
+  btn.disabled = true;
+  btn.textContent = 'Отправляемся…';
   try {
     const srv = await expServerNow();
-    if (__expDialog !== d || slot !== state.activeSlotIndex || !isTownLoc() || state.travel.active) return;
+    if (!btn.isConnected || __expDialog !== d || d.slot !== state.activeSlotIndex || !isTownLoc() || state.travel.active) return;
     const plan = expSupplyPlan(o, d.hours);
-    if (!(plan.sim.ms > 0)) { showToast('⛺', 'Для похода нужен замер автоохоты и припасы по этому замеру'); return; }
+    if (expDepartureKey(plan, d.hours) !== d.prepared.departureKey) { expRenderDeparture(o, true); return; }
+    if (!(plan.sim.ms > 0)) return;
 
     const b = state.battle;
     if (b.active || b.repeatBattle || b.waitingForResume) closeBattle();
-    const goldBefore = state.player.gold;
-    plan.rows.forEach(r => { if (r.buy > 0) buyItem(r.id, r.buy); });
-    const supplyCost = goldBefore - state.player.gold;
     const supplies = plan.rows.map(r => {
       const qty = Math.min(r.take, expInvCount(r.id));
       expInvTake(r.id, qty);
@@ -650,19 +777,18 @@ async function expStartHunt() {
       if (typeof updateInventoryFooter === 'function') updateInventoryFooter();
     }
 
-    const sim = expSimulateTrip(supplies, plan.stages, d.hours * EXP_HOUR_MS);
     const now = Date.now();
     state.player.expedition = {
       type: 'hunt', loc: d.loc, monsterId: o.template.id, variantId: o.variantId, name: o.name,
       hours: d.hours, startedAt: srv || now, startedLocal: now, serverTime: !!srv,
-      stages: plan.stages, supplies, supplyCost, returnMs: sim.ms,
+      stages: plan.stages, supplies, supplyCost: d.prepared.cost, returnMs: plan.sim.ms,
     };
-    logCombat(`⛺ ${state.player.name} уходит в экспедицию: ${LOCATION_NAMES[d.loc] || d.loc}, ${o.name}, ${expFormatDuration(sim.ms)}.`, 'log-entry levelup');
+    logCombat(`⛺ ${state.player.name} уходит в экспедицию: ${LOCATION_NAMES[d.loc] || d.loc}, ${o.name}, ${expTripDuration(plan.sim.ms)}.`, 'log-entry levelup');
     saveCurrentSlot();
     expShowAway();
   } finally {
     __expStarting = false;
-    if (btn?.isConnected) { btn.disabled = false; btn.textContent = 'Отправиться'; }
+    if (btn.isConnected) { btn.disabled = false; btn.textContent = label; }
   }
 }
 
@@ -675,7 +801,7 @@ function expShowAway() {
   expOverlay(`
     <div class="exp-head"><span>⛺ ${state.player.name} в экспедиции</span></div>
     <div class="exp-away-pic" style="background-image:url('${tpl ? tpl.art : ''}')"></div>
-    <div class="exp-away-where">${place} · ${exp.name} · ${expFormatDuration(expReturnMs(exp))}</div>
+    <div class="exp-away-where">${place} · ${exp.name} · ${expTripDuration(expReturnMs(exp))}</div>
     <div class="exp-away-left" id="exp-away-left"></div>
     <div class="exp-away-bar"><div class="exp-away-fill" id="exp-away-fill"></div></div>
     <div class="exp-note">Пока герой в пути, можно играть другим персонажем. При досрочном возвращении награда меньше.</div>
@@ -799,21 +925,27 @@ async function expResolve(early) {
     p.currentLocation = homeTown();
     p.xp += loot.xp;
     p.gold += loot.gold;
-    let totalKills = 0;
+    let creditedKills = 0, totalKills = 0;
     if (template) {
       const key = killKey(template.id, exp.variantId);
       if (!p.expeditionKills) p.expeditionKills = {};
-      totalKills = p.expeditionKills[key] = (p.expeditionKills[key] || 0) + kills;
+      if (!p.expeditionKillRemainders) p.expeditionKillRemainders = {};
+      const killsToCredit = kills + (p.expeditionKillRemainders[key] === 1 ? 1 : 0);
+      creditedKills = Math.floor(killsToCredit / 2);
+      if (killsToCredit % 2) p.expeditionKillRemainders[key] = 1;
+      else delete p.expeditionKillRemainders[key];
+      totalKills = p.expeditionKills[key] = (p.expeditionKills[key] || 0) + creditedKills;
     }
     if (!Array.isArray(p.expeditionLoot)) p.expeditionLoot = [];
     loot.items.forEach(e => expPoolAdd(p.expeditionLoot, e.drop, e.qty));
     checkLevelUp();
 
+    const expired = (stages.at(-1)?.expires || []).map(key => `«${expEffectName(key)}»`).join(', ');
     const rep = {
       loc: exp.loc, name: exp.name, hours: exp.hours, elapsed: sim.ms, full,
-      kills, totalKills, xp: loot.xp, gold: loot.gold, supplyCost: exp.supplyCost, levels: p.level - levelBefore,
+      kills, creditedKills, totalKills, xp: loot.xp, gold: loot.gold, supplyCost: exp.supplyCost, levels: p.level - levelBefore,
       reason: sim.ranOut ? heroText(EXPEDITION_SUPPLY_OUT_REASON.replace('%name%', sim.ranOut.name))
-        : sim.pacedOut ? 'Усиления закончились. Для продолжения нужен замер обычной автоохоты.'
+        : sim.pacedOut ? `${expired ? `Закончилось действие ${expired}.` : 'Усиления из замера закончились.'} Для продолжения нужен подходящий замер автоохоты.`
         : full ? '' : expPickReason(exp.loc),
       supplies: supplyRep, burned,
     };
@@ -842,7 +974,7 @@ function expShowReport(rep) {
   let body = '';
   if (rep) {
     head = rep.full ? '⛺ Экспедиция завершена' : '⛺ Экспедиция закончилась раньше';
-    body += `<div class="exp-rep-where">${place} · ${rep.name} · ${expFormatDuration(rep.elapsed)}${rep.full ? '' : ` из ${rep.hours} ч`}</div>`;
+    body += `<div class="exp-rep-where">${place} · ${rep.name} · ${rep.full ? expFormatDuration(rep.elapsed) : `${expTripDuration(rep.elapsed)} из ${rep.hours} ч`}</div>`;
     if (rep.reason) body += `<div class="exp-rep-reason">${rep.reason}</div>`;
     if (rep.bagLine) {
       body += `<div class="exp-rep-bag"><div class="exp-rep-bag-ico">🎒</div><div><div class="exp-rep-bag-name">${typeof bagSpeakerName === 'function' ? bagSpeakerName() : 'Заплечник'}</div><div class="exp-rep-bag-line">«${rep.bagLine}»</div></div></div>`;
@@ -851,9 +983,10 @@ function expShowReport(rep) {
       <div><i>Убито в походе</i><b>${expNum(rep.kills)}</b></div>
       <div><i>Опыт</i><b>+${expNum(rep.xp)}</b></div>
     </div>`;
-    const balanceNote = Number.isFinite(rep.supplyCost) ? 'Фактическая закупка припасов у Торговца' : 'Цена закупки для этого похода не записана';
+    body += `<div class="exp-rep-supplies">Засчитано за этот поход · <b>${expNum(rep.creditedKills)}</b><br>Всего засчитано на эту цель · <b>${expNum(rep.totalKills)}</b></div>`;
+    body += '<div class="exp-rep-supplies">Герой делит победы со спутниками. В личный счёт идёт половина, а нечётный остаток переносится на следующий поход на ту же цель.</div>';
+    const balanceNote = Number.isFinite(rep.supplyCost) ? 'Фактические расходы на подготовку' : 'Расходы на подготовку этого похода не записаны';
     body += huntBalanceHtml(rep.gold, rep.supplyCost, balanceNote);
-    body += `<div class="exp-rep-supplies">Всего в экспедициях на эту цель · ${expNum(rep.totalKills)}</div>`;
     if (rep.full) body += '<div class="exp-rep-bonus">Полная награда за поход</div>';
     if (rep.levels > 0) body += `<div class="exp-rep-bonus">✦ Новый уровень: ${p.level}!</div>`;
     if (rep.supplies && rep.supplies.length) {
