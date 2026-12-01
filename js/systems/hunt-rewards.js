@@ -4,7 +4,14 @@ const HUNT_REWARD_STATS = {
   STR: 'Сила', DEX: 'Ловкость', CON: 'Телосложение',
   INT: 'Интеллект', WIT: 'Мудрость', MEN: 'Дух',
 };
-const HUNT_REWARD_PORTRAITS = new Set(['silkworm', 'ent', 'bandit', 'frog', 'wolf']);
+const HUNT_REWARD_PORTRAITS = new Set([
+  'silkworm', 'ent', 'bandit', 'frog', 'wolf',
+  'goblin', 'kobold', 'arachnid', 'caveBat', 'golem',
+]);
+const HUNT_REWARD_LOCATIONS = {
+  field: 'Живая Зелёная поляна',
+  mine: 'Живые Копи',
+};
 
 function huntRewardVariantDone(id, variant, player = state.player) {
   return (player.monsterKills?.[killKey(id, variant)] || 0) >= HUNT_REWARD_KILLS;
@@ -102,6 +109,8 @@ function huntRewardOnKill(id, variant) {
   if (huntRewardMonsterDone(id)) {
     showToast('✦', 'Доступно +1 к характеристике. Выбор — в окне персонажа');
   }
-  if (loc === 'field' && huntRewardLocationDone(loc)) showToast('✦', 'Открыта живая Зелёная поляна');
+  if (Object.hasOwn(HUNT_REWARD_LOCATIONS, loc) && huntRewardLocationDone(loc)) {
+    showToast('✦', `Открыта награда «${HUNT_REWARD_LOCATIONS[loc]}»`);
+  }
   syncHuntRewardMotion();
 }

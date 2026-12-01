@@ -35,6 +35,8 @@ const BX = {
   heroName: null,
 };
 
+const BX_MOBILE_FX = window.matchMedia('(pointer: coarse) and (max-width: 999px), (pointer: coarse) and (max-height: 600px)');
+
 // Кадрирование портретов, у которых по краям лишние полосы.
 const BX_ART_CROP = {
   wolf: { size: '125%', pos: '30% 80%' },
@@ -103,9 +105,14 @@ function bxRetrig(el, cls) {
   clearTimeout(el['__bx_' + cls]);
   el['__bx_' + cls] = setTimeout(() => el.classList.remove(cls), 1500);
 }
-function bxShake() { bxRetrig(bxStage(), 'bx-shake'); }
+function bxShake() {
+  if (BX_MOBILE_FX.matches) return;
+  bxRetrig(bxStage(), 'bx-shake');
+}
 function bxSparks(x, y, color, n) {
-  for (let i = 0; i < (n || 10); i++) {
+  const count = n || 10;
+  const limit = BX_MOBILE_FX.matches ? Math.min(count, 4) : count;
+  for (let i = 0; i < limit; i++) {
     const a = Math.random() * Math.PI * 2, r = 50 + Math.random() * 60;
     bxAdd('bx-spark', x, y, '', `--c:${color};--dx:${Math.cos(a) * r}px;--dy:${Math.sin(a) * r}px`, 800);
   }
@@ -114,6 +121,17 @@ function bxNum(el, html, cls) {
   if (!el) return;
   const c = bxCenter(el);
   bxAdd('bx-num ' + (cls || ''), c.x + (Math.random() * 48 - 24), c.y - 20, html, '', 1400);
+}
+
+function bxShowRegen(hp, mp) {
+  if (!bxOn()) return;
+  for (const [resource, amount] of [['hp', hp], ['mp', mp]]) {
+    if (amount <= 0) continue;
+    const bar = document.getElementById(`player-${resource}-bar`)?.parentElement;
+    if (!bar) continue;
+    const { x, y } = bxCenter(bar);
+    bxAdd(`bx-num bx-regen ${resource}`, x + bxRect(bar).width / 2 - 5, y, `+${amount}`, '', 1100);
+  }
 }
 
 function bxShowAllyArrival(ally) {

@@ -589,10 +589,38 @@ function getRarityStatBonus(item, stat) {
   return Math.max(1, Math.round(base * r.statPercent / 100));
 }
 
-// Базовый стат предмета вместе с надбавкой редкости.
+const MAX_CRAFT_QUALITY = 15;
+
+function getCraftQualityStat(item) {
+  switch (item.type) {
+    case 'weapon': return item.stats?.mAtk && !item.stats?.pAtk ? 'mAtk' : 'pAtk';
+    case 'shield': return 'blockChance';
+    case 'ring':
+    case 'earring':
+    case 'necklace': return 'mDef';
+    case 'helmet':
+    case 'armorTop':
+    case 'armorBottom':
+    case 'gloves':
+    case 'boots': return 'pDef';
+    default: return null;
+  }
+}
+
+function getCraftQuality(item) {
+  const quality = item?.craftQuality;
+  return Number.isInteger(quality) && quality >= 0 && quality <= MAX_CRAFT_QUALITY
+    ? quality : null;
+}
+
+// Качество и редкость считаются отдельно от одной базы рецепта.
 function getItemStat(item, stat) {
   const base = item && item.stats ? item.stats[stat] || 0 : 0;
-  return base + getRarityStatBonus(item, stat);
+  const value = base + getRarityStatBonus(item, stat);
+  const quality = getCraftQuality(item);
+  return quality && getCraftQualityStat(item) === stat
+    ? Math.round((value + base * quality / 100) * 100) / 100
+    : value;
 }
 
 // v0.32: «своя» группа статов — по КЛАССУ ГЕРОЯ, который выбил / выковал / перебросил вещь,

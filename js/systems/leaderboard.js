@@ -588,14 +588,9 @@ document.addEventListener('keydown', (e) => {
 // ========================================================
 
 function updateLeaderboardButtonVisibility() {
-  const card = document.getElementById('city-card-leaderboard');
-  if (!card) return;
-
-  const canSee = (typeof cloudIsReady === 'function') && cloudIsReady();
-
-  if (canSee) {
-    card.style.display = '';
-  } else {
-    card.style.display = 'none';
+  const canSee = typeof cloudIsReady === 'function' && cloudIsReady();
+  for (const id of ['city-card-leaderboard', 'city-card-ilgrad-leaderboard']) {
+    const card = document.getElementById(id);
+    if (card) card.style.display = canSee ? '' : 'none';
   }
 }

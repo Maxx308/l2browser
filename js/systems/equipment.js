@@ -227,12 +227,14 @@ function equipComparisonItemName(item) {
 function renderEquipmentComparisonItem(label, item) {
   const rarity = RARITIES[item?.rarity];
   const name = item ? equipComparisonItemName(item) : 'Свободная ячейка';
+  const quality = getCraftQuality(item);
   return `<div class="equip-compare-item">
     <div class="equip-compare-label">${label}</div>
     <div class="equip-compare-item-head">
       ${item ? `<span class="equip-compare-icon">${normalizeIconHtml(item.icon)}</span>` : ''}
       <div>
         <strong${rarity ? ` style="color:${rarity.color}"` : ''}>${name}</strong>
+        ${quality === null ? '' : `<small>Качество крафта +${quality}%</small>`}
         ${item?.twoHanded ? '<small>Двуручное</small>' : ''}
       </div>
     </div>
@@ -264,7 +266,7 @@ function openOffhandPicker() {
 
   let html = '';
   html += `<div class="slot-picker-section-label">Щит</div>`;
-  html += shields.length ? shields.map(s => row(s, `блок ${s.stats.blockChance || 0}%, стойка −${SHIELD_STANCE_DAMAGE_CUT}% урона`)).join('')
+  html += shields.length ? shields.map(s => row(s, `блок ${getItemStat(s, 'blockChance')}%, стойка −${SHIELD_STANCE_DAMAGE_CUT}% урона`)).join('')
     : `<div class="slot-picker-empty">Щитов в сумке нет.</div>`;
   html += `<div class="slot-picker-divider"></div>`;
   html += `<div class="slot-picker-section-label">Второе оружие</div>`;

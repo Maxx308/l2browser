@@ -99,7 +99,8 @@ function showItemTooltip(e, item) {
     // v0.37: Огранённый камень — плата Алхимику за вещи тира 4
     if (soulGem.cut) {
       const reroll = (typeof ALCHEMY_GEM_REROLL !== 'undefined' && ALCHEMY_GEM_REROLL[soulGem.color]) || 1;
-      const ascend = soulGem.color !== 'red' ? ` · возвышение — ${typeof ALCHEMY_GEM_ASCEND !== 'undefined' ? ALCHEMY_GEM_ASCEND : 5}` : '';
+      const ascendPrice = getAscendPrice({ tier: soulGem.tier, rarity: soulGem.color });
+      const ascend = ascendPrice ? ` · возвышение — ${ascendPrice}` : '';
       lines.push(`<div class="tt-line" style="color:${nameColor};">Плата Алхимику за вещи тира ${soulGem.tier} того же цвета: переролл — ${reroll}${ascend}</div>`);
     }
   } else if (rarity && rarityId !== 'white') {
@@ -142,22 +143,34 @@ function showItemTooltip(e, item) {
 
   // ---- ОСНОВНЫЕ СТАТЫ ПРЕДМЕТА ----
   if (item.stats) {
+    const quality = getCraftQuality(item);
+    const qualityStat = quality === null ? null : getCraftQualityStat(item);
+    const pushStat = (stat, style, label, value) => {
+      if (!item.stats[stat]) return;
+      lines.push(`<div class="tt-line ${style}">${label}: ${value}</div>`);
+      if (stat === qualityStat) {
+        lines.push(`<div class="tt-line tt-craft-quality">
+          <span>Качество крафта +${quality}% из +${MAX_CRAFT_QUALITY}%</span>
+          <span class="tt-craft-quality-bar" aria-hidden="true"><span style="width:${quality / MAX_CRAFT_QUALITY * 100}%"></span></span>
+        </div>`);
+      }
+    };
     // v0.26: итог с надбавкой редкости, в скобках — сколько дала редкость
     const rs = (stat) => {
       const add = getRarityStatBonus(item, stat);
       return `+${getItemStat(item, stat)}` + (add ? ` <span style="color:${nameColor};">(+${add} редкость)</span>` : '');
     };
-    if (item.stats.pAtk) lines.push(`<div class="tt-line stat">Атака: ${rs('pAtk')}</div>`);
-    if (item.stats.mAtk) lines.push(`<div class="tt-line magic">Маг. атака: ${rs('mAtk')}</div>`);
-    if (item.stats.pDef) lines.push(`<div class="tt-line stat">Защита: ${rs('pDef')}</div>`);
-    if (item.stats.mDef) lines.push(`<div class="tt-line magic">Маг. защита: ${rs('mDef')}</div>`);
+    pushStat('pAtk', 'stat', 'Атака', rs('pAtk'));
+    pushStat('mAtk', 'magic', 'Маг. атака', rs('mAtk'));
+    pushStat('pDef', 'stat', 'Защита', rs('pDef'));
+    pushStat('mDef', 'magic', 'Маг. защита', rs('mDef'));
 
     if (item.stats.hpBonus) lines.push(`<div class="tt-line" style="color: #a0e080;">HP: ${rs('hpBonus')}</div>`);
     if (item.stats.mpBonus) lines.push(`<div class="tt-line mana">Мана: ${rs('mpBonus')}</div>`);
     if (item.stats.mpRegenIn) lines.push(`<div class="tt-line mana">Реген маны в бою: +${item.stats.mpRegenIn}/сек</div>`);
 
     if (item.stats.flatDamageReduce) lines.push(`<div class="tt-line block">Поглощение урона: -${item.stats.flatDamageReduce}</div>`);
-    if (item.stats.blockChance) lines.push(`<div class="tt-line block">Шанс блока: ${item.stats.blockChance}%</div>`);
+    pushStat('blockChance', 'block', 'Шанс блока', `${getItemStat(item, 'blockChance')}%`);
     if (item.stats.critChance) lines.push(`<div class="tt-line crit">Шанс крита: +${item.stats.critChance}%</div>`);
     if (item.stats.atbSpeedMod) {
       const pct = Math.round(item.stats.atbSpeedMod * 100);

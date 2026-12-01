@@ -351,6 +351,7 @@ function breakPair() {
 }
 
 function breakShake() {
+  if (BX_MOBILE_FX.matches) return;
   const stage = bxStage();
   stage.classList.remove('bxa-shake');
   void stage.offsetWidth;

@@ -9,21 +9,26 @@
 //    Теперь 4 хода — это ровно 4 хода.
 // ========================================================
 
-// v0.34.1: регенерация цифрами над героем — раз в секунду суммой:
-// синие «+N» маны в бою и на привале, зелёные «+N» здоровья на привале
-// (в бою здоровье от сытости и навыков показывается как раньше — сразу).
-// Дробные остатки не теряются: копятся до целого.
+// Показываем фактически восстановленные HP и MP суммой раз в две секунды.
+// Дробные остатки копятся до целого. Частота начисления ресурсов не зависит от показа.
+const REGEN_SHOW_INTERVAL = 2;
 const REGEN_SHOW = { hp: 0, mp: 0, t: 0 };
 
 function regenShowTick(dt) {
-  REGEN_SHOW.t += dt;
-  if (REGEN_SHOW.t < 1) return;
-  REGEN_SHOW.t -= 1;
   const resting = typeof REST !== 'undefined' && REST.shown;
-  if (!state.battle.active && !resting) { REGEN_SHOW.hp = 0; REGEN_SHOW.mp = 0; return; }
+  if (!state.battle.active && !resting) {
+    REGEN_SHOW.hp = 0;
+    REGEN_SHOW.mp = 0;
+    REGEN_SHOW.t = 0;
+    return;
+  }
+  REGEN_SHOW.t += dt;
+  if (REGEN_SHOW.t < REGEN_SHOW_INTERVAL) return;
+  REGEN_SHOW.t -= REGEN_SHOW_INTERVAL;
   const hp = Math.floor(REGEN_SHOW.hp), mp = Math.floor(REGEN_SHOW.mp);
-  if (hp >= 1) { spawnFloatDamage('fighter-player', hp, 'food'); REGEN_SHOW.hp -= hp; }
-  if (mp >= 1) { spawnFloatDamage('fighter-player', mp, 'mana'); REGEN_SHOW.mp -= mp; }
+  REGEN_SHOW.hp -= hp;
+  REGEN_SHOW.mp -= mp;
+  if (hp > 0 || mp > 0) bxShowRegen(hp, mp);
 }
 
 function gameLoop() {
@@ -67,7 +72,7 @@ function gameLoop() {
       if (k.mp && p.mp < p.maxMp) {
         const mp = Math.min(k.mp, p.maxMp - p.mp);
         p.mp += mp;
-        REGEN_SHOW.mp += mp;   // синие «+N» — раз в секунду вместе с обычной регенерацией маны
+        REGEN_SHOW.mp += mp;
       }
     }
   }
@@ -158,7 +163,7 @@ function gameLoop() {
         if (state.player.mp < state.player.maxMp) {
           const before = state.player.mp;
           state.player.mp = Math.min(state.player.maxMp, state.player.mp + 1);
-          REGEN_SHOW.mp += state.player.mp - before;   // v0.34.1: синие «+N» раз в секунду
+          REGEN_SHOW.mp += state.player.mp - before;
         }
       }
     }
@@ -173,7 +178,7 @@ function gameLoop() {
         if (state.player.hp < state.player.maxHp) {
           const heal = Math.min(1, state.player.maxHp - state.player.hp);
           state.player.hp += heal;
-          spawnFloatDamage('fighter-player', Math.floor(heal), 'heal');
+          REGEN_SHOW.hp += heal;
           if (typeof subclassOnHeroHeal === 'function') subclassOnHeroHeal(heal, 1 - heal);   // v0.38
         } else if (typeof subclassOnHeroHeal === 'function') subclassOnHeroHeal(0, 1);   // v0.38: реген сверх полного → Благодать
       }

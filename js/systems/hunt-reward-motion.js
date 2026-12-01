@@ -2,6 +2,11 @@ const HUNT_MOTION_SETTING = 'l2browser_hunt_reward_motion';
 const huntMotionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
 const HUNT_MOTION_PORTRAITS = {
   silkworm: huntSilkwormArt, ent: huntEntArt, bandit: huntBanditArt, frog: huntFrogArt, wolf: huntWolfArt,
+  goblin: huntGoblinArt, kobold: huntKoboldArt, arachnid: huntArachnidArt, caveBat: huntCaveBatArt, golem: huntGolemArt,
+};
+const HUNT_MOTION_LOCATIONS = {
+  field: huntFieldArt,
+  mine: huntMineArt,
 };
 const huntMotionLayers = new Map();
 const huntMotionObserver = new IntersectionObserver(entries => {
@@ -42,6 +47,12 @@ function huntMotionAddPortrait(next, element) {
   if (typeof make === 'function') next.set(element, {art, create: image => make(variant, image)});
 }
 
+function huntMotionAddLocation(next, element, loc, mode) {
+  if (!element || !Object.hasOwn(HUNT_MOTION_LOCATIONS, loc) || !huntRewardLocationDone(loc)) return;
+  const art = mode === 'battle' ? BX_LOCATION_BG[loc] : `img/locations/map/${loc}.webp`;
+  next.set(element, {art, create: image => HUNT_MOTION_LOCATIONS[loc](mode, image)});
+}
+
 function syncHuntBattleRewardMotion(stage, target) {
   const portrait = target && BX.cards.get(target)?.pic;
   if (huntMotionStage === stage && huntMotionTarget === portrait) return;
@@ -55,15 +66,11 @@ function syncHuntRewardMotion() {
   if (huntCanAnimate() && !document.getElementById('start-screen')?.classList.contains('active')) {
     const battle = document.querySelector('#battle-window.active #bx-stage');
     if (battle) {
-      const bg = document.getElementById('bx-bg');
-      if (bg && battle.dataset.loc === 'field' && huntRewardLocationDone('field')) {
-        next.set(bg, {art: 'img/locations/field.webp', create: image => huntFieldArt('battle', image)});
-      }
+      huntMotionAddLocation(next, document.getElementById('bx-bg'), battle.dataset.loc, 'battle');
       if (huntMotionTarget && battle.contains(huntMotionTarget)) huntMotionAddPortrait(next, huntMotionTarget);
     } else {
-      const map = document.querySelector('#panel-map.active .map-card[data-loc="field"]:not(.map-locked)');
-      if (map && huntRewardLocationDone('field')) {
-        next.set(map, {art: 'img/locations/map/field.webp', create: image => huntFieldArt('map', image)});
+      for (const card of document.querySelectorAll('#panel-map.active .map-card[data-loc]:not(.map-locked)')) {
+        huntMotionAddLocation(next, card, card.dataset.loc, 'map');
       }
       huntMotionAddPortrait(next, document.querySelector(
         '#panel-hunt.active .slot-current .slot-front .monster-portrait-img[data-hunt-reward-art]'

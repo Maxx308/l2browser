@@ -49,13 +49,14 @@ const ALCHEMY_TIER_BASE = {
 //  Пыли тира 4 нет. Вещи тира 4 обслуживаются Огранёнными камнями своего цвета (souls.js):
 //    распыление вещи      → 1 камень её цвета;
 //    переролл             → 1 камень цвета вещи (зелёной — 2);
-//    возвышение           → 5 камней текущего цвета;
+//    возвышение Т4        → 50 камней текущего цвета;
 //    переплавка камней    → 4 → 1 следующего цвета (до жёлтого), как у пыли.
 //  Сами Огранённые камни не распыляются: они и есть плата.
 // ========================================================
 const ALCHEMY_GEM_TIER = 4;
 const ALCHEMY_GEM_REROLL = { green: 2, blue: 1, purple: 1, yellow: 1, red: 1 };
 const ALCHEMY_GEM_ASCEND = 5;
+const ALCHEMY_T4_GEM_ASCEND = 50;
 
 function isGemTier(tier) { return (tier || 1) >= ALCHEMY_GEM_TIER; }
 
@@ -211,7 +212,8 @@ function getAscendTarget(item) {
 
 function getAscendPrice(item) {
   if (!getAscendTarget(item)) return 0;
-  if (isGemTier(item.tier)) return ALCHEMY_GEM_ASCEND;   // v0.37: 5 камней текущего цвета
+  if (Number(item.tier) === 4) return ALCHEMY_T4_GEM_ASCEND;
+  if (isGemTier(item.tier)) return ALCHEMY_GEM_ASCEND;
   const base = ALCHEMY_TIER_BASE[item.tier || 1] || ALCHEMY_TIER_BASE[1];
   const mult = ALCHEMY_RARITY_MULT[item.rarity] || 1;
   return Math.max(1, Math.round(ALCHEMY_ASCEND_ITEMS * base * mult * 2));   // round — база тира 1 дробная (0.1)

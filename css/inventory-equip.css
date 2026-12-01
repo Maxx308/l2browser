@@ -338,6 +338,26 @@
 }
 .item-tooltip .tt-line { font-size: var(--fs-small); line-height: 1.5; }
 .item-tooltip .tt-line.stat { color: #a0c0e0; }
+.item-tooltip .tt-craft-quality {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: calc(5 * var(--u));
+  color: var(--text-dim);
+}
+.tt-craft-quality-bar {
+  display: block;
+  width: calc(48 * var(--u));
+  height: calc(4 * var(--u));
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(205, 213, 222, .2);
+}
+.tt-craft-quality-bar > span {
+  display: block;
+  height: 100%;
+  background: #cdd5de;
+}
 .item-tooltip .tt-line.mana { color: var(--mp-glow); }
 .item-tooltip .tt-line.block { color: #d0d0d0; }
 .item-tooltip .tt-line.effect { color: var(--potion-bright); }

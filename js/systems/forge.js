@@ -335,15 +335,17 @@ function getRecipeIconHtml(recipe) {
 //  хват / стойка / подгонка / фишки тира — в «ⓘ подробнее».
 // ========================================================
 const FORGE_GEAR_TYPES = ['weapon', 'shield', 'helmet', 'armorTop', 'armorBottom', 'gloves', 'boots', 'ring', 'earring', 'necklace'];
-const FORGE_JEWELRY_TYPES = ['ring', 'earring', 'necklace'];
+const FORGE_MAIN_STATS = {
+  pAtk: { key: 'pAtk', label: 'атака' },
+  mAtk: { key: 'mAtk', label: 'маг. атака' },
+  pDef: { key: 'pDef', label: 'защита' },
+  mDef: { key: 'mDef', label: 'маг. защита' },
+  blockChance: { key: 'blockChance', label: 'блок', unit: '%' },
+};
 
 // Главный стат вещи: оружие — атака (у посохов — маг.), щит — блок, доспех — защита, бижутерия — маг. защита.
 function getForgeMainStat(res) {
-  const st = res.stats || {};
-  if (res.type === 'weapon') return (st.mAtk && !st.pAtk) ? { key: 'mAtk', label: 'маг. атака' } : { key: 'pAtk', label: 'атака' };
-  if (res.type === 'shield') return { key: 'blockChance', label: 'блок', unit: '%' };
-  if (FORGE_JEWELRY_TYPES.includes(res.type)) return { key: 'mDef', label: 'маг. защита' };
-  return { key: 'pDef', label: 'защита' };
+  return FORGE_MAIN_STATS[getCraftQualityStat(res)];
 }
 
 // С чем сравнивать: оружие — с основной рукой (туда оно и наденется, вторая рука не в счёт),
@@ -381,17 +383,20 @@ function buildGearRecipeCard(r, category, matsHtml, actionHtml) {
   const res = r.result;
   const main = getForgeMainStat(res);
   const value = (res.stats || {})[main.key] || 0;
+  const max = getItemStat({ ...res, craftQuality: MAX_CRAFT_QUALITY }, main.key);
   const unit = main.unit || '';
 
-  // Стрелка сравнения: только если надетая вещь тоже даёт этот стат
+  // Сравниваем надетую вещь с ближайшей границей диапазона крафта.
   let cmpHtml = '';
   const cmpItem = getForgeCompareItem(res, main.key);
-  const cur = cmpItem ? Math.round(getItemStat(cmpItem, main.key) * 10) / 10 : 0;
+  const cur = getItemStat(cmpItem, main.key);
   if (cmpItem && cur > 0) {
-    const diff = Math.round((value - cur) * 10) / 10;
-    cmpHtml = diff > 0 ? `<span class="recipe-cmp up" title="Надето: ${escForge(cmpItem.name)} — ${cur}${unit}">▲ +${diff}${unit}</span>`
-      : diff < 0 ? `<span class="recipe-cmp down" title="Надето: ${escForge(cmpItem.name)} — ${cur}${unit}">▼ −${Math.abs(diff)}${unit}</span>`
-      : `<span class="recipe-cmp same" title="Надето: ${escForge(cmpItem.name)} — ${cur}${unit}">= как надетое</span>`;
+    const title = `Надето: ${escForge(cmpItem.name)} — ${cur}${unit}. Диапазон крафта без надбавки редкости.`;
+    const closest = Math.min(max, Math.max(value, cur));
+    const diff = Math.round((closest - cur) * 100) / 100;
+    cmpHtml = diff > 0 ? `<span class="recipe-cmp up" title="${title}">▲ +${diff}${unit}</span>`
+      : diff < 0 ? `<span class="recipe-cmp down" title="${title}">▼ −${Math.abs(diff)}${unit}</span>`
+      : `<span class="recipe-cmp same" title="${title}">${max > value ? 'надетое в диапазоне' : '= как надетое'}</span>`;
   }
 
   // Подробности — по «ⓘ»
@@ -419,7 +424,7 @@ function buildGearRecipeCard(r, category, matsHtml, actionHtml) {
 
   return `<div class="recipe-result">${getRecipeIconHtml(r)}</div><div class="recipe-body">
     <div class="recipe-head"><div class="recipe-name">${r.name}${hand}</div>${req}${tier}</div>
-    <div class="recipe-main"><b>${value}${unit}</b><span>${main.label}</span>${cmpHtml}${infoBtn}</div>
+    <div class="recipe-main"><b title="Диапазон качества крафта без надбавки редкости">${value}${max > value ? '–' + max : ''}${unit}</b><span>${main.label}</span>${cmpHtml}${infoBtn}</div>
     ${minor.length ? `<div class="recipe-minor">${minor.join(' · ')}</div>` : ''}
     ${details.length ? `<div class="recipe-details">${details.map(d => `<div>${d}</div>`).join('')}</div>` : ''}
     <div class="recipe-materials">${matsHtml}</div>
@@ -646,12 +651,11 @@ function craftItem(category, recipeId) {
     tier: recipe.tier || null,      // ← НОВОЕ (v0.07)
   };
 
-  const RARITY_TYPES = ['weapon', 'shield', 'helmet', 'armorTop', 'armorBottom',
-                        'gloves', 'boots', 'ring', 'earring', 'necklace'];
+  const hasRarity = FORGE_GEAR_TYPES.includes(res.type);
   let rarityId = 'white';
   let bonusStats = {};
 
-  if (RARITY_TYPES.includes(res.type)) {
+  if (hasRarity) {
     rarityId = typeof subclassForgeRarity === 'function' ? subclassForgeRarity() : rollRarity(CRAFT_RARITY_OVERRIDES);
     const rarity = RARITIES[rarityId];
     const profile = getRarityStatProfile(res);
@@ -661,7 +665,6 @@ function craftItem(category, recipeId) {
   }
 
   const craftFilterLevel = state.player.craftFilterLevel || 0;
-  const hasRarity = RARITY_TYPES.includes(res.type);
 
   // ---- Фильтр крафта: материалы сгорели, Оболы списаны, предмет не создан ----
   if (hasRarity && !passesFilter(rarityId, craftFilterLevel)) {
@@ -673,6 +676,10 @@ function craftItem(category, recipeId) {
     if (typeof markDeed === 'function') markDeed('forge.burned');   // v0.31: тема у кузнеца
     saveCurrentSlot();
     return;
+  }
+
+  if (hasRarity && res.stats?.[getCraftQualityStat(res)] > 0) {
+    drop.craftQuality = Math.floor(Math.random() * (MAX_CRAFT_QUALITY + 1));
   }
 
   // ---- Иконка ----
@@ -689,20 +696,21 @@ function craftItem(category, recipeId) {
   // ---- Лог с учётом редкости и цены ----
   const rarity = RARITIES[rarityId];
   const bonusText = formatRarityBonus(bonusStats);
+  const qualityText = drop.craftQuality === undefined ? '' : ` · качество +${drop.craftQuality}%`;
   let logLine = `⚒ Создано: ${res.name}`;
   if (rarityId !== 'white') {
     logLine += ` (${rarity.name})`;
     if (bonusText) logLine += ` · ${bonusText}`;
   }
-  logLine += ` (−${price} 🪙)`;
+  logLine += `${qualityText} (−${price} 🪙)`;
   logLoot(logLine, rarityId === 'white' ? 'log-craft' : 'log-craft rarity-' + rarityId);
 
   renderInventory(); renderForgeAll(); updateInventoryFooter(); updateForgeGold();
 
   if (rarityId === 'white') {
-    showToast('⚒', `Создано: ${res.name} (−${price} 🪙)`);
+    showToast('⚒', `Создано: ${res.name}${qualityText} (−${price} 🪙)`);
   } else {
-    showToast('✨', `Создано: ${res.name} (${rarity.name})${bonusText ? ' · ' + bonusText : ''} (−${price} 🪙)`);
+    showToast('✨', `Создано: ${res.name} (${rarity.name})${bonusText ? ' · ' + bonusText : ''}${qualityText} (−${price} 🪙)`);
   }
 
   if (typeof markDeed === 'function') markDeed('forge.crafted');   // v0.31: тема у кузнеца

@@ -9,8 +9,10 @@
   pointer-events: none;
 }
 
-.map-card[data-loc="field"] { isolation: isolate; }
+.map-card[data-loc="field"], .map-card[data-loc="mine"] { isolation: isolate; }
 .map-card > .hunt-reward-motion { z-index: -1; opacity: .64; }
+.map-card[data-loc="mine"] > .hunt-reward-motion { opacity: .78; }
+.bx-stage[data-loc="mine"] .bx-bg:has(> .hunt-reward-motion) { filter: saturate(.84) brightness(.58); }
 .hunt-motion-setting { display: block; margin: 12px 0; cursor: pointer; color: var(--gold); }
 #hunt-reward-button { margin-top: 8px; }
 .hunt-reward-dialog {

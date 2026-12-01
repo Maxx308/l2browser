@@ -135,13 +135,13 @@ function calculatePlayerStats(p) {
     if (!item) return;
 
     if (item.stats && item !== offhand) {
-      // v0.26: атака/защита/HP/MP — с надбавкой редкости (getItemStat, config.js)
+      // getItemStat учитывает надбавки редкости и качества крафта.
       if (item.stats.pAtk) basePAtk += getItemStat(item, 'pAtk');
       if (item.stats.pDef) p.pDef += getItemStat(item, 'pDef');
       if (item.stats.mDef) p.mDef += getItemStat(item, 'mDef');
       if (item.stats.mAtk) bonusMAtk += getItemStat(item, 'mAtk');
       if (item.stats.flatDamageReduce) p.flatDamageReduce += item.stats.flatDamageReduce;
-      if (item.stats.blockChance) p.blockChance += item.stats.blockChance;
+      if (item.stats.blockChance) p.blockChance += getItemStat(item, 'blockChance');
       if (item.stats.mpBonus) bonusMaxMp += getItemStat(item, 'mpBonus');
       if (item.stats.hpBonus) bonusMaxHp += getItemStat(item, 'hpBonus');
       if (item.stats.atbSpeedMod) bonusAtbMod += item.stats.atbSpeedMod;

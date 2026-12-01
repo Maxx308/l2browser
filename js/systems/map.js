@@ -275,7 +275,9 @@ function updateMapTitles(loc) {
       badges.push(chip('hunter', `🎯 ${s.hunters}/${s.total}`, `Титул «Охотник» (1000+ убийств): ${s.hunters} из ${s.total} — монстр × подтип`));
     }
   }
-  if (loc === 'field' && huntRewardLocationDone(loc)) badges.push(chip('living-field', '✦', 'Живая Зелёная поляна — полностью закрыта охота'));
+  if (Object.hasOwn(HUNT_REWARD_LOCATIONS, loc) && huntRewardLocationDone(loc)) {
+    badges.push(chip('living-location', '✦', `${HUNT_REWARD_LOCATIONS[loc]} — полностью закрыта охота`));
+  }
   box.innerHTML = badges.join('');
 }
 
