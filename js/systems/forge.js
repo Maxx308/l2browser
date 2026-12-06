@@ -33,9 +33,6 @@ function openForge() {
 
   document.getElementById('forge-overlay').classList.add('active');
   if (typeof smeltButtonSync === 'function') smeltButtonSync();   // v0.38: Переплавка (Мастер горна)
-  state.currentArmorSetTab = 'all';
-  state.currentJewelrySetTab = 'all';
-  state.currentWeaponCategory = 'swords';
   switchForgeTab('resources');
   renderForgeAll();
   updateForgeGold();
@@ -55,90 +52,34 @@ function updateForgeGold() {
   if (el) el.textContent = state.player.gold;
 }
 
+const FORGE_TABS = ['resources', 'armor', 'weapons', 'shields', 'jewelry', 'consumables'];
+const FORGE_BOOK_TABS = ['armor', 'weapons', 'jewelry'];
+const FORGE_WEAPON_GROUPS = {
+  swords: { name: 'Мечи', trait: 'Кровотечение и парирование' },
+  axes: { name: 'Топоры', trait: 'Зарубка и удар по двум целям' },
+  daggers: { name: 'Кинжалы', trait: 'Крит и добивание' },
+  spears: { name: 'Копья', trait: 'Стихийный удар и пробой насквозь' },
+  bows: { name: 'Луки', trait: 'Точный выстрел и выбор самой раненой цели' },
+  crossbows: { name: 'Арбалеты', trait: 'Пробитие брони' },
+  maces: { name: 'Дубины', trait: 'Оглушение и усиление массовых навыков' },
+  staves: { name: 'Посохи и жезлы', trait: 'Похищение души' },
+};
+const FORGE_ARMOR_SLOTS = { armorTop: 'Нагрудник', armorBottom: 'Поножи', helmet: 'Шлем', boots: 'Сапоги', gloves: 'Перчатки' };
+const FORGE_ARMOR_WEIGHTS = { light: 'Лёгкие доспехи', medium: 'Средние доспехи', heavy: 'Тяжёлые доспехи' };
+const FORGE_JEWELRY_COPIES = { ring: 2, earring: 2, necklace: 1 };
+const FORGE_NUMBER = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
+const forgeBookSelections = {};
+
 // ---------- ГЛАВНЫЕ ВКЛАДКИ ----------
 function switchForgeTab(tab) {
-  document.querySelectorAll('.window-tab[data-forge]').forEach(t => t.classList.toggle('active', t.dataset.forge === tab));
-  ['resources','armor','weapons','shields','jewelry','consumables'].forEach(k => {
-    const pane = document.getElementById('forge-pane-' + k);
-    if (pane) pane.classList.toggle('active', k === tab);
-  });
-
-  const subtabs = document.getElementById('forge-subtabs');
-  if (tab === 'armor') {
-    subtabs.style.display = 'flex';
-    renderArmorSubtabs();
-  } else if (tab === 'jewelry') {
-    subtabs.style.display = 'flex';
-    renderJewelrySubtabs();
-  } else if (tab === 'weapons') {
-    subtabs.style.display = 'flex';
-    renderWeaponSubtabs();
-  } else {
-    subtabs.style.display = 'none';
+  const tabs = document.querySelectorAll('.window-tab[data-forge]');
+  tabs.forEach(t => t.classList.toggle('active', t.dataset.forge === tab));
+  for (const key of FORGE_TABS) {
+    document.getElementById('forge-pane-' + key)?.classList.toggle('active', key === tab);
   }
-}
-
-// ---------- ПОДВКЛАДКИ ДОСПЕХОВ ----------
-function renderArmorSubtabs() {
-  const cont = document.getElementById('forge-subtabs');
-  cont.innerHTML = '';
-  const tabs = [
-    { id: 'all', label: 'ВСЕ' },
-    { id: 'gambeson', label: 'ГАМБЕЗОН' },
-    { id: 'robe', label: 'МАНТИЯ УЧЕНИКА' },
-    { id: 'chain', label: 'КОЛЬЧУГА КОПЕЙ' },
-    { id: 'silk', label: 'ШЁЛКОВАЯ МАНТИЯ' },
-  ];
-  if (ilgradOpen()) T4_SETS.forEach(s => tabs.push({ id: s.id, label: s.name.toUpperCase() }));   // v0.37: тир 4
-  tabs.forEach(t => {
-    const el = document.createElement('div');
-    el.className = 'window-subtab' + (state.currentArmorSetTab === t.id ? ' active' : '');
-    el.textContent = t.label;
-    el.onclick = () => { state.currentArmorSetTab = t.id; renderArmorSubtabs(); renderForgePane('armor'); };
-    cont.appendChild(el);
-  });
-}
-
-// ---------- ПОДВКЛАДКИ ЮВЕЛИРКИ ----------
-function renderJewelrySubtabs() {
-  const cont = document.getElementById('forge-subtabs');
-  cont.innerHTML = '';
-  const tabs = [
-    { id: 'all', label: 'ВСЕ' },
-    { id: 'novice', label: 'СЕТ НОВИЧКА' },
-    { id: 'malachite', label: 'МАЛАХИТ' },
-  ];
-  if (ilgradOpen()) T4_JEWELRY.forEach(j => tabs.push({ id: j.id, label: j.name.toUpperCase() }));   // v0.37: тир 4
-  tabs.forEach(t => {
-    const el = document.createElement('div');
-    el.className = 'window-subtab' + (state.currentJewelrySetTab === t.id ? ' active' : '');
-    el.textContent = t.label;
-    el.onclick = () => { state.currentJewelrySetTab = t.id; renderJewelrySubtabs(); renderForgePane('jewelry'); };
-    cont.appendChild(el);
-  });
-}
-
-// ---------- ПОДВКЛАДКИ ОРУЖИЯ ----------
-function renderWeaponSubtabs() {
-  const cont = document.getElementById('forge-subtabs');
-  cont.innerHTML = '';
-  const tabs = [
-    { id: 'swords',    label: 'МЕЧИ' },
-    { id: 'axes',      label: 'ТОПОРЫ' },
-    { id: 'daggers',   label: 'КИНЖАЛЫ' },
-    { id: 'spears',    label: 'КОПЬЯ' },
-    { id: 'bows',      label: 'ЛУКИ' },
-    { id: 'crossbows', label: 'АРБАЛЕТЫ' },
-    { id: 'maces',     label: 'ДУБИНЫ' },
-    { id: 'staves',    label: 'ПОСОХИ' },
-  ];
-  tabs.forEach(t => {
-    const el = document.createElement('div');
-    el.className = 'window-subtab' + (state.currentWeaponCategory === t.id ? ' active' : '');
-    el.textContent = t.label;
-    el.onclick = () => { state.currentWeaponCategory = t.id; renderWeaponSubtabs(); renderForgePane('weapons'); };
-    cont.appendChild(el);
-  });
+  const forge = document.querySelector('.forge-window');
+  forge.classList.toggle('forge-book-open', FORGE_BOOK_TABS.includes(tab));
+  forge.querySelector('.window-content').scrollTop = 0;
 }
 
 // ---------- ПОДСЧЁТ МАТЕРИАЛОВ ----------
@@ -214,8 +155,9 @@ function getMatIcon(name) {
     'Грибной отвар':         'img/materials/dish_mushroom_brew.webp',
   };
 
-  if (pngMap[name]) {
-    return `<img src="${pngMap[name]}" alt="" style="width:16px;height:16px;object-fit:contain;display:inline-block;vertical-align:middle;">`;
+  const icon = pngMap[name] || T5_MATERIALS[name]?.icon || BELLY_MONSTERS.flatMap(m => m.drops).find(d => d.name === name)?.icon;
+  if (icon) {
+    return `<img src="${icon}" alt="" style="width:16px;height:16px;object-fit:contain;display:inline-block;vertical-align:middle;">`;
   }
 
   const svgMap = {
@@ -227,95 +169,222 @@ function getMatIcon(name) {
   return svgMap[name] || SVG.gold;
 }
 
-// ---------- ПРОГРЕСС ПО СЕТАМ ----------
+// ---------- КНИГА КУЗНЕЦА ----------
+function getForgeJewelryCopies(set, type) {
+  return set?.isFullSetEquipped ? (FORGE_JEWELRY_COPIES[type] || 1) : 1;
+}
+
+// Для ювелирных комплектов считаются обе серьги и оба кольца, в сумке и на герое.
 function countSetPiecesCrafted(setId) {
   const set = SETS[setId];
   if (!set) return { have: 0, total: 0 };
-  if (set.isFullSetEquipped) {
-    const p = state.player;
-    let have = 0;
-    const ringsInInv = p.inventory.filter(i => i.name === 'Кольцо Новичка').reduce((s,i) => s+i.qty, 0);
-    const ringsEq = (p.equipment.ring1?.name === 'Кольцо Новичка' ? 1 : 0) + (p.equipment.ring2?.name === 'Кольцо Новичка' ? 1 : 0);
-    have += Math.min(2, ringsInInv + ringsEq);
-    const earsInInv = p.inventory.filter(i => i.name === 'Серьга Новичка').reduce((s,i) => s+i.qty, 0);
-    const earsEq = (p.equipment.earring1?.name === 'Серьга Новичка' ? 1 : 0) + (p.equipment.earring2?.name === 'Серьга Новичка' ? 1 : 0);
-    have += Math.min(2, earsInInv + earsEq);
-    const neckInInv = p.inventory.filter(i => i.name === 'Ожерелье Новичка').reduce((s,i) => s+i.qty, 0);
-    const neckEq = (p.equipment.necklace?.name === 'Ожерелье Новичка' ? 1 : 0);
-    have += Math.min(1, neckInInv + neckEq);
-    return { have, total: 5 };
-  }
+  const equipped = Object.values(state.player.equipment);
+  const jewelry = set.isFullSetEquipped ? RECIPES.jewelry.filter(r => r.setId === setId) : [];
   let have = 0;
-  set.pieces.forEach(pieceName => {
-    const inInv = state.player.inventory.some(i => i.name === pieceName);
-    const inEq = Object.values(state.player.equipment).some(e => e && e.name === pieceName);
-    if (inInv || inEq) have++;
-  });
-  return { have, total: set.pieces.length };
+  let total = 0;
+  for (const name of set.pieces) {
+    const type = jewelry.find(r => r.result.name === name)?.result.type;
+    const copies = getForgeJewelryCopies(set, type);
+    const inBag = state.player.inventory.reduce((sum, item) => sum + (item.name === name ? (item.qty ?? 1) : 0), 0);
+    const worn = equipped.filter(item => item?.name === name).length;
+    have += Math.min(copies, inBag + worn);
+    total += copies;
+  }
+  return { have, total };
 }
 
-function renderSetHeader(setId) {
-  const set = SETS[setId];
-  if (!set) return '';
-  const { have, total } = countSetPiecesCrafted(setId);
-  const tiersHtml = set.skillFlatTiers ? `<div class="set-header-bonus">По частям, к урону навыков и ДОТов: ${formatSetSkillFlatTiers(set)}</div>` : '';
-  return `<div class="set-header"><div class="set-header-title">${set.name.toUpperCase()}</div>${tiersHtml}<div class="set-header-bonus">Бонус полного сета: ${set.bonusText}</div>${set.bonus10Text ? `<div class="set-header-bonus">Все части +10 и выше: ${set.bonus10Text}</div>` : ''}<div class="set-header-progress">Собрано частей: ${have} / ${total}</div></div>`;
+function getForgeBookTiers(category, recipes) {
+  const tiers = new Map();
+  for (const recipe of recipes) {
+    const tier = getItemTier(recipe);
+    if (!tiers.has(tier)) tiers.set(tier, new Map());
+    const entries = tiers.get(tier);
+    const key = (category === 'weapons' ? recipe.category : recipe.setId) || recipe.id;
+    if (!entries.has(key)) {
+      const name = (category === 'weapons' ? FORGE_WEAPON_GROUPS[key]?.name : SETS[key]?.name) || recipe.name;
+      entries.set(key, { key, name, recipes: [] });
+    }
+    entries.get(key).recipes.push(recipe);
+  }
+  return new Map([...tiers].sort(([a], [b]) => a - b));
+}
+
+function forgeBookCover(category, entry) {
+  const type = category === 'armor' ? 'armorTop' : category === 'jewelry' ? 'ring' : 'weapon';
+  return entry.recipes.find(r => r.result.type === type) || entry.recipes[0];
+}
+
+function renderForgeBookHeader(category, tier, entry) {
+  const set = SETS[entry.key];
+  const armor = category === 'armor';
+  const jewelry = category === 'jewelry';
+  const weight = armor ? set?.weight || T4_SETS.find(s => s.id === entry.key)?.weight : '';
+  const theme = armor ? (weight || 'medium') : category;
+  const subtitle = armor ? FORGE_ARMOR_WEIGHTS[weight] || 'Доспехи' : jewelry ? 'Комплект украшений' : 'Оружие';
+  const traits = category === 'weapons' ? FORGE_WEAPON_GROUPS[entry.key]?.trait : '';
+  const cover = jewelry ? entry.recipes.find(r => r.result.type === 'necklace') : null;
+  const image = armor || jewelry
+    ? `<div class="forge-book-cover">${getRecipeIconHtml(cover || forgeBookCover(category, entry))}</div>`
+    : '';
+  if (!set) {
+    return `<header class="forge-book-banner" data-theme="${theme}">
+      <div><div class="forge-book-meta">Т${tier} · ${subtitle}</div><h2>${escForge(entry.name)}</h2>${traits ? `<p>${traits}</p>` : ''}</div>
+    </header>`;
+  }
+
+  const { have, total } = countSetPiecesCrafted(entry.key);
+  const refine = getSetRefineBonus(set);
+  const skillTiers = set.skillFlatTiers ? `<p>Урон навыков и периодических эффектов · ${formatSetSkillFlatTiers(set)}</p>` : '';
+  const partials = (set.partBonuses || []).map((part, i) => `<p>${i + 2} части · ${escForge(part.text)}</p>`).join('');
+  const pieces = jewelry && set.isFullSetEquipped ? '<p class="forge-book-meta">2 кольца · 2 серьги · 1 ожерелье</p>' : '';
+  return `<header class="forge-book-banner" data-theme="${theme}">
+    <div>
+      <div class="forge-book-meta">Т${tier} · ${subtitle}</div>
+      <h2>${escForge(set.name)}</h2>
+      <p><strong>Полный комплект</strong> · ${escForge(set.bonusText)}</p>
+      ${pieces}
+      ${refine ? `<p><strong>Все части +${refine.level}</strong> · ${escForge(refine.text)}</p>` : ''}
+      ${skillTiers || partials ? `<details class="forge-book-bonuses"><summary>Бонусы за части</summary>${skillTiers}${partials}</details>` : ''}
+      <p class="forge-book-progress">Собрано ${have} из ${total}</p>
+    </div>
+    ${image}
+  </header>`;
+}
+
+function renderForgeBookIndex(category, tiers, activeTier, activeKey) {
+  return [...tiers].map(([tier, entries]) => {
+    const expanded = tier === activeTier;
+    const entriesHtml = expanded ? `<div class="forge-book-entries">${[...entries.values()].map(entry =>
+      `<button type="button" class="forge-book-entry" data-book-entry="${escForge(entry.key)}" aria-pressed="${entry.key === activeKey}">
+        <span class="forge-book-thumb" aria-hidden="true">${getRecipeIconHtml(forgeBookCover(category, entry))}</span>
+        <span>${escForge(entry.name)}</span>
+      </button>`).join('')}</div>` : '';
+    return `<button type="button" class="forge-book-tier" data-book-tier="${tier}" aria-expanded="${expanded}">
+      <span>Тир ${tier}</span><span class="forge-book-chevron" aria-hidden="true">${expanded ? '⌄' : '›'}</span>
+    </button>${entriesHtml}`;
+  }).join('');
+}
+
+function renderForgeArmorParts(recipes) {
+  return `<div class="forge-book-parts-label">Детали комплекта</div>
+    <div class="forge-book-parts">${recipes.map(r => {
+      const stats = r.result.stats || {};
+      const label = FORGE_ARMOR_SLOTS[r.result.type] || r.name;
+      return `<button type="button" class="forge-book-part" data-book-part="${escForge(r.id)}" aria-label="Рецепт · ${escForge(r.name)}">
+        <span class="forge-book-part-art" aria-hidden="true">${getRecipeIconHtml(r)}</span>
+        <span>${escForge(label)}</span>
+        <span class="forge-book-meta">${stats.pDef || 0} защ.${stats.mDef ? `<span> · ${stats.mDef} маг. защ.</span>` : ''}</span>
+      </button>`;
+    }).join('')}</div>`;
+}
+
+function renderForgeBook(pane, category, recipes) {
+  const tiers = getForgeBookTiers(category, recipes);
+  const selection = forgeBookSelections[category] ??= { tier: 0, key: '', menuOpen: false };
+  if (!tiers.has(selection.tier)) selection.tier = [...tiers.keys()].at(-1);
+  const entries = tiers.get(selection.tier);
+  if (!entries.has(selection.key)) selection.key = entries.keys().next().value;
+  const entry = entries.get(selection.key);
+  const previous = pane.querySelector('.forge-book');
+  const sameEntry = previous?.dataset.tier === String(selection.tier) && previous.dataset.entry === selection.key;
+  const sheetTop = sameEntry ? previous.querySelector('.forge-book-sheet').scrollTop : 0;
+  const indexTop = previous?.querySelector('.forge-book-index').scrollTop || 0;
+
+  const book = document.createElement('div');
+  book.className = 'forge-book';
+  book.dataset.category = category;
+  book.dataset.tier = selection.tier;
+  book.dataset.entry = selection.key;
+  const indexId = 'forge-book-index-' + category;
+  book.innerHTML = `<button type="button" class="forge-book-toggle" aria-controls="${indexId}" aria-expanded="${selection.menuOpen}">
+      <span>Т${selection.tier} · ${escForge(entry.name)}</span><span class="forge-book-chevron" aria-hidden="true">⌄</span>
+    </button>
+    <nav id="${indexId}" class="forge-book-index${selection.menuOpen ? ' expanded' : ''}" aria-label="Тиры и рецепты">
+      ${renderForgeBookIndex(category, tiers, selection.tier, selection.key)}
+    </nav>
+    <section class="forge-book-sheet">
+      ${renderForgeBookHeader(category, selection.tier, entry)}
+      ${category === 'armor' ? renderForgeArmorParts(entry.recipes) : ''}
+    </section>`;
+  const sheet = book.querySelector('.forge-book-sheet');
+  const index = book.querySelector('.forge-book-index');
+  const toggle = book.querySelector('.forge-book-toggle');
+  sheet.append(buildForgeRecipeList(entry.recipes, category));
+  const active = document.activeElement;
+  const focusedRecipe = active?.closest('.forge-book-recipe');
+  const restoreCraftFocus = sameEntry && previous.contains(focusedRecipe) && active.closest('.recipe-action');
+  if (sameEntry) {
+    if (previous.querySelector('.forge-book-bonuses[open]')) sheet.querySelector('.forge-book-bonuses').open = true;
+    for (const info of previous.querySelectorAll('.forge-book-recipe-info[open]')) {
+      const recipeId = info.closest('[data-recipe-id]').dataset.recipeId;
+      sheet.querySelector(`[data-recipe-id="${CSS.escape(recipeId)}"] .forge-book-recipe-info`).open = true;
+    }
+  }
+  pane.replaceChildren(book);
+  sheet.scrollTop = sheetTop;
+  index.scrollTop = indexTop;
+  if (restoreCraftFocus) {
+    const card = sheet.querySelector(`[data-recipe-id="${CSS.escape(focusedRecipe.dataset.recipeId)}"]`);
+    card.tabIndex = -1;
+    (card.querySelector('.recipe-action button:not(:disabled)') || card).focus({ preventScroll: true });
+  }
+
+  toggle.onclick = () => {
+    selection.menuOpen = !selection.menuOpen;
+    toggle.setAttribute('aria-expanded', selection.menuOpen);
+    index.classList.toggle('expanded', selection.menuOpen);
+  };
+  index.onclick = event => {
+    const button = event.target.closest('button');
+    if (!button) return;
+    if (button.dataset.bookTier) {
+      const tier = Number(button.dataset.bookTier);
+      if (tier === selection.tier) return;
+      selection.tier = tier;
+      renderForgePane(category);
+      pane.querySelector(`[data-book-tier="${tier}"]`).focus({ preventScroll: true });
+    } else if (button.dataset.bookEntry) {
+      selection.key = button.dataset.bookEntry;
+      selection.menuOpen = false;
+      renderForgePane(category);
+      const mobile = pane.querySelector('.forge-book-toggle');
+      const focus = mobile.getClientRects().length ? mobile : pane.querySelector('.forge-book-entry[aria-pressed="true"]');
+      focus.focus({ preventScroll: true });
+    }
+  };
+  sheet.onclick = event => {
+    const shortcut = event.target.closest('[data-book-part]');
+    if (!shortcut) return;
+    const card = sheet.querySelector(`[data-recipe-id="${CSS.escape(shortcut.dataset.bookPart)}"]`);
+    card.tabIndex = -1;
+    card.focus({ preventScroll: true });
+    card.scrollIntoView({ block: 'nearest' });
+  };
 }
 
 // ---------- РИСОВАНИЕ РЕЦЕПТОВ ----------
 function renderForgeAll() {
-  ['resources','armor','weapons','shields','jewelry','consumables'].forEach(renderForgePane);
+  const unlocked = ilgradOpen();
+  FORGE_TABS.forEach(category => renderForgePane(category, unlocked));
 }
 
-function renderForgePane(category) {
+function buildForgeRecipeList(recipes, category) {
+  const list = document.createElement('div');
+  list.className = 'recipe-list';
+  for (const recipe of recipes) list.appendChild(buildRecipeCard(recipe, category));
+  return list;
+}
+
+function renderForgePane(category, unlocked = ilgradOpen()) {
   const pane = document.getElementById('forge-pane-' + category);
   if (!pane) return;
-  pane.innerHTML = '';
-  let recipes = (RECIPES[category] || []).filter(r => !r.requiresIlgrad || ilgradOpen());   // v0.37: тир 4 — после открытия Ильграда
-  if (recipes.length === 0) { pane.innerHTML = `<div class="trader-empty">Рецепты в разработке</div>`; return; }
-
-  if (category === 'armor' && state.currentArmorSetTab !== 'all') recipes = recipes.filter(r => r.setId === state.currentArmorSetTab);
-  if (category === 'jewelry' && state.currentJewelrySetTab !== 'all') recipes = recipes.filter(r => r.setId === state.currentJewelrySetTab);
-  if (category === 'weapons') {
-    recipes = recipes.filter(r => r.category === state.currentWeaponCategory);
+  const recipes = (RECIPES[category] || []).filter(r => !r.requiresIlgrad || unlocked);
+  if (!recipes.length) {
+    pane.innerHTML = '<div class="trader-empty">Рецепты в разработке</div>';
+    return;
   }
-
-  let html = '';
-  const currentTab = category === 'armor' ? state.currentArmorSetTab : (category === 'jewelry' ? state.currentJewelrySetTab : 'all');
-
-  if ((category === 'armor' || category === 'jewelry') && currentTab === 'all') {
-    const groups = {};
-    recipes.forEach(r => {
-      const sid = r.setId || 'other';
-      if (!groups[sid]) groups[sid] = [];
-      groups[sid].push(r);
-    });
-    Object.keys(groups).forEach(sid => {
-      if (SETS[sid]) html += renderSetHeader(sid);
-      const list = document.createElement('div');
-      list.className = 'recipe-list';
-      groups[sid].forEach(r => list.appendChild(buildRecipeCard(r, category)));
-      const tmp = document.createElement('div');
-      tmp.appendChild(list);
-      html += tmp.innerHTML;
-    });
-  } else if ((category === 'armor' || category === 'jewelry') && currentTab !== 'all') {
-    html += renderSetHeader(currentTab);
-    const list = document.createElement('div');
-    list.className = 'recipe-list';
-    recipes.forEach(r => list.appendChild(buildRecipeCard(r, category)));
-    const tmp = document.createElement('div');
-    tmp.appendChild(list);
-    html += tmp.innerHTML;
-  } else {
-    const list = document.createElement('div');
-    list.className = 'recipe-list';
-    recipes.forEach(r => list.appendChild(buildRecipeCard(r, category)));
-    const tmp = document.createElement('div');
-    tmp.appendChild(list);
-    html += tmp.innerHTML;
-  }
-  pane.innerHTML = html;
+  if (FORGE_BOOK_TABS.includes(category)) renderForgeBook(pane, category, recipes);
+  else pane.replaceChildren(buildForgeRecipeList(recipes, category));
 }
 
 // ---------- ИКОНКА ДЛЯ РЕЦЕПТА (SVG или PNG) ----------
@@ -422,11 +491,35 @@ function buildGearRecipeCard(r, category, matsHtml, actionHtml) {
   const minor = getForgeMinorStats(res, main.key);
   const infoBtn = details.length ? `<span class="recipe-info" onclick="this.closest('.recipe-card').classList.toggle('open')">ⓘ подробнее</span>` : '';
 
-  return `<div class="recipe-result">${getRecipeIconHtml(r)}</div><div class="recipe-body">
+  const book = FORGE_BOOK_TABS.includes(category);
+  const stats = `<div class="recipe-main"><b title="Диапазон качества крафта без надбавки редкости">${FORGE_NUMBER.format(value)}${max > value ? '–' + FORGE_NUMBER.format(max) : ''}${unit}</b><span>${main.label}</span>${cmpHtml}${book ? '' : infoBtn}</div>`;
+  const minorHtml = minor.length ? `<div class="recipe-minor">${minor.join(' · ')}</div>` : '';
+  const detailsHtml = details.map(d => `<div>${d}</div>`).join('');
+  const art = `<div class="recipe-result">${getRecipeIconHtml(r)}</div>`;
+  if (book) {
+    const copies = getForgeJewelryCopies(SETS[r.setId], res.type);
+    const kind = category === 'weapons' ? (res.twoHanded ? 'Двуручное' : 'Одноручное')
+      : category === 'jewelry' && SETS[r.setId]?.isFullSetEquipped ? `В комплекте ×${copies}` : '';
+    const info = details.length
+      ? `<details class="forge-book-recipe-info"><summary>Подробнее</summary><div>${detailsHtml}</div></details>` : '';
+    return `<div class="forge-book-recipe-top">
+      <div class="forge-book-recipe-summary">
+        ${kind ? `<div class="forge-book-meta">${kind}</div>` : ''}
+        <div class="recipe-name">${escForge(r.name)}</div>
+        ${stats}${minorHtml}${req}
+      </div>
+      ${art}
+    </div>
+    ${info}
+    <div class="recipe-materials">${matsHtml}</div>
+    <div class="recipe-action">${actionHtml}</div>`;
+  }
+
+  return `${art}<div class="recipe-body">
     <div class="recipe-head"><div class="recipe-name">${r.name}${hand}</div>${req}${tier}</div>
-    <div class="recipe-main"><b title="Диапазон качества крафта без надбавки редкости">${value}${max > value ? '–' + max : ''}${unit}</b><span>${main.label}</span>${cmpHtml}${infoBtn}</div>
-    ${minor.length ? `<div class="recipe-minor">${minor.join(' · ')}</div>` : ''}
-    ${details.length ? `<div class="recipe-details">${details.map(d => `<div>${d}</div>`).join('')}</div>` : ''}
+    ${stats}
+    ${minorHtml}
+    ${detailsHtml ? `<div class="recipe-details">${detailsHtml}</div>` : ''}
     <div class="recipe-materials">${matsHtml}</div>
     <div class="recipe-action">${actionHtml}</div></div>`;
 }
@@ -566,7 +659,7 @@ function buildRecipeCard(r, category) {
 
   // Цена крафта.
   const priceColor = canAfford ? '' : ' style="color:#e08080;"';
-  const priceHtml = `<div class="recipe-price"${priceColor}>🪙 ${price}</div>`;
+  const priceHtml = `<div class="recipe-price"${priceColor}>🪙 ${FORGE_BOOK_TABS.includes(category) ? FORGE_NUMBER.format(price) : price}</div>`;
 
   // Кнопка.
   let btnHtml;
@@ -590,6 +683,7 @@ function buildRecipeCard(r, category) {
   // v0.32: снаряжение — новая карточка; ресурсы и еда — как было
   if (FORGE_GEAR_TYPES.includes(r.result.type)) {
     card.classList.add('gear');
+    if (FORGE_BOOK_TABS.includes(category)) card.classList.add('forge-book-recipe');
     card.innerHTML = buildGearRecipeCard(r, category, matsHtml, priceHtml + btnHtml);
     return card;
   }

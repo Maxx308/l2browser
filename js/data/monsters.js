@@ -73,7 +73,7 @@ const MONSTER_VARIANTS = {
   ancient: {
     id: 'ancient', name: 'Древний', prefix: 'Древний ',
     levelBonus: 1,
-    hpMult: 2, mpMult: 2, atkMult: 1.5, xpMult: 2, dropMult: 3, goldMult: 2,   // v0.25: Оболы ×HP (было 1.5)
+    hpMult: 2, mpMult: 2, atkMult: 1.5, xpMult: 2, dropMult: 3, goldMult: 1.5,   // сумма Оболов на 25% ниже прежней
     pDefMult: 1.5, mDefMult: 1.5,
     traitChanceMult: 1.375,
     cssClass: 'variant-ancient',
@@ -81,7 +81,7 @@ const MONSTER_VARIANTS = {
   bloody: {
     id: 'bloody', name: 'Кровавый', prefix: 'Кровавый ',
     levelBonus: 2,
-    hpMult: 4, mpMult: 4, atkMult: 2.5, xpMult: 5, dropMult: 10, goldMult: 4,   // v0.25: Оболы ×HP (было 3)
+    hpMult: 4, mpMult: 4, atkMult: 2.5, xpMult: 5, dropMult: 10, goldMult: 2.2,  // сумма Оболов на 45% ниже прежней
     pDefMult: 2, mDefMult: 2,
     traitChanceMult: 1.875,
     cssClass: 'variant-bloody',
@@ -347,7 +347,7 @@ const MINE_MONSTERS = [
 const MONSTER_TAGS = {
   nocturnal: { name: 'Ночной',     icon: 'img/tags/nocturnal.webp', desc: 'выходит на охоту в темноте. Ночью стаи на 1 больше, а за бой приходит до 15' },
   diurnal:   { name: 'Дневной',    icon: 'img/tags/diurnal.webp', desc: 'активен днём. Днём стаи на 1 больше, а за бой приходит до 15' },
-  magic:     { name: 'Магия',      icon: 'img/tags/magic.webp', desc: 'бьёт магией. Мана питает заклинания и щит: половина урона уходит в ману. Кончилась мана — щит лопнул, удары слабее и физические' },
+  magic:     { name: 'Магия',      icon: 'img/tags/magic.webp', desc: 'бьёт магией. Если у твари есть мана, она питает заклинания и щит: до половины урона уходит в ману. Кончилась мана — щит лопнул, удары слабее и физические' },
   hybrid:    { name: 'Полумагия',  icon: 'img/tags/hybrid.webp', desc: 'каждый удар случайно либо физический, либо магический' },
   dead:      { name: 'Мёртвый',    icon: 'img/tags/dead.webp', desc: 'магия Смерти −10%, магия Жизни +20%, Исцеление мага ранит', healHurts: true, mods: { death: -10, life: 20 } },
   bone:      { name: 'Кость',      icon: 'img/tags/bone.webp', desc: 'дробящее +20%, режущее и колющее −15%', mods: { blunt: 20, slash: -15, pierce: -15 } },
@@ -355,6 +355,9 @@ const MONSTER_TAGS = {
   ethereal:  { name: 'Бесплотный', icon: 'img/tags/ethereal.webp', desc: '15% ударов проходят насквозь (точность не помогает), физический урон −20%, магия +20%', trueDodge: 15, mods: { physical: -20, magic: 20 } },
   construct: { name: 'Конструкт',  icon: 'img/tags/construct.webp', desc: 'не кровоточит, лёд +15%', bleedImmune: true, mods: { ice: 15 } },
   thorny:    { name: 'Шипы',       icon: 'img/tags/thorny.webp', desc: 'ближний удар возвращается уроном: уровень твари минус поглощение героя', thorns: true },
+  artel:     { name: 'Артель',     icon: 'img/skills/subclass/fmSmith.webp', desc: 'единый противник из пяти бойцов. В налёте каждый бьёт своим оружием' },
+  mimic:     { name: 'Оборотень',  icon: 'img/skills/subclass/swDouble.webp', desc: 'на первом ходу принимает облик героя или знакомой твари. Характеристики сохраняет, приёмы берёт у выбранного облика' },
+  summoner:  { name: 'Призыватель', icon: 'img/skills/subclass/nmRaise.webp', desc: 'зовёт нежить своего подтипа. Призванные вступают в бой сверх лимита стаи, без добычи и зачёта убийств' },
   warrior:   { name: 'Воин',       icon: 'img/tags/warrior.webp', desc: 'обученный боец' },
   beast:     { name: 'Зверь',      icon: 'img/tags/beast.webp', desc: 'дикая тварь' },
   scavenger: { name: 'Падальщик',  icon: 'img/tags/scavenger.webp', desc: 'рядом пала тварь — лечится на 10%, но сам хилее (здоровье −10%)', scavenge: true, hpPct: -10 },
@@ -363,7 +366,7 @@ const MONSTER_TAGS = {
   wood:      { name: 'Древо',      icon: 'img/tags/wood.webp', desc: 'огонь +25%, режущее +15%, колющее −15%, не кровоточит', bleedImmune: true, mods: { fire: 25, slash: 15, pierce: -15 } },
   human:     { name: 'Человек',    icon: 'img/tags/human.webp', desc: 'колющее +10%', mods: { pierce: 10 } },
   amphibian: { name: 'Земноводное', icon: 'img/tags/amphibian.webp', desc: 'колющее и дробящее +10%, молния +20%, огонь −15%', mods: { pierce: 10, blunt: 10, lightning: 20, fire: -15 } },
-  cave:      { name: 'Подземный',  icon: 'img/tags/cave.webp', desc: 'живёт в штольнях: день и ночь ему безразличны' },
+  cave:      { name: 'Подземный',  icon: 'img/tags/cave.webp', desc: 'живёт под землёй: день и ночь ему безразличны' },
   scaled:    { name: 'Чешуя',      icon: 'img/tags/scaled.webp', desc: 'колющее +15% (бьёт между чешуй), лёд +20%', mods: { pierce: 15, ice: 20 } },
   chitin:    { name: 'Хитин',      icon: 'img/tags/chitin.webp', desc: 'дробящее +20%, режущее и колющее −10%, огонь +10%', mods: { blunt: 20, slash: -10, pierce: -10, fire: 10 } },
   flying:    { name: 'Летун',      icon: 'img/tags/flying.webp', desc: 'стрелы и болты +20%, режущее +15%: тонкие крылья', mods: { ranged: 20, slash: 15 } },
@@ -478,8 +481,88 @@ const OUTSKIRTS_MONSTERS = [
   },
 ];
 
+// Временные показатели новых противников для локального просмотра боя.
+const BELLY_PREVIEW_STATS = {
+  atk: 48,
+  goldMin: 360, goldMax: 440, goldChance: 85,
+  pack: 'solo', drops: [],
+};
+
+// Базовые шансы добычи — половина шансов сопоставимых материалов Окраин.
+const BELLY_MONSTERS = [
+  {
+    id: 'melkari', name: 'Мелкари', level: 30,
+    basicSkill: 'crewRaid', skill: 'trip',
+    tags: ['artel', 'warrior', 'flesh', 'keen', 'cave'],
+    pack: 'crew',
+    hp: 1500, atk: 48, attackType: 'physical',
+    pDef: 104, mDef: 51,
+    goldMin: 360, goldMax: 440, goldChance: 85,
+    art: 'img/monsters/melkari-bonecarvers.webp',
+    drops: [
+      { name: 'Роговая скоба', icon: 'img/materials/horn_clamp.webp', chance: 2.5, type: 'material', sellPrice: 10 },
+      { name: 'Пластина бурового панциря', icon: 'img/materials/burrow_shell_plate.webp', chance: 2.5, type: 'material', sellPrice: 10 },
+    ],
+  },
+  {
+    ...BELLY_PREVIEW_STATS,
+    id: 'sinewWeaver', name: 'Жилоплёт', level: 32, attackType: 'physical',
+    tags: ['flying', 'beast', 'swift', 'sharp', 'cave'],
+    weapon: 'daggers',
+    skill: 'weaverBreath',
+    skillRotation: [null, 'weaverBackstab', null, 'weaverFlurry'],
+    hp: 1750, pDef: 95, mDef: 59,
+    art: 'img/monsters/sinew-weaver.webp',
+    drops: [
+      { name: 'Шовная нить', icon: 'img/materials/suture_thread.webp', chance: 3.5, type: 'material', sellPrice: 12 },
+      { name: 'Крыловое сухожилие', icon: 'img/materials/wing_sinew.webp', chance: 2, type: 'material', sellPrice: 12 },
+    ],
+  },
+  {
+    ...BELLY_PREVIEW_STATS,
+    id: 'shapeshifter', name: 'Перевёртыш', level: 34, attackType: 'magic',
+    tags: ['mimic', 'flesh', 'thickhide', 'cave'],
+    weapon: 'spears',
+    hp: 2000, pDef: 111, mDef: 69,
+    art: 'img/monsters/shapeshifter.webp',
+    drops: [
+      { name: 'Многоликая кожа', icon: 'img/materials/manyfaced_hide.webp', chance: 2.5, type: 'material', sellPrice: 12 },
+      { name: 'Сгусток личин', icon: 'img/materials/mask_clot.webp', chance: 1.5, type: 'material', sellPrice: 16 },
+    ],
+  },
+  {
+    ...BELLY_PREVIEW_STATS,
+    id: 'deathKnight', name: 'Рыцарь смерти', level: 36, attackType: 'hybrid',
+    tags: ['dead', 'bone', 'warrior', 'formation', 'summoner', 'cave'],
+    weapon: 'swords',
+    skill: 'knightSummon',
+    skillRotation: ['knightChallenge', 'knightWave'],
+    hp: 2350, pDef: 129, mDef: 65,
+    art: 'img/monsters/death-knight.webp',
+    drops: [
+      { name: 'Осколок клятвенных лат', icon: 'img/materials/sworn_armor_shard.webp', chance: 1.5, type: 'material', sellPrice: 14 },
+      { name: 'Роговая скоба', icon: 'img/materials/horn_clamp.webp', chance: 2, type: 'material', sellPrice: 10 },
+      { name: 'Печать присяги', icon: 'img/materials/oath_seal.webp', chance: 0.35, type: 'material', sellPrice: 100, rare: true },
+    ],
+  },
+  {
+    ...BELLY_PREVIEW_STATS,
+    id: 'lich', name: 'Лич', level: 38, attackType: 'magic',
+    tags: ['dead', 'bone', 'summoner', 'cave'],
+    skill: 'lichSummon',
+    skillRotation: ['lichWeakness', 'lichBonds', null, 'lichWeakness', null, 'lichBonds', null],
+    hp: 2700, pDef: 95, mDef: 89,
+    art: 'img/monsters/lich.webp',
+    drops: [
+      { name: 'Накладка гримуара', icon: 'img/materials/grimoire_mount.webp', chance: 1.5, type: 'material', sellPrice: 14 },
+      { name: 'Застывшие чернила', icon: 'img/materials/solidified_ink.webp', chance: 1.5, type: 'material', sellPrice: 16 },
+      { name: 'Живая страница', icon: 'img/materials/living_page.webp', chance: 0.35, type: 'material', sellPrice: 90, rare: true },
+    ],
+  },
+];
+
 // v0.36: все твари охоты — для поиска шаблона по id.
-const ALL_HUNT_MONSTERS = [...MONSTERS, ...MINE_MONSTERS, ...OUTSKIRTS_MONSTERS];
+const ALL_HUNT_MONSTERS = [...MONSTERS, ...MINE_MONSTERS, ...OUTSKIRTS_MONSTERS, ...BELLY_MONSTERS];
 
 // ========================================================
 //  Сборка «готового» монстра для боя с учётом подтипа.
@@ -536,6 +619,8 @@ function buildMonsterInstance(template, variantId) {
     armorIgnore: tagFx.armorIgnore, undying: tagFx.undying,
     weapon: template.weapon || null,   // v0.36: скрытое оружие и навык (battle-monster-kit.js)
     skill: template.skill || null,
+    basicSkill: template.basicSkill || null,
+    skillRotation: template.skillRotation || null,
     // v0.36: тег времени суток — первым (monsterTimeTag, daynight.js), потом свои
     // и тип атаки (Магия, Полумагия)
     tags: (() => {

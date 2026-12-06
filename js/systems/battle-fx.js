@@ -45,6 +45,7 @@ const BX_ART_CROP = {
 
 // Фон сцены по локации.
 const BX_LOCATION_BG = {
+  belly: 'img/locations/bone-ford.webp',
   field: 'img/locations/field.webp',   // v0.20: свой фон Поляны
   mine:  'img/monsters/ore.webp',
   outskirts: 'img/locations/outskirts.webp',   // v0.36
@@ -366,9 +367,10 @@ function bxSyncPack(group) {
   }
 
   let k = 0;
-  group.forEach(m => {
+  group.forEach((m, index) => {
     if (BX.cards.has(m)) return;
-    bxAddEnemyCard(row, m, k++ * 0.12);
+    const next = m.frontline && group.slice(index + 1).find(unit => BX.cards.get(unit)?.unit.parentNode === row);
+    bxAddEnemyCard(row, m, k++ * 0.12, next ? BX.cards.get(next).unit : null);
     changed = true;
   });
 
@@ -376,15 +378,15 @@ function bxSyncPack(group) {
 }
 
 // Карточка одного врага. Ставится перед колодой (если она уже в ряду).
-function bxAddEnemyCard(row, m, delaySec) {
+function bxAddEnemyCard(row, m, delaySec, before = null) {
   const unit = document.createElement('div');
   unit.className = `bx-unit bx-enemy variant-${m.variantId || 'normal'} bx-spawn` + (m.reinforcement ? ' bx-reinforce' : '') +
     (m.soul ? ` bx-has-soul soul-${m.soul}` : '');   // v0.33: душа самоцвета
   unit.style.animationDelay = delaySec + 's';
   const id = m.templateId || m.id;
-  const rewardArt = huntRewardPortrait(id, m.variantId);
-  const crop = rewardArt ? null : BX_ART_CROP[id];
-  const picStyle = `background-image:url('${rewardArt || m.art || ''}');` + (crop ? `background-size:${crop.size};background-position:${crop.pos};` : '');
+  const rewardArt = m.form ? null : huntRewardPortrait(id, m.variantId);
+  const crop = m.form || rewardArt ? null : BX_ART_CROP[id];
+  const picStyle = `background-image:url('${m.form?.art || rewardArt || m.art || ''}');` + (crop ? `background-size:${crop.size};background-position:${crop.pos};` : '');
   const rewardData = rewardArt ? ` data-hunt-reward-art="${rewardArt}" data-hunt-reward-id="${id}" data-hunt-reward-variant="${m.variantId}"` : '';
   unit.innerHTML = `
     <div class="bx-card">
@@ -394,7 +396,7 @@ function bxAddEnemyCard(row, m, delaySec) {
       <div class="bx-atb bx-atb-mob" data-icon="☠"></div>
       <div class="debuff-bar bx-status"></div>
     </div>
-    <div class="fighter-name">${m.name}<span class="bx-lvl">ур. ${m.level || 1}</span></div>
+    <div class="fighter-name">${escapeHtml(m.form ? `${m.name} · ${m.form.name}` : m.name)}<span class="bx-lvl">ур. ${m.level || 1}</span></div>
     <div class="bx-bars">
       <div class="bar bx-bar hp">
         <div class="bx-ghost"></div>
@@ -406,12 +408,13 @@ function bxAddEnemyCard(row, m, delaySec) {
   // v0.20: в ручном режиме тап по врагу — выбор цели
   unit.addEventListener('click', () => { if (typeof manualSelectTarget === 'function') manualSelectTarget(m.index); });
   const deck = BX.deck;
-  row.insertBefore(unit, deck && deck.parentNode === row ? deck : null);
+  row.insertBefore(unit, before || (deck && deck.parentNode === row ? deck : null));
   setTimeout(() => unit.classList.remove('bx-spawn', 'bx-reinforce'), 500 + delaySec * 1000 + (m.reinforcement ? 700 : 0));
   BX.cards.set(m, {
     unit,
     card: unit.querySelector('.bx-card'),
     pic: unit.querySelector('.bx-pic'),
+    form: m.form,
     fill: unit.querySelector('.bar-fill'),
     ghost: unit.querySelector('.bx-ghost'),
     text: unit.querySelector('.bar-text'),
@@ -529,6 +532,16 @@ function bxSync() {
 
   const cur = (typeof getCurrentMonster === 'function') ? getCurrentMonster() : null;
   BX.cards.forEach((c, m) => {
+    if (m.form && c.form !== m.form) {
+      c.form = m.form;
+      delete c.pic.dataset.huntRewardArt;
+      delete c.pic.dataset.huntRewardId;
+      delete c.pic.dataset.huntRewardVariant;
+      c.pic.style.backgroundImage = `url('${m.form.art}')`;
+      c.pic.style.backgroundSize = '';
+      c.pic.style.backgroundPosition = '';
+      c.unit.querySelector('.fighter-name').firstChild.textContent = `${m.name} · ${m.form.name}`;
+    }
     const pct = m.maxHp > 0 ? Math.max(0, m.hp / m.maxHp * 100) : 0;
     setBarWidth(c.fill, pct);
     setBarWidth(c.ghost, pct);

@@ -147,10 +147,31 @@ function logScrollSoon(log) {
 // v0.31: note — приписка тусклым шрифтом в той же строке (Цикл мастера, метка, поджог…).
 // v0.32: у строки и у каждой части приписки — группа (data-cat) для настроек чата
 //        (js/systems/chat-filter.js); cat — явно, иначе угадывается по тексту и классу.
-function logCombat(text, cls = 'log-entry', note, cat) {
+let combatLogBatch = null;
+function logCombat(text, cls = 'log-entry', note, cat, details) {
+  if (combatLogBatch) {
+    combatLogBatch.push(note ? text + ' · ' + note : text);
+    return;
+  }
   const log = document.getElementById('battle-log-combat');
   const div = document.createElement('div');
-  div.className = cls; div.textContent = text;
+  div.className = cls;
+  if (details) {
+    const disclosure = document.createElement('details');
+    const summary = document.createElement('summary');
+    summary.textContent = text;
+    disclosure.appendChild(summary);
+    const list = document.createElement('ul');
+    for (const detail of details) {
+      const row = document.createElement('li');
+      row.textContent = detail;
+      list.appendChild(row);
+    }
+    disclosure.appendChild(list);
+    div.appendChild(disclosure);
+  } else {
+    div.textContent = text;
+  }
   div.dataset.cat = cat || (typeof guessCombatCat === 'function' ? guessCombatCat(text, cls) : 'sys');
   if (note) {
     String(note).split(' · ').forEach(part => {
@@ -361,6 +382,8 @@ function getCurrentMonster() {
     const mt = getManualTarget();
     if (mt) return mt;
   }
+  const frontline = state.battle.monsters.find(m => m.frontline && m.hp > 0);
+  if (frontline) return frontline;
   // v0.19: лук выбирает цель сам (самого раненого) — см. updateBowFocus()
   const f = state.battle.focusIdx;
   if (f !== null && f !== undefined) {

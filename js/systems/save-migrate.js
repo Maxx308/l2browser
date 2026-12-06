@@ -15,7 +15,7 @@
 //  Больше ничего править не нужно.
 // ========================================================
 
-const SAVE_VERSION = 1;
+const SAVE_VERSION = 2;
 
 // Полная форма игрока. Ключ, которого нет в сейве, получает отсюда значение.
 // Порядок и содержимое повторяют state.js — держать их в согласии.
@@ -60,6 +60,7 @@ const SAVE_PLAYER_DEFAULTS = {
   weaponSkills: {},
   elements: {},
   monsterKills: {},
+  encounteredMonsters: {},
   huntRewardChoices: {},
 
   expedition: null,
@@ -106,7 +107,7 @@ function saveIsPlainObject(v) {
 // из-под чужого клиента. Ломать загрузку из-за одного поля нельзя.
 function saveNormalizePlayer(p) {
   // объекты
-  ['equipment', 'learnedSkills', 'weaponSkills', 'elements', 'monsterKills', 'huntRewardChoices',
+  ['equipment', 'learnedSkills', 'weaponSkills', 'elements', 'monsterKills', 'encounteredMonsters', 'huntRewardChoices',
    'guildBuffs', 'tavernBuffs', 'quests', 'expeditionKills', 'expeditionKillRemainders', 'huntPace', 'huntVariant'].forEach(k => {
     if (!saveIsPlainObject(p[k])) p[k] = saveClone(SAVE_PLAYER_DEFAULTS[k]);
   });
@@ -151,14 +152,21 @@ function saveNormalizePlayer(p) {
   // пустая строка и нестрока — это «класс не выбран», иначе CLASSES[5] упадёт
   if (typeof p.classId !== 'string' || !p.classId) p.classId = null;
   if (typeof p.raceId !== 'string' || !p.raceId) p.raceId = null;
+  if (p.currentLocation === 'ravine') p.currentLocation = 'belly';
   if (typeof p.currentLocation !== 'string' || !p.currentLocation) p.currentLocation = 'town';
 }
 
 // Миграции по версиям. Ключ — версия, С КОТОРОЙ обновляемся.
-// Пример на будущее:
-//   1: (payload) => { payload.player.newField = 0; },
 const SAVE_MIGRATIONS = {
   // 0 → 1: приведение к единой форме (поля, типы) — сама нормализация ниже.
+  1: ({ player }) => {
+    if (!saveIsPlainObject(player.huntPace)) return;
+    // В ранней сборке Чрева призванные твари могли засчитаться в замер их обычных собратьев.
+    for (const [casterId, summonId] of [['deathKnight', 'undeadMilitia'], ['lich', 'weeper']]) {
+      if (!player.encounteredMonsters?.[casterId]) continue;
+      for (const variant of ALL_VARIANTS) delete player.huntPace[`${summonId}_${variant}`];
+    }
+  },
 };
 
 // Приводит сейв к текущей версии. Возвращает тот же объект (меняет на месте).

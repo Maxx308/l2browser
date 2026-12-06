@@ -55,6 +55,7 @@ function mapLockInfo(loc) {
 // Вид карточек закрытых мест. Зовётся из updateMapMeta (после обычной отрисовки).
 function renderMapLocks() {
   // Окраины на карте — только когда Ильград открыт.
+  document.getElementById('map-card-belly').style.display = ilgradOpen() ? '' : 'none';
   const outskirts = document.getElementById('map-card-outskirts');
   if (outskirts) outskirts.style.display = (ilgradOpen() || state.player.currentLocation === 'outskirts') ? '' : 'none';
 

@@ -21,6 +21,12 @@
 // ========================================================
 
 const PACK_NATURES = {
+  crew: {
+    id: 'crew', name: 'Стайка', paws: 1,
+    weights: [100, 0, 0, 0],
+    reinforceMult: 0, maxAlive: 1,
+    hint: 'Вся стайка сражается как один противник.',
+  },
   solo: {
     id: 'solo', name: 'Одиночка', paws: 1,
     weights: [65, 30, 5, 0],            // шанс стаи из 1 / 2 / 3 / 4 мобов
@@ -125,15 +131,19 @@ function getPackTemplate() {
   return t ? ALL_HUNT_MONSTERS.find(mm => mm.id === t.id) : null;
 }
 
+function getPackMonsters() {
+  return state.battle.monsters.filter(m => !m.summoned);
+}
+
 // Шанс подмоги прямо сейчас (%), 0 — не придёт.
 function getPackReinforceChance() {
-  const b = state.battle;
   const template = getPackTemplate();
   if (!template) return 0;
   const nature = getPackNature(template);
-  const alive = getAliveMonstersCount();
+  const pack = getPackMonsters();
+  const alive = pack.filter(m => m.hp > 0).length;
   if (alive <= 0 || alive >= nature.maxAlive) return 0;
-  if ((b.monsters || []).length >= getPackMaxTotal()) return 0;
+  if (pack.length >= getPackMaxTotal()) return 0;
   const mod = PACK_BUFF_MODS[getPackBuffMode()];
   const base = PACK_REINFORCE_CHANCE[alive] || 0;
   return base * nature.reinforceMult * (mod ? mod.reinforceMult : 1);
@@ -179,7 +189,9 @@ function packSpawnReinforcements(n) {
   const template = getPackTemplate();
   if (!template) return;
   const nature = getPackNature(template);
-  const room = Math.min(nature.maxAlive - getAliveMonstersCount(), getPackMaxTotal() - b.monsters.length);
+  const pack = getPackMonsters();
+  const alive = pack.filter(m => m.hp > 0).length;
+  const room = Math.min(nature.maxAlive - alive, getPackMaxTotal() - pack.length);
   n = Math.min(n, room);
   if (n <= 0) {
     logCombat('🌿 Шорох стих — подмога не пришла.', 'log-entry separator');
@@ -199,18 +211,45 @@ function packSpawnReinforcements(n) {
   }
 
   const name = added[0].name;
-  logCombat(`🐾 Подмога: ${name}${n > 1 ? ' ×' + n : ''} вступает в бой! (стая ×${b.monsters.length})`, 'log-entry kill');
+  logCombat(`🐾 Подмога: ${name}${n > 1 ? ' ×' + n : ''} вступает в бой! (стая ×${pack.length + added.length})`, 'log-entry kill');
   if (typeof soulsFlushLog === 'function') soulsFlushLog();
   packUpdateTitle();
 }
 
+function packSummonMonsters(caster, skill) {
+  const b = state.battle;
+  const template = OUTSKIRTS_MONSTERS.find(m => m.id === skill.summonId);
+  caster.kitSummonUsed = true;
+  const summoned = [];
+  for (let i = 0; i < skill.summon; i++) {
+    const monster = buildMonsterInstance(template, caster.variantId);
+    monster.index = b.monsters.length + i;
+    monster.templateId = template.id;
+    monster.atb = 0;
+    monster.reinforcement = true;
+    monster.summoned = true;
+    monster.frontline = !!skill.summonFrontline;
+    summoned.push(monster);
+  }
+  if (skill.summonFrontline) {
+    b.monsters.splice(b.monsters.indexOf(caster), 0, ...summoned);
+    switchMonsterUI(getCurrentMonster());
+  } else {
+    b.monsters.push(...summoned);
+  }
+  spawnFloatDamage('fighter-monster', 0, 'block', { mon: caster, text: skill.name.toUpperCase() });
+  const units = skill.summonFrontline ? 'двух Плакальщиц' : 'двух скелетов-ополченцев';
+  logCombat(`${skill.icon} ${caster.name} применяет «${skill.name}» и призывает ${units}.`, 'log-entry monster');
+  updateBattleUI();
+}
+
 // Заголовок окна боя: «Герой vs Волк ×4».
 function packUpdateTitle() {
-  const b = state.battle;
   const el = document.getElementById('battle-title-text');
-  const first = (b.monsters || [])[0];
+  const pack = getPackMonsters();
+  const first = pack[0];
   if (!el || !first) return;
-  const n = b.monsters.length;
+  const n = pack.length;
   el.textContent = `${state.player.name} vs ${first.name}${n > 1 ? ' ×' + n : ''}`;
 }
 
@@ -219,7 +258,7 @@ function packUpdateTitle() {
 //  Считается по размеру стаи в этом бою (сколько всего было, с подмогой).
 // --------------------------------------------------------
 function getPackRewardBonus() {
-  const size = (state.battle.monsters || []).length;
+  const size = getPackMonsters().length;
   const extra = Math.max(0, size - 1);
   return {
     size,

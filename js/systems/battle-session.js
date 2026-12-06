@@ -457,7 +457,7 @@ function updatePeekBar() {
     try { return origDeath.apply(this, arguments); }
     finally {
       BSESS.collecting = wasCollecting;
-      BSESS.kills++;
+      if (!m.summoned) BSESS.kills++;
       BSESS.xp   += Math.max(0, bsessTotalXp() - xpBefore);
       BSESS.gold += Math.max(0, state.player.gold - goldBefore);
       bsessUpdateBag();

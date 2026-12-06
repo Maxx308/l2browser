@@ -99,6 +99,18 @@ function formatSetSkillFlatTiers(set) {
   return Object.keys(set.skillFlatTiers).map(k => `${k} вещи: +${set.skillFlatTiers[k]}`).join(' · ');
 }
 
+function getSetPartBonus(set, count) {
+  if (count < 2 || !set.partBonuses) return null;
+  const index = Math.min(count - 2, set.partBonuses.length - 1);
+  return { ...set.partBonuses[index], pieces: index + 2 };
+}
+
+function getSetRefineBonus(set) {
+  if (set.bonus20Text) return { level: 20, text: set.bonus20Text };
+  if (set.bonus10Text) return { level: 10, text: set.bonus10Text };
+  return null;
+}
+
 // Константы цены крафта.
 const CRAFT_PRICE_RESOURCE = 100;   // ресурсы
 const CRAFT_PRICE_GEAR = 1000;      // снаряжение / ювелирка
@@ -605,6 +617,147 @@ T4_JEWELRY.forEach(j => {
       id: `${j.id}_${type}`, name: j.pieces[type], icon, setId: j.id, price: CRAFT_PRICE_GEAR_T4, tier: 4, requiresIlgrad: true,
       result: { name: j.pieces[type], icon, type, sellPrice: big ? 180 : 120, stats: j.stats[type], setId: j.id },
       materials: [{ name: 'Чернёное серебро', qty: big ? 12 : 8 }, { name: 'Застывший вздох', qty: big ? 6 : 4 }, { name: 'Гранатовая нить', qty: big ? 2 : 1 }],
+    });
+  });
+});
+
+
+// Тир 5, Чрево Зверя. Заготовки и снаряжение доступны после открытия Ильграда.
+const CRAFT_PRICE_RESOURCE_T5 = 500;
+const CRAFT_PRICE_GEAR_T5 = 18000;
+const T5_MATERIALS = {
+  'Шовное полотно': {
+    icon: 'img/materials/stitched_cloth.webp', sellPrice: 60,
+    from: [{ name: 'Шовная нить', qty: 2 }, { name: 'Саван', qty: 1 }, { name: 'Ткань', qty: 1 }],
+  },
+  'Выделанная многоликая кожа': {
+    icon: 'img/materials/cured_manyfaced_hide.webp', sellPrice: 60,
+    from: [{ name: 'Многоликая кожа', qty: 2 }, { name: 'Мёртвая шкура', qty: 1 }, { name: 'Клей', qty: 1 }],
+  },
+  'Панцирная сталь': {
+    icon: 'img/materials/carapace_steel.webp', sellPrice: 60,
+    from: [{ name: 'Пластина бурового панциря', qty: 2 }, { name: 'Ржавый доспех', qty: 1 }, { name: 'Уголь', qty: 1 }],
+  },
+};
+Object.entries(T5_MATERIALS).forEach(([name, material], index) => {
+  RECIPES.resources.push({
+    id: 't5Mat' + index, name, icon: material.icon, price: CRAFT_PRICE_RESOURCE_T5, requiresIlgrad: true,
+    result: { name, icon: material.icon, type: 'material', sellPrice: material.sellPrice },
+    materials: material.from,
+  });
+});
+
+// Порядок: верх, низ, шлем, ботинки, перчатки.
+const T5_WEIGHTS = {
+  light: { material: 'Шовное полотно', pDef: [23, 23, 18, 18, 17], mDef: [11, 11, 6, 5, 5], hpBonus: [125, 125, 60, 55, 55] },
+  medium: { material: 'Выделанная многоликая кожа', pDef: [30, 30, 21, 21, 21], mDef: [8, 8, 4, 3, 3], hpBonus: [155, 155, 74, 68, 68] },
+  heavy: { material: 'Панцирная сталь', pDef: [37, 37, 24, 23, 23], mDef: [5, 5, 2, 2, 2], hpBonus: [195, 195, 92, 84, 84] },
+};
+const T5_PIECE_COSTS = [[28, 12, 4], [22, 8, 2], [14, 4, 2], [12, 4, 0], [12, 4, 0]];
+const T5_MANA_SHIELD = { manaShield: 50 };
+const T5_MANA_SHIELD_TEXT = 'Мана-щит поглощает 50% входящего урона за счёт маны.';
+const T5_THORN_MAGIC_REFLECT_PERCENT = 50;
+const T5_SETS = [
+  {
+    id: 'overload', name: 'Перегруз', weight: 'light', rare: 'Живая страница',
+    skillFlatTiers: { 2: 30, 3: 45, 4: 60 },
+    partBonuses: [
+      { bonus: { maxMpFlat: 90 }, text: '+90 MP' },
+      { bonus: { maxMpFlat: 180 }, text: '+180 MP' },
+      { bonus: { maxMpFlat: 300 }, text: '+300 MP' },
+    ],
+    bonus: { overload: true },
+    bonusText: 'При запасе маны от 50% атакующее заклинание тратит втрое больше маны, его прямой урон ×1,5.',
+    bonus20: T5_MANA_SHIELD, bonus20Text: T5_MANA_SHIELD_TEXT,
+  },
+  {
+    id: 'retinue', name: 'Сила свиты', weight: 'light', rare: 'Живая страница',
+    partBonuses: [
+      { bonus: { allyHpPct: 15, allyAtkPct: 15 }, text: 'Призывы: +15% HP, +15% атаки' },
+      { bonus: { allyHpPct: 25, allyAtkPct: 25 }, text: 'Призывы: +25% HP, +25% атаки' },
+      { bonus: { allyHpPct: 35, allyAtkPct: 45 }, text: 'Призывы: +35% HP, +45% атаки' },
+    ],
+    bonus: { allyHpPct: 50, allyAtkPct: 80, maxMpFlat: 240 },
+    bonusText: 'Призывы получают +50% HP и +80% атаки. Герой получает +240 маны.',
+    bonus20: { ...T5_MANA_SHIELD, allySecondLife: 30 },
+    bonus20Text: 'Первая смертельная атака оставляет призыву 30% максимального HP. Один раз за бой на отряд. ' + T5_MANA_SHIELD_TEXT,
+  },
+  {
+    id: 'grace', name: 'Благодать', weight: 'medium', rare: 'Живая страница',
+    partBonuses: [
+      { bonus: { healPct: 10 }, text: '+10% к лечению навыками' },
+      { bonus: { healPct: 20 }, text: '+20% к лечению навыками' },
+      { bonus: { healPct: 30 }, text: '+30% к лечению навыками' },
+    ],
+    bonus: { combatBuffPct: 20 }, bonusText: '+20% к силе боевых усилений.',
+    bonus20: T5_MANA_SHIELD, bonus20Text: T5_MANA_SHIELD_TEXT,
+  },
+  {
+    id: 'thornBulwark', name: 'Терновый оплот', weight: 'heavy', rare: 'Печать присяги',
+    partBonuses: [
+      { bonus: { maxHpPercent: 10, flatDamageReduce: 3 }, text: '+10% HP, +3 поглощения' },
+      { bonus: { maxHpPercent: 15, flatDamageReduce: 6 }, text: '+15% HP, +6 поглощения' },
+      { bonus: { maxHpPercent: 20, flatDamageReduce: 10 }, text: '+20% HP, +10 поглощения' },
+    ],
+    bonus: { magicAbsorb: true }, bonusText: 'Плоское поглощение работает против магических ударов.',
+    bonus20: { thornReflect: true },
+    bonus20Text: `Шипы возвращают 100% плоского поглощения физического удара и ${T5_THORN_MAGIC_REFLECT_PERCENT}% магического. Каждый ответ даёт врагу стак до конца боя, прибавляющий 50% к следующей отдаче.`,
+  },
+  {
+    id: 'raid', name: 'Налёт', weight: 'medium', rare: 'Печать присяги',
+    partBonuses: [
+      { bonus: { atbSpeed: 0.06, autoDamage: 20 }, text: '+6% скорости хода, +20 урона обычных физических атак' },
+      { bonus: { atbSpeed: 0.10, autoDamage: 30 }, text: '+10% скорости хода, +30 урона обычных физических атак' },
+      { bonus: { atbSpeed: 0.14, autoDamage: 40 }, text: '+14% скорости хода, +40 урона обычных физических атак' },
+    ],
+    bonus: { raidInterval: 3, directVulnerability: 15 },
+    bonusText: 'Каждое третье своё действие с физическим попаданием даёт дополнительный удар по основной цели на 75% обычного урона. Входящий прямой урон +15%.',
+    bonus20: { raidInterval: 2 }, bonus20Text: 'Дополнительный удар срабатывает на каждом втором таком действии.',
+  },
+  {
+    id: 'swing', name: 'Замах', weight: 'heavy', rare: 'Печать присяги',
+    skillFlatTiers: { 2: 30, 3: 45, 4: 60 },
+    partBonuses: [
+      { bonus: { pAtkPercent: 10 }, text: '+10% физической атаки' },
+      { bonus: { pAtkPercent: 20 }, text: '+20% физической атаки' },
+      { bonus: { pAtkPercent: 30 }, text: '+30% физической атаки' },
+    ],
+    bonus: { swingChargePct: 25 },
+    bonusText: 'Автоатака даёт заряд, максимум два. Следующее попавшее физическое умение тратит заряды и получает +25% урона за заряд.',
+    bonus20: { swingChargePct: 35 }, bonus20Text: '+35% урона за заряд «Замаха», до +70%.',
+  },
+  {
+    id: 'dualTemper', name: 'Двойная закалка', weight: 'medium', rare: 'Печать присяги',
+    extraMaterial: 'Сгусток личин',
+    bonus: { dualTemperPct: 30 },
+    bonusText: 'Один раз за действие прибавляет к прямому урону по основной цели 30% от меньшей из физической и магической атак.',
+    bonus20: { dualTemperPct: 50 }, bonus20Text: 'Прибавка к прямому урону составляет 50% от меньшей атаки.',
+  },
+  {
+    id: 'battlePrayer', name: 'Боевая молитва', weight: 'heavy', rare: 'Живая страница',
+    bonus: { prayerAtbPct: 30 },
+    bonusText: 'Применённое на себя лечение или усиление, которое тратит полный ход, возвращает 30% шкалы хода.',
+    bonus20: { prayerAtbPct: 50 }, bonus20Text: 'Лечение или усиление возвращает 50% шкалы хода.',
+  },
+];
+
+T5_SETS.forEach(set => {
+  const { material, pDef, mDef, hpBonus } = T5_WEIGHTS[set.weight];
+  const pieces = T4_PIECES.map(piece => set.name + ' (' + piece.label + ')');
+  SETS[set.id] = { ...set, pieces, tier: 5 };
+  T4_PIECES.forEach((piece, index) => {
+    const [mainQty, clampQty, rareQty] = T5_PIECE_COSTS[index];
+    const materials = [{ name: material, qty: mainQty }, { name: 'Роговая скоба', qty: clampQty }];
+    if (rareQty) materials.push({ name: set.rare, qty: rareQty });
+    if (set.extraMaterial && (piece.key === 'top' || piece.key === 'bottom')) materials.push({ name: set.extraMaterial, qty: 2 });
+    const id = 't5_' + set.id + '_' + piece.key;
+    const icon = 'img/armor/' + id + '.webp';
+    const name = pieces[index];
+    RECIPES.armor.push({
+      id, name, icon, setId: set.id, price: CRAFT_PRICE_GEAR_T5, tier: 5, requiresIlgrad: true,
+      result: { name, icon, type: piece.type, sellPrice: piece.sellPrice, setId: set.id,
+        stats: { pDef: pDef[index], mDef: mDef[index], hpBonus: hpBonus[index] } },
+      materials,
     });
   });
 });

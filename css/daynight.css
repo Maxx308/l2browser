@@ -30,7 +30,7 @@
   mix-blend-mode: soft-light;
 }
 /* утро: туман стелется у земли */
-.bx-stage:not([data-loc="mine"])::before {
+.bx-stage:not([data-loc="mine"], [data-loc="belly"])::before {
   background:
     linear-gradient(0deg, rgba(212,222,234,calc(.4 * var(--dawn))) 0%, rgba(212,222,234,calc(.2 * var(--dawn))) 28%, rgba(212,222,234,0) 55%),
     radial-gradient(ellipse 70% 55% at 50% 58%, transparent 0%, rgba(5,4,7,.55) 70%, rgba(5,4,7,.92) 100%),
@@ -54,7 +54,9 @@
   opacity: var(--night);
 }
 .bx-stage[data-loc="mine"] .bx-bg::before,
-.bx-stage[data-loc="mine"] .bx-bg::after { display: none; }
+.bx-stage[data-loc="mine"] .bx-bg::after,
+.bx-stage[data-loc="belly"] .bx-bg::before,
+.bx-stage[data-loc="belly"] .bx-bg::after { display: none; }
 
 /* ---------- ПРИВАЛ: ночью костёр ярче и светит вокруг ---------- */
 .bx-rest-fire::before {

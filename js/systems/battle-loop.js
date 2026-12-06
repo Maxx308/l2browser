@@ -228,11 +228,10 @@ function gameLoop() {
     const p = state.player;
     const locMult = (LOCATION_PLAYER_ATB_MULT && LOCATION_PLAYER_ATB_MULT[p.currentLocation]) || 1.0;
 
-    // ---- ПАУТИНА замедляет ATB игрока ----
-    const webDebuff = getDebuff('player', 'web');
-    const webMult = (webDebuff && webDebuff.atbMult) ? webDebuff.atbMult : 1.0;
+    // Паутина и Подсечка замедляют шкалу хода. Действует более сильное замедление.
+    const slowMult = Math.min(getDebuff('player', 'web')?.atbMult || 1, getDebuff('player', 'trip')?.atbMult || 1);
 
-    const playerSpeed = p.atbSpeed * 0.5 * locMult * webMult * (typeof subclassAtbMult === 'function' ? subclassAtbMult() : 1);   // v0.38: Неистовство, Волк
+    const playerSpeed = p.atbSpeed * 0.5 * locMult * slowMult * (typeof subclassAtbMult === 'function' ? subclassAtbMult() : 1);   // v0.38: Неистовство, Волк
     const monsterSpeed = 0.7 * 0.5;
 
     // ---- v0.20: ручной режим — пока игрок выбирает действие, бой на паузе ----
@@ -265,38 +264,42 @@ function gameLoop() {
         if (state.player.hp <= 0) break;
         if (attacker.hp <= 0) continue;
 
-        // ---- v0.19.1: Паралич от Разряда дроу (потом 2 хода невосприимчивости) ----
-        if (getDebuff('monster', 'paralysis', attacker.index)) {
-          removeDebuff('monster', 'paralysis', attacker.index);
-          addDebuff('monster', 'paraImmune', attacker.index, { turnsLeft: 2 });
-          logCombat(`⚡ ${attacker.name} парализован и пропускает удар.`, 'log-entry player-magic');
-          spawnFloatDamage('fighter-monster', 0, 'block', { mon: attacker, text: 'ПАРАЛИЧ' });
-          continue;
-        }
-        const paraImm = getDebuff('monster', 'paraImmune', attacker.index);
-        if (paraImm) {
-          paraImm.turnsLeft = (paraImm.turnsLeft || 1) - 1;
-          if (paraImm.turnsLeft <= 0) removeDebuff('monster', 'paraImmune', attacker.index);
-        }
+        try {
+          // ---- v0.19.1: Паралич от Разряда дроу (потом 2 хода невосприимчивости) ----
+          if (getDebuff('monster', 'paralysis', attacker.index)) {
+            removeDebuff('monster', 'paralysis', attacker.index);
+            addDebuff('monster', 'paraImmune', attacker.index, { turnsLeft: 2 });
+            logCombat(`⚡ ${attacker.name} парализован и пропускает удар.`, 'log-entry player-magic');
+            spawnFloatDamage('fighter-monster', 0, 'block', { mon: attacker, text: 'ПАРАЛИЧ' });
+            continue;
+          }
+          const paraImm = getDebuff('monster', 'paraImmune', attacker.index);
+          if (paraImm) {
+            paraImm.turnsLeft = (paraImm.turnsLeft || 1) - 1;
+            if (paraImm.turnsLeft <= 0) removeDebuff('monster', 'paraImmune', attacker.index);
+          }
 
-        if (typeof subclassMonsterSkip === 'function' && subclassMonsterSkip(attacker)) { spawnFloatDamage('fighter-monster', 0, 'block', { mon: attacker, text: 'СОН' }); continue; }   // v0.38: Сон (Ткач снов)
-        const freeze = getDebuff('monster', 'freeze', attacker.index);
-        const stun   = getDebuff('monster', 'stun', attacker.index);
+          if (typeof subclassMonsterSkip === 'function' && subclassMonsterSkip(attacker)) { spawnFloatDamage('fighter-monster', 0, 'block', { mon: attacker, text: 'СОН' }); continue; }   // v0.38: Сон (Ткач снов)
+          const freeze = getDebuff('monster', 'freeze', attacker.index);
+          const stun   = getDebuff('monster', 'stun', attacker.index);
 
-        if (freeze) {
-          removeDebuff('monster', 'freeze', attacker.index);
-          logCombat(`❄ ${attacker.name} пропускает удар (заморожен).`, 'log-entry magic');
-          spawnFloatDamage('fighter-monster', 0, 'block');
-          continue;
-        }
-        if (stun) {
-          removeDebuff('monster', 'stun', attacker.index);
-          logCombat(`💫 ${attacker.name} пропускает удар (оглушён).`, 'log-entry player-skill');
-          spawnFloatDamage('fighter-monster', 0, 'block');
-          continue;
-        }
+          if (freeze) {
+            removeDebuff('monster', 'freeze', attacker.index);
+            logCombat(`❄ ${attacker.name} пропускает удар (заморожен).`, 'log-entry magic');
+            spawnFloatDamage('fighter-monster', 0, 'block');
+            continue;
+          }
+          if (stun) {
+            removeDebuff('monster', 'stun', attacker.index);
+            logCombat(`💫 ${attacker.name} пропускает удар (оглушён).`, 'log-entry player-skill');
+            spawnFloatDamage('fighter-monster', 0, 'block');
+            continue;
+          }
 
-        monsterAttack(attacker);
+          monsterAttack(attacker);
+        } finally {
+          monsterKitTickBonds(attacker);
+        }
     }
 
     // ---- «Часы стаи»: тики горения, кровотечения, Гниения, Жадности ----

@@ -9,6 +9,21 @@
 //  + Пассивка Дроу «Цепной разум» (chainMind) — шанс снизить КД.
 // ========================================================
 
+function applyChainMind(skillId, notes) {
+  const data = getSkillData('chainMind');
+  if (!data) return;
+  const bonus = typeof subclassChainMindBonus === 'function' ? subclassChainMindBonus() : 0;
+  // После гарантированного сокращения КД остаток усиливает шанс на второй ход.
+  const chance = data.chance + (data.extraChance || 0) + bonus;
+  const roll = Math.random() * 100;
+  if (roll >= chance) return;
+  const cut = roll < chance - 100 ? 2 : 1;
+  const cooldowns = state.battle.skillCooldowns;
+  cooldowns[skillId] = Math.max(0, (cooldowns[skillId] || 0) - cut);
+  notes.push(`🧠 Цепной разум: КД −${cut}`);
+  if (typeof subclassOnChainMind === 'function') subclassOnChainMind();
+}
+
 function getLifeXpMultiplier() {
   const p = state.player;
   let bonus = 0;
@@ -45,6 +60,14 @@ function rollHealAmount(multiplier) {
 }
 
 function playerAttack() {
+  try {
+    performPlayerAttack();
+  } finally {
+    finishT5Action();
+  }
+}
+
+function performPlayerAttack() {
   // ---- v0.19: Руна вьюги взрывается в начале хода (ход не тратит) ----
   if (typeof tickBlizzardRune === 'function') tickBlizzardRune();
   // ---- v0.19: лук целится в самого раненого ----
@@ -78,14 +101,15 @@ function playerAttack() {
 
   const skill = tryUseActiveSkill();
   if (typeof subclassOnHeroAction === 'function') subclassOnHeroAction(skill ? 'skill' : 'weapon', skill);   // v0.38: Песнь (Певец клинка)
+  const data = skill ? getSkillData(skill.id) : null;
+  beginT5Action(m, skill, data);
   if (skill) {
-    const data = getSkillData(skill.id);
     // v0.19.1: Стихийный резонанс (Стихийный залп человека) — один Шар / Ледяная стрела без маны
     if ((skill.id === 'fireball' || skill.id === 'iceArrow') && getDebuff('player', 'resonance')) {
       removeDebuff('player', 'resonance');
       logCombat(`✦ Стихийный резонанс: ${skill.name} без маны!`, 'log-entry player-skill');
     } else {
-      p.mp -= typeof subclassMpCost === 'function' ? subclassMpCost(skill, data.mpCost) : data.mpCost;   // v0.38: Смена стихий
+      p.mp -= battleSkillManaCost(skill, data);
     }
     state.battle.skillCooldowns[skill.id] = skill.cooldown;
 
@@ -171,7 +195,7 @@ function playerAttack() {
         if (typeof subclassStrikeFlat === 'function') dmg += subclassStrikeFlat(skill, m);   // v0.38: Таран (% HP героя), Удар предков (% HP врага)
         if (typeof subclassOnWeaponHit === 'function') dmg += subclassOnWeaponHit(m);   // v0.38: Печать света, Равновесие
         dmg = applyWoundMult(m, dmg);   // v0.36.3: зарубка — последней, по этой цели
-        dmg = monsterTagDmg(m, dmg, heroPhysKinds(weaponCategory).concat(skill.id === 'orcRage' ? ['death'] : []));   // v0.36: теги твари
+        dmg = monsterTagDmg(m, applyT5HitDamage(m, dmg, false), heroPhysKinds(weaponCategory).concat(skill.id === 'orcRage' ? ['death'] : []));   // v0.36: теги твари
         m.hp -= dmg; totalDamage += dmg;
         thornsTaken += monsterThorns(m, weaponCategory);   // v0.36: шипы
         spawnFloatDamage('fighter-monster', dmg, isCrit ? 'crit' : 'dmg');
@@ -214,7 +238,7 @@ function playerAttack() {
         spawnFloatDamage('fighter-monster', 0, 'miss');
         logCombat(`🌿 ${skill.name} — промах.`, 'log-entry');
       } else {
-        const dmg = monsterTagDmg(m, rollHealAmount(data.multiplier), ['magic', 'life']);
+        const dmg = monsterTagDmg(m, applyT5HitDamage(m, rollHealAmount(data.multiplier), true), ['magic', 'life']);
         m.hp -= dmg;
         spawnFloatDamage('fighter-monster', dmg, 'magic');
         logCombat(`🌿 ${skill.name} обжигает мёртвого: ${dmg}`, 'log-entry player-magic');
@@ -258,7 +282,7 @@ function playerAttack() {
       const gripB = getTwoHandGripBonus();   // v0.27: двуручный хват (у мага 0)
       if (gripB > 0) dmg = Math.floor(dmg * (1 + gripB / 100));
       if (mixtureAtkMult > 1.0) dmg = Math.floor(dmg * mixtureAtkMult);
-      dmg = monsterTagDmg(m, withSkillFlat(Math.max(1, dmg)), ['magic', 'lightning']);   // v0.36: теги твари
+      dmg = monsterTagDmg(m, applyT5HitDamage(m, withSkillFlat(Math.max(1, dmg)), true), ['magic', 'lightning']);   // v0.36: теги твари
       m.hp -= dmg;
 
       const mixtureData = getActiveMixtureData();
@@ -277,17 +301,7 @@ function playerAttack() {
       const notes = [`ATB −${data.atbReduction}%`];
 
       // ---- Цепной разум (шанс снизить КД) ----
-      const chainLvl = p.learnedSkills['chainMind'] || 0;
-      if (chainLvl > 0 && SKILLS['chainMind']) {
-        const chainData = SKILLS['chainMind'].levels[chainLvl - 1];
-        if (chainData && chainData.chance) {
-          if (Math.random() * 100 < chainData.chance + (typeof subclassChainMindBonus === 'function' ? subclassChainMindBonus() : 0)) {   // v0.38: Буря в крови
-            state.battle.skillCooldowns[skill.id] = Math.max(0, (state.battle.skillCooldowns[skill.id] || 0) - 1);
-            notes.push('🧠 Цепной разум: КД −1');
-            if (typeof subclassOnChainMind === 'function') subclassOnChainMind();   // v0.38: Искрение
-          }
-        }
-      }
+      applyChainMind(skill.id, notes);
       if (typeof subclassAfterDischarge === 'function') notes.push(subclassAfterDischarge(m, dmg));   // v0.38: Искра в клинке, Заряженный клинок
       logCombat(`⚡ ${skill.name}: ${dmg}`, 'log-entry player-magic', notes.filter(Boolean).join(' · '));
     }
@@ -318,7 +332,7 @@ function playerAttack() {
       dmg = withSkillFlat(Math.max(1, dmg));
       if (skill.id === 'spiritWrath') dmg += deathMagicMaxHpBonus(m, 1);   // v0.36: Гнев — % от макс. HP врага
       if (typeof subclassSpellDmg === 'function') dmg = subclassSpellDmg(skill, m, dmg);   // v0.38: Раскол, Кара по нежити
-      dmg = monsterTagDmg(m, dmg, ['magic', elemId]);   // v0.36: теги твари
+      dmg = monsterTagDmg(m, applyT5HitDamage(m, dmg, true), ['magic', elemId]);   // v0.36: теги твари
       m.hp -= dmg;
       const mixtureData = getActiveMixtureData();
       if (mixtureData && mixtureData.chargeType === 'playerAttacks') tickMixtureCharge();
@@ -433,7 +447,7 @@ function playerAttack() {
   const fullDmg = dmg;
   if (cleave && cleave.mainMult < 1) dmg = Math.max(1, Math.floor(dmg * cleave.mainMult));
   dmg = applyWoundMult(m, dmg);   // v0.36.3: зарубка своей цели; вторая цель считает свою (applyWeaponCleave)
-  dmg = monsterTagDmg(m, dmg, isMage() ? ['magic'] : heroPhysKinds(weaponCategory));   // v0.36: теги твари
+  dmg = monsterTagDmg(m, applyT5HitDamage(m, dmg, isMage()), isMage() ? ['magic'] : heroPhysKinds(weaponCategory));   // v0.36: теги твари
   m.hp -= dmg;
   const thorns = monsterThorns(m, weaponCategory);   // v0.36: шипы
   if (thorns > 0) notes.push(`🌵 шипы −${thorns} HP`);

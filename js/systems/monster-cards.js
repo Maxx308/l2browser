@@ -29,10 +29,7 @@ function renderMonsters() {
   const loc = state.player.currentLocation;
   if (typeof renderSoulHuntBar === 'function') renderSoulHuntBar();   // v0.33: какие души искать
 
-  let list = [];
-  if (loc === 'field') list = MONSTERS;
-  else if (loc === 'mine') list = MINE_MONSTERS;
-  else if (loc === 'outskirts') list = OUTSKIRTS_MONSTERS;   // v0.36: Окраины Ильграда
+  const list = getMonstersByLocation(loc);
 
   const layout = getHuntLayout();
   grid.className = 'monsters-grid ' + HUNT_LAYOUT_CLASS[layout] + (loc !== 'field' ? ' mine-grid' : '');
@@ -472,7 +469,7 @@ function buildMonsterCard(template, variantId, fromMine = false, { preview = fal
   const goldStr = unlockedGold ? `${monster.goldMin}–${monster.goldMax}` : '???';
   // v0.36.4: с титулом шансы показываем уже с его множителем: «20% → 30%»
   const titleMult = getTitleDropMultiplier(template.id, variantId);
-  const awayTitleMult = getAwayTitleDropMultiplier(titleMult);
+  const huntDropMult = getHuntDropBonus().multiplier;
   const chanceHtml = (base, open, mult) => {
     if (!open) return `<span class="chance chance-hidden">???%</span>`;
     if (mult <= 1) return `<span class="chance">${base}%</span>`;
@@ -480,14 +477,11 @@ function buildMonsterCard(template, variantId, fromMine = false, { preview = fal
   };
 
   let dropRows = `<div class="row">${SVG.gold}<span>Оболы: ${goldStr}</span>${chanceHtml(monster.goldChance, unlockedGold, titleMult)}</div>`;
-  if (awayTitleMult > 1 && monster.drops.length > 0) {
-    dropRows += `<div><b>Бонус охотника +${MAGNIFICENT_AWAY_DROP_BONUS}% к дропу</b></div>`;
-  }
 
   monster.drops.forEach(d => {
     const iconHtml = getDropIconHtml(d);
     const rowClass = d.name === highlightDrop ? 'row drop-highlight' : 'row';
-    dropRows += `<div class="${rowClass}">${iconHtml}<span>${d.name}</span>${chanceHtml(d.chance, unlockedDrop, titleMult * awayTitleMult)}</div>`;
+    dropRows += `<div class="${rowClass}">${iconHtml}<span>${d.name}</span>${chanceHtml(d.chance, unlockedDrop, titleMult * huntDropMult)}</div>`;
   });
 
   // ---- СТАТЫ: значок сверху, число снизу ----
@@ -531,6 +525,16 @@ function buildMonsterCard(template, variantId, fromMine = false, { preview = fal
     : toReward ? 'До награды за охоту — 10 000 убийств' : 'Убито. Следующая цифра — порог награды';
   const killsHtml = `<div class="monster-kills${toTitle || toReward ? ' to-title' : ''}"${toTitle || toReward ? ' data-title-info' : ''} title="${killsHint}"><img class="kills-ico" src="img/tags/kills.webp" alt=""><span>${killsText}</span>${toTitle ? '<img class="kills-title-ico" src="img/tags/hunter.webp" alt="">' : ''}</div>`;
 
+  const showTitleButton = !preview && huntDropMult > 1 && monster.drops.length > 0;
+  const footerHtml = showTitleButton ? `
+    <div class="monster-title-footer">
+      <button type="button" class="monster-title-button" data-title-info>
+        <span class="monster-title-art"><img class="monster-title-portrait" src="${monster.art}" alt="">${titleIcon}</span>
+        <span class="monster-title-label">Титулы</span>
+      </button>
+      ${killsHtml}
+    </div>` : `${titleHtml}${killsHtml}`;
+
   const rewardArt = huntRewardPortrait(template.id, variantId);
   const rewardData = rewardArt ? ` data-hunt-reward-art="${rewardArt}" data-hunt-reward-id="${template.id}" data-hunt-reward-variant="${variantId}"` : '';
   card.innerHTML = `
@@ -543,8 +547,7 @@ function buildMonsterCard(template, variantId, fromMine = false, { preview = fal
     ${monsterKitLineHtml(monster)}
     ${statsHtml}
     <div class="drop-list">${dropRows}</div>
-    ${titleHtml}
-    ${killsHtml}
+    ${footerHtml}
   `;
   card.querySelectorAll('[data-title-info]').forEach(el => {
     el.onclick = (e) => { e.stopPropagation(); openTitleInfo(template.id, variantId); };
@@ -573,18 +576,22 @@ function titleMonsterName(id, v) {
   try { return buildMonsterInstance(t, v).name; } catch (e) { return t.name; }
 }
 
-// Что даёт титул — на примере: Оболы и первая вещь из добычи этой твари.
-function titleExampleHtml(monsterId, variantId, mult) {
+// Сравнение шансов с бонусом титула. Для действующего бонуса показываем открытые шансы предметов.
+function titleExampleHtml(monsterId, variantId, mult, { currentItems = false } = {}) {
   const t = getMonstersByLocation(getMonsterLocation(monsterId)).find(m => m.id === monsterId);
   if (!t) return '';
   const inst = buildMonsterInstance(t, variantId);
-  const itemMult = mult * getAwayTitleDropMultiplier(mult);
-  const rows = [{ name: 'Оболы', chance: inst.goldChance, total: inst.goldChance * mult }]
-    .concat((inst.drops || []).slice(0, 2).map(d => ({ name: d.name, chance: d.chance, total: d.chance * itemMult })));
-  const over = rows.some(r => r.total > 100)
+  const itemMult = mult * getHuntDropBonus().multiplier;
+  const itemRows = inst.drops.slice(0, 2).map(d => ({ name: d.name, chance: d.chance, total: d.chance * itemMult }));
+  const rows = currentItems ? itemRows : [{ name: 'Оболы', chance: inst.goldChance, total: inst.goldChance * mult }, ...itemRows];
+  if (!rows.length) return '';
+  const showChance = !currentItems || isStatUnlocked(monsterId, variantId, 'drop');
+  const over = showChance && rows.some(r => r.total > 100)
     ? '<div class="title-example-note">Больше 100% — значит, иногда выпадает сразу две штуки.</div>' : '';
-  return `<div class="title-example">${rows.map(r =>
-    `<div><span>${r.name}</span><b><s>${titlePct(r.chance)}%</s> → ${titlePct(r.total)}%</b></div>`).join('')}${over}</div>`;
+  return `<div class="title-example">${rows.map(r => {
+    const chance = showChance ? `<b><s>${titlePct(r.chance)}%</s> → ${titlePct(r.total)}%</b>` : '<i>???%</i>';
+    return `<div><span>${r.name}</span>${chance}</div>`;
+  }).join('')}${over}</div>`;
 }
 
 // Что нужно для титула tier: { done, text, missing: [..] }.
@@ -622,6 +629,13 @@ function closeTitleInfo() {
   if (el) el.remove();
 }
 
+function titleLootBonusHtml(label, value, note) {
+  return `<div class="title-loot-bonus">
+    <div class="title-loot-bonus-head"><span>${label}</span><b>${value}</b></div>
+    <div class="title-step-text">${note}</div>
+  </div>`;
+}
+
 function titleLadderHtml(monsterId, variantId) {
   const pr = getTitleProgress(monsterId, variantId);
   return TITLE_LADDER.map(tier => {
@@ -631,12 +645,15 @@ function titleLadderHtml(monsterId, variantId) {
     const miss = !info.done && info.missing.length
       ? `<div class="title-miss">Ещё нужно: ${info.missing.slice(0, 4).join(' · ')}${info.missing.length > 4 ? ` и ещё ${info.missing.length - 4}` : ''}</div>`
       : '';
+    const huntReward = tier === 'magnificent'
+      ? titleLootBonusHtml('Общий бонус добычи', `+${HUNT_LOCATION_DROP_BONUS}%`, 'За закрытие этой локации.')
+      : '';
     return `<div class="title-step ${def.css}${info.done ? ' done' : ''}${cur ? ' cur' : ''}">
       <img src="img/tags/${def.img}.webp" alt="">
       <div class="title-step-body">
         <div class="title-step-head"><b>${def.name}</b><span>×${TITLE_DROP_MULT[tier]}</span><em>${info.done ? '✓' : info.count}</em></div>
         <div class="title-step-text">${info.text}</div>
-        ${tier === 'magnificent' ? `<div class="title-step-text">Даёт постоянные +${MAGNIFICENT_AWAY_DROP_BONUS}% к шансу дропа предметов в остальных локациях до получения там «Великолепного охотника».</div>` : ''}
+        ${huntReward}
         ${miss}
       </div>
     </div>`;
@@ -649,22 +666,36 @@ function openTitleInfo(monsterId, variantId) {
   const def = MONSTER_TITLE_ICONS[title];
   const mult = TITLE_DROP_MULT[title] || 1;
   const name = titleMonsterName(monsterId, variantId);
-  let now;
+  const { locations, multiplier } = getHuntDropBonus();
+  const hasHuntBonus = locations.length > 0;
+  let now = '';
   if (def) {
-    now = `<div class="title-now">У вас титул <b>«${def.name}»</b>: шанс добычи и Оболов с этой твари <b>×${mult}</b>.</div>${titleExampleHtml(monsterId, variantId, mult)}`;
-  } else {
-    now = `<div class="title-now">Убейте эту тварь ${KILL_THRESHOLDS.title} раз — получите титул <b>«Охотник»</b>: шанс добычи и Оболов с неё <b>×${TITLE_DROP_MULT.hunter}</b>.</div>${titleExampleHtml(monsterId, variantId, TITLE_DROP_MULT.hunter)}`;
+    now = `<div class="title-now">У вас титул <b>«${def.name}»</b>. Шанс выпадения предметов и Оболов с этой твари <b>×${mult}</b>.</div>`;
+  } else if (!hasHuntBonus) {
+    now = `<div class="title-now">Убейте эту тварь ${KILL_THRESHOLDS.title} раз, чтобы получить титул <b>«Охотник»</b> и увеличить шанс выпадения предметов и Оболов в <b>${TITLE_DROP_MULT.hunter.toLocaleString('ru-RU')}</b> раза.</div>`;
   }
+  let activeBonus = '';
+  if (hasHuntBonus) {
+    const sources = locations.map(loc => `${LOCATION_NAMES[loc]} +${HUNT_LOCATION_DROP_BONUS}%`);
+    const value = `×${multiplier.toLocaleString('ru-RU', { minimumFractionDigits: 2 })}`;
+    activeBonus = `<div class="title-bonus-active">
+      <img src="img/tags/magnificent.webp" alt="">
+      ${titleLootBonusHtml('Общий бонус добычи', value, sources.join(' · '))}
+    </div>`;
+  }
+  const exampleMult = def || hasHuntBonus ? mult : TITLE_DROP_MULT.hunter;
+  const example = titleExampleHtml(monsterId, variantId, exampleMult, { currentItems: hasHuntBonus && !def });
   titleOverlay(`
     <div class="title-head"><span>${def ? `<img src="img/tags/${def.img}.webp" alt="">` : '👑'} Титул: ${name}</span><button type="button" class="title-x" onclick="closeTitleInfo()" aria-label="Закрыть">×</button></div>
     ${now}
-    ${getAwayTitleDropMultiplier(mult) > 1 ? `<div class="title-note">Здесь действует бонус охотника +${MAGNIFICENT_AWAY_DROP_BONUS}% к шансу дропа предметов.</div>` : ''}
+    ${activeBonus}
+    ${example}
     <div class="title-sub">Лестница титулов</div>
     ${titleLadderHtml(monsterId, variantId)}
     <div class="title-sub">Награды за охоту</div>
     <div class="title-note">${HUNT_REWARD_PORTRAITS.has(monsterId) ? 'Живой портрет — за 10 000 убийств этого подтипа. ' : ''}+1 к характеристике на выбор — за 10 000 убийств каждого из трёх подтипов.</div>
     <div class="title-note">${ALL_VARIANTS.map(v => `${HUNT_TAB_NAMES[v]}: ${Math.min(getMonsterKills(monsterId, v), HUNT_REWARD_KILLS).toLocaleString('ru-RU')} / 10 000`).join(' · ')}</div>
-    <div class="title-note">Множители не складываются — действует лучший титул. Работают и в экспедициях.</div>
+    <div class="title-note">Для этой твари действует лучший местный титул. Общий бонус добычи применяется вместе с ним в боях и экспедициях.</div>
     <div class="title-actions"><button type="button" class="title-btn" onclick="closeTitleInfo()">Понятно</button></div>
   `);
 }
@@ -700,7 +731,7 @@ function titleCelebrate(newTitle, m) {
   let what;
   if (newTitle === 'hunter') what = `${KILL_THRESHOLDS.title} убийств — твари «${m.name}» узнают вас издалека. Шанс добычи и Оболов с неё <b>×${mult}</b>.`;
   else if (newTitle === 'glorious') what = `«Охотник» у всех ${titleVariantGen(m.variantId)} тварей — ${locName}. Шанс добычи и Оболов с каждой из них <b>×${mult}</b>.`;
-  else what = `«Охотник» у всех тварей всех подтипов — ${locName}. Шанс добычи и Оболов со всей локации <b>×${mult}</b>. В других локациях без «Великолепного охотника» действует <b>+${MAGNIFICENT_AWAY_DROP_BONUS}% к шансу дропа предметов</b>.`;
+  else what = `«Охотник» у всех тварей всех подтипов — ${locName}. Шанс добычи и Оболов со всей локации <b>×${mult}</b>. За закрытие этой локации начислено <b>+${HUNT_LOCATION_DROP_BONUS}% к общему бонусу добычи</b>.`;
 
   const next = TITLE_LADDER[TITLE_LADDER.indexOf(newTitle) + 1];
   let nextHtml = '';
@@ -738,6 +769,8 @@ function titleCelebrate(newTitle, m) {
 function updateBattleKillsCounter(m) {
   const el = document.getElementById('battle-kills');
   if (!el || !m) return;
-  const kills = getMonsterKills(m.id, m.variantId);
+  const target = m.summoned ? getPackMonsters()[0] : m;
+  if (!target) return;
+  const kills = getMonsterKills(target.id, target.variantId);
   el.textContent = `💀 Убито: ${kills}`;
 }

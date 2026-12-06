@@ -67,6 +67,7 @@ const state = {
     weaponSkills: {},
     elements: {},
     monsterKills: {},
+    encounteredMonsters: {},
     huntRewardChoices: {},
 
     // ---- v0.33: ЭКСПЕДИЦИИ (js/systems/expeditions.js) ----
@@ -116,9 +117,6 @@ const state = {
   mpRegenAccumulator: 0,
   lastTick: performance.now(),
   cheat: false,
-  currentArmorSetTab: 'all',
-  currentJewelrySetTab: 'all',
-  currentWeaponCategory: 'swords',
   currentInventoryPage: 0,
   activeSlotIndex: null,
 };

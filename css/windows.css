@@ -515,6 +515,342 @@
 .recipe-card.open .recipe-details { display: block; }
 .recipe-card.gear .recipe-materials { margin-top: calc(2 * var(--u)); }
 
+/* ---------- КНИГА КУЗНЕЦА ---------- */
+.forge-window.forge-book-open {
+  height: min(86vh, calc(720 * var(--u)));
+  height: min(86dvh, calc(720 * var(--u)));
+  min-height: 0;
+}
+.forge-book-open .window-content {
+  display: flex;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 0 0 calc(4 * var(--u)) calc(4 * var(--u));
+}
+.forge-book-open .pane.active {
+  flex: 1;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+
+.forge-book {
+  --forge-book-line: #51412f;
+  --forge-book-muted: #c1af92;
+  --forge-book-tint: #39322a;
+  flex: 1;
+  display: grid;
+  grid-template-columns: min(24%, calc(216 * var(--u))) minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+  background: #141113;
+}
+.forge-book[data-category="weapons"] { --forge-book-tint: #353945; }
+.forge-book[data-category="jewelry"] { --forge-book-tint: #472e35; }
+.forge-book-index,
+.forge-book-sheet {
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: #67533a transparent;
+  scrollbar-width: thin;
+}
+.forge-book-index {
+  padding: calc(10 * var(--u)) calc(8 * var(--u));
+  border-right: 1px solid var(--forge-book-line);
+  background: #141112;
+}
+.forge-book-sheet {
+  padding: calc(14 * var(--u));
+  background: radial-gradient(ellipse at 38% 0%, #211915, #141113 65%);
+}
+.forge-book-tier,
+.forge-book-entry,
+.forge-book-toggle,
+.forge-book-part {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid transparent;
+  font: inherit;
+  color: var(--text);
+  cursor: pointer;
+}
+.forge-book-tier,
+.forge-book-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(8 * var(--u));
+  padding: calc(6 * var(--u)) calc(9 * var(--u));
+  min-height: calc(32 * var(--u));
+  border-bottom-color: var(--forge-book-line);
+  background: transparent;
+  text-align: left;
+}
+.forge-book-toggle { display: none; }
+.forge-book-chevron { flex: none; color: #d3aa6b; }
+.forge-book-entries {
+  display: grid;
+  gap: calc(2 * var(--u));
+  padding: calc(5 * var(--u)) 0;
+}
+.forge-book-entry {
+  display: grid;
+  align-items: center;
+  grid-template-columns: calc(27 * var(--u)) minmax(0, 1fr);
+  gap: calc(8 * var(--u));
+  padding: calc(3 * var(--u)) calc(6 * var(--u));
+  min-height: calc(34 * var(--u));
+  border-radius: calc(3 * var(--u));
+  background: transparent;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.forge-book-tier[aria-expanded="true"],
+.forge-book-entry[aria-pressed="true"],
+.forge-book-tier:hover,
+.forge-book-entry:hover {
+  border-color: #7d613d;
+  border-radius: calc(3 * var(--u));
+  background: linear-gradient(90deg, #42301e, #241c18);
+  color: var(--gold-bright);
+}
+.forge-book-thumb {
+  display: block;
+  width: calc(26 * var(--u));
+  height: calc(25 * var(--u));
+}
+.forge-book-thumb svg,
+.forge-book-part-art svg,
+.forge-book-cover svg { display: block; width: 100%; height: 100%; }
+.forge-book button:focus-visible,
+.forge-book summary:focus-visible {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: -2px;
+}
+
+.forge-book-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(12 * var(--u));
+  border: 1px solid #665136;
+  border-radius: calc(4 * var(--u));
+  padding: calc(12 * var(--u)) calc(14 * var(--u));
+  background: radial-gradient(ellipse at 89% 40%, var(--forge-book-tint), #211b21 72%);
+  line-height: 1.4;
+}
+.forge-book-banner[data-theme="light"] { --forge-book-tint: #494053; }
+.forge-book-banner[data-theme="medium"] { --forge-book-tint: #404439; }
+.forge-book-banner[data-theme="heavy"] { --forge-book-tint: #4a3828; }
+.forge-book-banner > div:first-child { min-width: 0; overflow-wrap: anywhere; }
+.forge-book-banner h2 {
+  margin: calc(3 * var(--u)) 0 calc(6 * var(--u));
+  color: var(--gold-bright);
+  font: normal var(--fs-h2)/1.13 var(--font-text);
+  letter-spacing: 0;
+  text-shadow: none;
+}
+.forge-book-banner p + p { margin-top: calc(4 * var(--u)); }
+.forge-book-banner strong { color: #f0cd89; font-weight: normal; }
+.forge-book-meta { color: var(--forge-book-muted); font-size: var(--fs-small); }
+.forge-book-progress {
+  margin-top: calc(7 * var(--u));
+  color: #d2bd98;
+  font-size: var(--fs-small);
+}
+.forge-book-cover {
+  flex: none;
+  width: min(23%, calc(115 * var(--u)));
+  height: calc(102 * var(--u));
+}
+.forge-book-cover img,
+.forge-book-part-art img { filter: drop-shadow(0 calc(3 * var(--u)) calc(4 * var(--u)) #0009); }
+.forge-book-bonuses {
+  margin-top: calc(5 * var(--u));
+  color: var(--forge-book-muted);
+  font-size: var(--fs-small);
+}
+.forge-book summary { color: #e6c58e; cursor: pointer; }
+.forge-book-parts-label {
+  margin: calc(11 * var(--u)) 0 calc(6 * var(--u));
+  color: #ddc197;
+  font-size: var(--fs-small);
+}
+.forge-book-parts {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: calc(6 * var(--u));
+}
+.forge-book-part {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(3 * var(--u));
+  padding: calc(5 * var(--u)) calc(3 * var(--u)) calc(7 * var(--u));
+  border: 1px solid var(--forge-book-line);
+  border-radius: calc(4 * var(--u));
+  background: radial-gradient(ellipse at 48% 35%, #392d26, #1a1718 77%);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.forge-book-part:hover { border-color: var(--gold); color: var(--gold-bright); }
+.forge-book-part-art {
+  display: block;
+  width: min(100%, calc(72 * var(--u)));
+  height: calc(56 * var(--u));
+}
+
+.forge-book-sheet .recipe-list {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(280 * var(--u))), 1fr));
+  gap: calc(9 * var(--u));
+  margin-top: calc(11 * var(--u));
+}
+.forge-book[data-category="jewelry"] .recipe-list {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(198 * var(--u))), 1fr));
+}
+.forge-book .forge-book-recipe {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-width: 0;
+  padding: 0;
+  border-color: var(--forge-book-line);
+  border-radius: calc(4 * var(--u));
+  background: #1a1618;
+}
+.forge-book .forge-book-recipe:hover { border-color: var(--gold); }
+.forge-book-recipe-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) min(31%, calc(108 * var(--u)));
+  align-items: center;
+  gap: calc(8 * var(--u));
+  padding: calc(10 * var(--u)) calc(12 * var(--u));
+  min-height: calc(126 * var(--u));
+  background: radial-gradient(ellipse at 88% 36%, var(--forge-book-tint), #211c21 74%);
+}
+.forge-book-recipe-summary { min-width: 0; overflow-wrap: anywhere; }
+.forge-book-recipe-top .recipe-name {
+  font: normal var(--fs-h1)/1.15 var(--font-text);
+  margin: calc(4 * var(--u)) 0;
+}
+.forge-book-recipe-top .recipe-result {
+  width: 100%;
+  height: calc(104 * var(--u));
+  background: transparent;
+  border: 0;
+}
+.forge-book-recipe-top .recipe-result img { filter: drop-shadow(0 calc(3 * var(--u)) calc(4 * var(--u)) #0009); }
+.forge-book-recipe-top .recipe-main { margin: calc(6 * var(--u)) 0 calc(3 * var(--u)); }
+.forge-book-recipe-top .recipe-main b { color: #f9d895; font: normal var(--fs-h1)/1.1 var(--font-text); }
+.forge-book-recipe-top .recipe-minor { margin-bottom: 0; color: var(--forge-book-muted); }
+.forge-book-recipe-top .recipe-req { display: inline-block; margin: calc(3 * var(--u)) 0 0; }
+.forge-book[data-category="jewelry"] .forge-book-recipe-top {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  flex: 1;
+  text-align: center;
+  gap: calc(3 * var(--u));
+  padding: calc(8 * var(--u)) calc(5 * var(--u));
+  background: radial-gradient(ellipse at 50% 34%, var(--forge-book-tint), #21191e 74%);
+}
+.forge-book[data-category="jewelry"] .recipe-result { width: min(100%, calc(106 * var(--u))); height: calc(78 * var(--u)); }
+.forge-book[data-category="jewelry"] .recipe-main { justify-content: center; }
+.forge-book[data-category="jewelry"] .recipe-name { font-size: var(--fs-xl); }
+.forge-book-recipe-info {
+  border-top: 1px solid #382e26;
+  padding: calc(5 * var(--u)) calc(10 * var(--u));
+  font-size: var(--fs-small);
+  color: var(--forge-book-muted);
+}
+.forge-book-recipe-info[open] > div { margin: calc(4 * var(--u)) 0; }
+.forge-book .forge-book-recipe .recipe-materials {
+  margin: 0;
+  border-top: 1px solid #423529;
+  padding: calc(5 * var(--u)) calc(9 * var(--u));
+}
+.forge-book-recipe .recipe-mat-source > span { overflow-wrap: anywhere; }
+.forge-book-recipe .recipe-mat { gap: calc(4 * var(--u)); }
+.forge-book-recipe .recipe-mat-arrow { font-size: 1em; }
+.forge-book-recipe .recipe-action {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  min-height: calc(53 * var(--u));
+  margin-top: auto;
+  border-top: 1px solid #423529;
+  padding: calc(7 * var(--u)) calc(9 * var(--u));
+  background: #211a17;
+}
+.forge-book-recipe .recipe-price { color: #f0d7ab; }
+.forge-book-recipe .recipe-action .btn {
+  justify-self: end;
+  padding: calc(5 * var(--u)) calc(9 * var(--u));
+  font-size: var(--fs-small);
+  white-space: normal;
+  line-height: 1.2;
+}
+.forge-book-recipe .recipe-action .btn.success {
+  background: linear-gradient(180deg, #403022, #2a2018);
+  color: #ffe0a2;
+  border-color: #926b3c;
+}
+.forge-book-recipe .recipe-action .btn.success:hover { border-color: var(--gold-bright); }
+.forge-book-recipe .recipe-action .btn:disabled {
+  opacity: 1;
+  color: var(--forge-book-muted);
+  background: #211d1a;
+}
+
+@media (max-width: 650px) {
+  .forge-window.forge-book-open {
+    height: 94vh;
+    height: 94dvh;
+  }
+  .forge-book {
+    display: flex;
+    flex-direction: column;
+  }
+  .forge-book-toggle {
+    display: flex;
+    flex: none;
+    min-height: 44px;
+    padding-inline: calc(12 * var(--u));
+    background: #282018;
+    color: var(--gold-bright);
+  }
+  .forge-book-index { display: none; }
+  .forge-book-index.expanded {
+    display: block;
+    flex: 0 1 auto;
+    max-height: 36vh;
+    border-right: 0;
+    border-bottom: 1px solid var(--forge-book-line);
+  }
+  .forge-book-sheet { flex: 1; padding: calc(9 * var(--u)); }
+  .forge-book-banner { padding: calc(9 * var(--u)); }
+  .forge-book-banner h2 { font-size: var(--fs-h1); }
+  .forge-book-cover { height: calc(68 * var(--u)); }
+}
+@media (max-width: 440px) {
+  .forge-book-parts {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .forge-book-part {
+    flex: 0 0 calc((100% - 12 * var(--u)) / 3);
+    font-size: var(--fs-small);
+  }
+}
+@media (pointer: coarse) {
+  .forge-book-tier,
+  .forge-book-entry,
+  .forge-book-recipe .recipe-action .btn { min-height: 44px; }
+}
+
 /* ---------- НАСТАВНИК ---------- */
 .mentor-info {
   text-align: center;

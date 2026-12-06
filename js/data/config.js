@@ -3,8 +3,8 @@
 //  Все настройки баланса в одном месте.
 //
 //  НОВОЕ (v0.10, балансировка опыта):
-//  + getXpForLevel(level) — единая формула опыта.
-//  + getMaxPlayerLevel() — кап уровня: 20, после открытия Ильграда 30.
+//  + getXpForLevel(level) — опыт до следующего уровня.
+//  + getMaxPlayerLevel() — кап уровня: 20, после открытия Ильграда 40.
 //  + XP_MONSTER_MULTIPLIER = 3 — множитель опыта с монстра.
 //
 //  НОВОЕ (v0.12b):
@@ -114,7 +114,7 @@ function getMagicPathPrice(from, to) {
 // v0.36: время пути from → to (сек) или undefined. В закрытый город пути нет
 // (Ильград — пока p.ilgradOpen; уйти из него можно всегда).
 function travelTime(from, to) {
-  if ((to === 'ilgrad' || to === 'outskirts') && !(typeof ilgradOpen === 'function' && ilgradOpen())) return undefined;
+  if (['ilgrad','outskirts','belly'].includes(to) && !(typeof ilgradOpen === 'function' && ilgradOpen())) return undefined;
   if (to === 'town' && state.player && state.player.underwoodFallen) return undefined;
   return TRAVEL_TIMES[`${from}->${to}`];
 }
@@ -143,6 +143,8 @@ const TRAVEL_TIMES = {
   // v0.36: Окраины — прямо у стен, ходить только через Ильград.
   'ilgrad->outskirts': 30,
   'outskirts->ilgrad': 30,
+  'ilgrad->belly': 90,
+  'belly->ilgrad': 90,
 };
 
 // ==== НАЗВАНИЯ ЛОКАЦИЙ ====
@@ -152,6 +154,7 @@ const LOCATION_NAMES = {
   mine:  'Копи',
   ilgrad: 'Ильград',
   outskirts: 'Окраины Ильграда',
+  belly: 'Чрево зверя',
 };
 
 // ==== v0.32: СУТКИ МИРА (js/systems/daynight.js) ====
@@ -200,30 +203,35 @@ const ALL_RESOURCES = [
 ];
 
 // ========================================================
-//  ОПЫТ И УРОВНИ (v0.10)
+//  ОПЫТ И УРОВНИ
 //
-//  Формула: xpNext = 50 × уровень^2.5
-//
-//  Уровень 1 → 2:    50
-//  Уровень 5 → 6:    2 795
-//  Уровень 10 → 11:  15 811
-//  Уровень 15 → 16:  43 301
-//  Уровень 19 → 20:  77 942
-//
-//  Всего 1 → 20: ~465 000 опыта.
+//  До 30-го уровня: 50 × (целевой уровень)^2.5.
+//  С 30-го по 40-й — таблица Чрева Зверя.
 //
 //  Опыт с монстра: уровень × XP_MONSTER_MULTIPLIER (×3).
 //    Волк ур.5     → 15 опыта.
 //    Голем ур.10   → 30 опыта.
 //    Кровавый голем ур.12 → 36 опыта.
 //
-//  Максимальный уровень: 20, а герою, открывшему Ильград, — 30.
-//  21 → 30 всего ~1 680 000 опыта. Кривая та же, без ступеньки на 20.
+//  Максимальный уровень: 20, а герою, открывшему Ильград, — 40.
 // ========================================================
 
-const MAX_PLAYER_LEVEL = 30;
+const MAX_PLAYER_LEVEL = 40;
 const LEVEL_CAP_BEFORE_ILGRAD = 20;
 const XP_MONSTER_MULTIPLIER = 3;
+const BELLY_PROGRESSION_LEVEL = 30;
+const BELLY_XP_REQUIREMENTS = {
+  31: 2_350_000,
+  32: 2_550_000,
+  33: 2_750_000,
+  34: 2_975_000,
+  35: 3_175_000,
+  36: 3_425_000,
+  37: 3_650_000,
+  38: 3_900_000,
+  39: 4_175_000,
+  40: 4_450_000,
+};
 
 // Потолок конкретного героя. Пока Ильград закрыт — 20, чтобы ничего не менялось для остальных.
 function getMaxPlayerLevel() {
@@ -231,11 +239,10 @@ function getMaxPlayerLevel() {
 }
 
 // Сколько опыта нужно, чтобы перейти с (level-1) на level.
-// level — целевой уровень (2, 3, ..., 30).
 function getXpForLevel(level) {
   if (level <= 1) return 0;
   if (level > MAX_PLAYER_LEVEL) return Infinity;
-  return Math.floor(50 * Math.pow(level, 2.5));
+  return BELLY_XP_REQUIREMENTS[level] ?? Math.floor(50 * Math.pow(level, 2.5));
 }
 
 // Общий опыт, накопленный от 1 до level.
@@ -245,6 +252,18 @@ function getTotalXpForLevel(level) {
     total += getXpForLevel(i);
   }
   return total;
+}
+
+// Враги ниже 30-го уровня дают опыт только до достижения 30-го уровня героя.
+function getHuntXpAward(xp, monsterLevel) {
+  if (monsterLevel >= BELLY_PROGRESSION_LEVEL) return xp;
+  const p = state.player;
+  if (p.level >= BELLY_PROGRESSION_LEVEL) return 0;
+  if (getMaxPlayerLevel() < BELLY_PROGRESSION_LEVEL || xp <= getXpForLevel(p.level + 1) - p.xp) return xp;
+
+  // Большая награда экспедиции может закрыть несколько уровней за раз.
+  const remaining = getTotalXpForLevel(BELLY_PROGRESSION_LEVEL) - getTotalXpForLevel(p.level) - p.xp;
+  return Math.max(0, Math.min(xp, remaining));
 }
 
 // ========================================================
@@ -294,7 +313,7 @@ const REFINE_PRICE_BY_TIER = {
   2: 2000,
   3: 5000,
   4: 20000,
-  5: 50000,
+  5: 80000,
 };
 
 const REFINE_CHANCE_STEP = 5;
@@ -305,7 +324,9 @@ const REFINE_CHANCE_START = 100;
 function getRefineChance(level) {
   const nextLevel = (level || 0) + 1;
   const steps = Math.floor((nextLevel - 1) / REFINE_CHANCE_STEP);
-  let chance = REFINE_CHANCE_START - steps * REFINE_CHANCE_DROP;
+  let chance = nextLevel >= 21 && nextLevel <= 25
+    ? 50
+    : REFINE_CHANCE_START - steps * REFINE_CHANCE_DROP;
   if (chance < REFINE_CHANCE_MIN) chance = REFINE_CHANCE_MIN;
   if (typeof subclassRefineChanceBonus === 'function') chance = Math.min(100, chance + subclassRefineChanceBonus());   // v0.38: Твёрдая рука
   return chance;

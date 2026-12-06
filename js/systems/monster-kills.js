@@ -10,7 +10,7 @@
 //                  на локации (×2.0).
 //    magnificent — «Охотник» у ВСЕХ подтипов на локации (×3.0).
 //
-//  Множители НЕ складываются. Берётся лучший (по иерархии).
+//  Действует лучший из местных титулов. Каждая закрытая локация даёт общий бонус к добыче.
 //
 //  НОВОЕ:
 //  + pDef открывается вместе с atk (порог 50).
@@ -61,6 +61,7 @@ const HUNT_TITLE_MONSTERS = {
   field: MONSTERS,
   mine: MINE_MONSTERS,
   outskirts: OUTSKIRTS_MONSTERS,
+  belly: BELLY_MONSTERS,
 };
 
 // Возвращает локацию монстра.
@@ -92,7 +93,7 @@ function getVariantDisplayName(variantId) {
 
 // Все подтипы, которые надо проверять.
 const ALL_VARIANTS = ['normal', 'ancient', 'bloody'];
-const MAGNIFICENT_AWAY_DROP_BONUS = 5;
+const HUNT_LOCATION_DROP_BONUS = 5;
 
 function hasMagnificentHuntTitle(monsters) {
   return monsters.length > 0 && monsters.every(m =>
@@ -130,11 +131,11 @@ function getTitleDropMultiplier(monsterId, variantId) {
   return TITLE_DROP_MULT[getMonsterTitle(monsterId, variantId)] || 1.0;
 }
 
-// Один бонус к предметам в локациях без местного «Великолепного».
-function getAwayTitleDropMultiplier(localTitleMult) {
-  if (localTitleMult === TITLE_DROP_MULT.magnificent) return 1;
-  const hasMagnificentTitle = Object.values(HUNT_TITLE_MONSTERS).some(hasMagnificentHuntTitle);
-  return hasMagnificentTitle ? 1 + MAGNIFICENT_AWAY_DROP_BONUS / 100 : 1;
+// Бонус к предметам во всех локациях, с учётом уже полученных титулов в сохранении.
+function getHuntDropBonus() {
+  const locations = Object.keys(HUNT_TITLE_MONSTERS)
+    .filter(loc => hasMagnificentHuntTitle(HUNT_TITLE_MONSTERS[loc]));
+  return { locations, multiplier: 1 + locations.length * HUNT_LOCATION_DROP_BONUS / 100 };
 }
 
 // v0.36.4: прогресс к титулам — для окна титула (monster-cards.js).

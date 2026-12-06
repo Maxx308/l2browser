@@ -64,6 +64,13 @@
     radial-gradient(ellipse 70% 55% at 50% 58%, transparent 0%, rgba(5,4,7,.55) 70%, rgba(5,4,7,.92) 100%),
     linear-gradient(180deg, rgba(8,7,10,.55) 0%, transparent 30%, transparent 70%, rgba(8,7,10,.9) 100%);
 }
+.bx-stage[data-loc="belly"] .bx-bg {
+  filter: saturate(.95) brightness(.945);
+  background-position: center 52%;
+}
+.bx-stage[data-loc="belly"]::before {
+  background: linear-gradient(180deg, rgba(8,7,10,.18), transparent 28%, transparent 75%, rgba(8,7,10,.42));
+}
 .bx-stage::after {
   content: ""; position: absolute; left: 8%; right: 8%; bottom: calc(60 * var(--u)); height: calc(90 * var(--u)); z-index: -1;
   background: radial-gradient(ellipse at center, rgba(224,190,122,.12), transparent 70%);

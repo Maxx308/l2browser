@@ -60,15 +60,22 @@ function switchTab(tab) {
 //   - копи (mine)   → hunt-view (своя сетка внутри renderMonsters)
 function updateHuntView() {
   const loc = state.player.currentLocation;
+  const scene = document.getElementById('worm-place');
+  const wormArea = loc === 'belly' && getMonstersByLocation(loc).length === 0;
+  scene.hidden = !wormArea;
+  if (wormArea) {
+    scene.dataset.loc = loc;
+    scene.querySelector('h2').textContent = LOCATION_NAMES[loc];
+  }
   const isTown = isTownLoc(loc);   // v0.36: Андервуд или Ильград
 
   document.getElementById('city-view').style.display = isTown ? 'block' : 'none';
-  document.getElementById('hunt-view').style.display = isTown ? 'none' : 'block';
+  document.getElementById('hunt-view').style.display = isTown || wormArea ? 'none' : 'block';
   if (typeof renderCityView === 'function') renderCityView();   // v0.36: какой город — шапка, карточки, окна
 
   document.getElementById('tab-hunt-label').textContent = isTown ? 'ГОРОД' : 'ОХОТА';
 
-  if (!isTown) {
+  if (!isTown && !wormArea) {
     renderMonsters();
   }
 }
@@ -85,7 +92,7 @@ function updateMapUI() {
 
 // v0.26: тропа на каждой локации, куда из текущей есть путь (цена — getMagicPathPrice).
 // v0.31: рядом — «🚶 Пешком · время» (раньше пешком было только кликом по карточке; клик тоже остался).
-const MAP_TRAVEL_SLOTS = { field: 'map-travel-slot', town: 'map-travel-slot-town', mine: 'map-travel-slot-mine', ilgrad: 'map-travel-slot-ilgrad', outskirts: 'map-travel-slot-outskirts' };
+const MAP_TRAVEL_SLOTS = { field: 'map-travel-slot', town: 'map-travel-slot-town', mine: 'map-travel-slot-mine', ilgrad: 'map-travel-slot-ilgrad', outskirts: 'map-travel-slot-outskirts', belly: 'map-travel-slot-belly' };
 
 function updateMapTravelButton() {
   const p = state.player;

@@ -267,9 +267,10 @@ function showItemTooltip(e, item) {
     } else {
       const eq = set.pieces.filter(name => Object.values(p.equipment).some(ee => ee && ee.name === name)).length;
       let step2 = '';
-      if (set.bonus10Text) {
-        const ref = Object.values(p.equipment).filter(ee => ee && set.pieces.includes(ee.name) && (ee.refineLevel || 0) >= 10).length;
-        step2 = `<br>Все части +10 (${ref}/${set.pieces.length}): ${set.bonus10Text}`;
+      const refine = getSetRefineBonus(set);
+      if (refine) {
+        const ref = Object.values(p.equipment).filter(ee => ee && set.pieces.includes(ee.name) && (ee.refineLevel || 0) >= refine.level).length;
+        step2 = `<br>Все части +${refine.level} (${ref}/${set.pieces.length}): ${refine.text}`;
       }
       // v0.25: ступени по частям — действующая подсвечена
       let tiers = '';
@@ -280,7 +281,12 @@ function showItemTooltip(e, item) {
           return `<br><span style="opacity:${on ? 1 : 0.55}">${on ? '✓ ' : ''}${k} вещи: +${set.skillFlatTiers[k]} к урону навыков и ДОТов</span>`;
         }).join('');
       }
-      lines.push(`<div class="tt-line set">${set.name}: ${eq}/${set.pieces.length}${tiers}<br>Полный сет: ${set.bonusText}${step2}</div>`);
+      const activePart = getSetPartBonus(set, eq);
+      const parts = (set.partBonuses || []).map((part, i) => {
+        const on = activePart?.pieces === i + 2;
+        return `<br><span style="opacity:${on ? 1 : 0.55}">${on ? '✓ ' : ''}${i + 2} части · ${part.text}</span>`;
+      }).join('');
+      lines.push(`<div class="tt-line set">${set.name}: ${eq}/${set.pieces.length}${tiers}${parts}<br>Полный сет: ${set.bonusText}${step2}</div>`);
     }
   }
 

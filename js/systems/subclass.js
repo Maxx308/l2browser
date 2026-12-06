@@ -940,17 +940,17 @@ function subclassSpellElem(skillId, elemId) {
 }
 
 // Цена в мане: Смена стихий (Элементалист).
-function subclassMpCost(skill, cost) {
+function subclassMpCost(skill, cost, preview = false) {
   if (scIsDwarf()) return dwarfMpCost(skill, cost);
   if (scIsDrow()) return drowMpCost(skill, cost);
-  if (scIsOrc()) return orcMpCost(skill, cost);
+  if (scIsOrc()) return orcMpCost(skill, cost, preview);
   const p = state.player;
   if (p.subclass !== 'human_elementalist' || !cost) return cost;
   const elem = SC_SPELL_ELEM[skill.id];
   if (!elem) return cost;
   const b = state.battle;
   const prev = b.elLastElem;
-  b.elLastElem = elem;
+  if (!preview) b.elLastElem = elem;
   const d = scSkillData('elShift');
   if (d && prev && prev !== elem) return Math.max(1, Math.ceil(cost * (1 - d.pct / 100)));
   return cost;
@@ -1523,10 +1523,10 @@ function subclassAfterHarvest(hits) {
 }
 
 // ---- Кровавая цена (Берсерк) ----
-function orcMpCost(skill, cost) {
+function orcMpCost(skill, cost, preview) {
   const p = state.player;
   if (p.subclass !== 'orc_berserker' || skill.id === 'bkFrenzy') return cost;
-  if (scHpPct() <= BERSERK_FREE_BELOW) return 0;
+  if (preview || scHpPct() <= BERSERK_FREE_BELOW) return 0;
   const hp = Math.min(Math.floor(p.maxHp * BERSERK_HP_COST / 100), Math.max(0, p.hp - 1));
   if (hp > 0) {
     p.hp -= hp;
@@ -2320,6 +2320,8 @@ function stargazerTick() {
 // ---- Лечение во времени (Хранитель Рощи) ----
 function grovekeeperAddHot(total, turns, src) {
   const b = state.battle;
+  const action = b.t5Action;
+  if (total > 0 && action?.skill) action.support = true;
   if (!b.gkHots) b.gkHots = [];
   b.gkHots.push({ per: total / turns, turns, src });
   grovekeeperHotBadge();
@@ -3513,7 +3515,7 @@ function stonecallerSummon(data, why) {
     list.forEach(e => { e.hp = 0; e.fused = true; });
     b.allies = (b.allies || []).filter(a => !a.fused);
     const g = alliesAdd({ kind: 'great', elemental: true, name: 'Великий элементаль', img: 'img/allies/elemental_great.webp', hp, maxHp: hp, atk,
-      taunt: true, burn: true, vein: true, absorb: list[0].absorb || 0, dodge: 0, slow: false });
+      taunt: true, burn: true, vein: true, absorb: list[0].absorb || 0, dodge: 0, slow: false }, { applySetBonus: false });
     if (g) {
       bxPlayElementalFusion(g.uid, portraits);
       logCombat(`🗿 Слияние! Великий элементаль: ${g.hp} HP, удар ${g.atk}.`, 'log-entry player-skill');
@@ -3660,13 +3662,18 @@ SKILLS.fmBellows.autoCheck = function () { return !getDebuff('player', 'bellows'
 // ========================================================
 //  ГНОМ: ремесло вне боя — ковка, Переплавка, подгонка
 // ========================================================
-// Ковка: бросок редкости (Рука мастера — двойной бросок).
+// Ковка: Рука мастера выбирает лучший бросок редкости.
 function subclassForgeRarity() {
   const r1 = rollRarity(CRAFT_RARITY_OVERRIDES);
   const d = hasSubclass('dwarf_forgemaster') ? scSkillData('fmSmith') : null;
   if (!d || Math.random() * 100 >= d.reroll) return r1;
-  const r2 = rollRarity(CRAFT_RARITY_OVERRIDES);
-  return RARITY_ORDER.indexOf(r2) > RARITY_ORDER.indexOf(r1) ? r2 : r1;
+  const rolls = d.thirdRollChance && Math.random() * 100 < d.thirdRollChance ? 3 : 2;
+  let best = r1;
+  for (let i = 1; i < rolls; i++) {
+    const rarity = rollRarity(CRAFT_RARITY_OVERRIDES);
+    if (RARITY_ORDER.indexOf(rarity) > RARITY_ORDER.indexOf(best)) best = rarity;
+  }
+  return best;
 }
 // Ковка: материалы не потратились.
 function subclassForgeSaveMaterials() {
@@ -3682,15 +3689,23 @@ function subclassRefineFailRefund(price) {
   const d = hasSubclass('dwarf_runemaster') ? scSkillData('rmSteady') : null;
   return d ? Math.floor(price / 2) : 0;
 }
-// Подгонка: лучший из двух случайных бонусов (Руническая вязь).
+// Подгонка: Руническая вязь выбирает лучший из случайных бонусов.
 const RUNE_WEAVE_RANK = ['mpBonus', 'hpBonus', 'critBonus', 'xpBonusPercent', 'dropBonusPercent', 'goldBonusPercent', 'profBonusPercent', 'mpRegenOutBonus', 'hpRegenOutBonus', 'blockBonus', 'accuracyBonus', 'evasionBonus'];
 function subclassRefinePick(pool) {
   const first = pool[Math.floor(Math.random() * pool.length)];
   const d = hasSubclass('dwarf_runemaster') ? scSkillData('rmWeave') : null;
   if (!d || Math.random() * 100 >= d.chance) return first;
-  const second = pool[Math.floor(Math.random() * pool.length)];
-  const rank = b => { const i = RUNE_WEAVE_RANK.indexOf(b.key); return i < 0 ? 99 : i; };
-  return rank(second) < rank(first) ? second : first;
+  const rank = bonus => {
+    const index = RUNE_WEAVE_RANK.indexOf(bonus.key);
+    return index < 0 ? Infinity : index;
+  };
+  const rolls = d.thirdRollChance && Math.random() * 100 < d.thirdRollChance ? 3 : 2;
+  let best = first;
+  for (let i = 1; i < rolls; i++) {
+    const candidate = pool[Math.floor(Math.random() * pool.length)];
+    if (rank(candidate) < rank(best)) best = candidate;
+  }
+  return best;
 }
 
 // ---- Переплавка (Мастер горна): кнопка в кузнице ----

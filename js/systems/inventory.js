@@ -70,6 +70,12 @@ function normalizeIconHtml(icon) {
   return '';
 }
 
+// При чтении старых стопок иконка берётся из действующего рецепта Т5.
+function refreshT5MaterialIcon(item) {
+  const icon = item?.type === 'material' ? T5_MATERIALS[item.name]?.icon : null;
+  if (icon) item.icon = normalizeIconHtml(icon);
+}
+
 // ---------- ДОБАВЛЕНИЕ ПРЕДМЕТА ----------
 function addToInventory(drop) {
   const p = state.player;
@@ -80,6 +86,7 @@ function addToInventory(drop) {
   const existing = stackable ? p.inventory.find(i => i.name === drop.name) : null;
 
   if (existing) {
+    refreshT5MaterialIcon(existing);
     existing.qty++;
     uiLazy('inventory', renderInventory);   // v0.36.2: за окном боя не рисуем, вне боя — один раз за кадр
     return true;
@@ -778,7 +785,8 @@ function migrateOldPatchedSet() {
       item.setId = 'patched';
     }
 
-    // ---- 2. Превращаем путь img/... в <img>-тег ----
+    // ---- 2. Иконки заготовок Т5 и старые пути без HTML ----
+    refreshT5MaterialIcon(item);
     if (typeof item.icon === 'string' && item.icon.startsWith('img/')) {
       item.icon = `<img src="${item.icon}" alt="" style="width:100%;height:100%;object-fit:contain;">`;
     }

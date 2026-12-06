@@ -27,6 +27,7 @@ function recalcStats() {
 
 // Для сравнения можно передать копию текущего героя с другим комплектом.
 function calculatePlayerStats(p) {
+  const t5SetEffects = p.t5SetEffects = {};
   if (!p.classId) {
     p.maxHp = 0; p.maxMp = 0; p.pAtk = 0; p.mAtk = 0;
     p.pDef = 0; p.mDef = 0; p.atbSpeed = 0;
@@ -310,13 +311,28 @@ function calculatePlayerStats(p) {
     if (b.buffTurns) p.buffTurnsBonus += b.buffTurns;
   };
   Object.values(SETS).forEach(set => {
-    const tier = getSetSkillFlatTier(set, countSetPiecesWorn(set, p.equipment));
+    const worn = countSetPiecesWorn(set, p.equipment);
+    const part = getSetPartBonus(set, worn);
+    if (part) {
+      Object.assign(t5SetEffects, part.bonus);
+      p.setBonuses.push({ name: `${set.name} (${part.pieces} части)`, text: part.text });
+    }
+    const tier = getSetSkillFlatTier(set, worn);
     if (tier) {
       p.skillFlatDamage += tier.value;
       p.setBonuses.push({ name: `${set.name} (${tier.pieces} вещи)`, text: `+${tier.value} к урону навыков и ДОТов` });
     }
     let isFull = set.isFullSetEquipped ? set.isFullSetEquipped(p.equipment) :
       set.pieces.filter(name => Object.values(p.equipment).some(eq => eq && eq.name === name)).length >= set.pieces.length;
+    if (isFull && set.tier === 5) {
+      Object.assign(t5SetEffects, set.bonus);
+      p.setBonuses.push({ name: set.name, text: set.bonusText });
+      if (set.bonus20 && isSetRefinedTo(set, 20, p.equipment)) {
+        Object.assign(t5SetEffects, set.bonus20);
+        p.setBonuses.push({ name: set.name + ' +20', text: set.bonus20Text });
+      }
+      return;
+    }
     if (isFull) {
       if (set.bonus.atbSpeed) p.atbSpeed *= (1 + set.bonus.atbSpeed);
       if (set.bonus.mAtkPercent) p.mAtk += Math.floor(p.mAtk * (set.bonus.mAtkPercent / 100));
@@ -347,6 +363,13 @@ function calculatePlayerStats(p) {
       }
     }
   });
+
+  p.maxMp += t5SetEffects.maxMpFlat || 0;
+  if (t5SetEffects.maxHpPercent) p.maxHp = Math.floor(p.maxHp * (1 + t5SetEffects.maxHpPercent / 100));
+  p.atbSpeed *= 1 + (t5SetEffects.atbSpeed || 0);
+  p.flatDamageReduce += t5SetEffects.flatDamageReduce || 0;
+  p.manaShield += t5SetEffects.manaShield || 0;
+  applySetExtras(t5SetEffects);
 
   if (passiveMaxHpPercent > 0) p.maxHp = Math.floor(p.maxHp * (1 + passiveMaxHpPercent / 100));
 

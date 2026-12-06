@@ -473,6 +473,10 @@
   background-image: var(--map-shade), var(--map-town-art);
 }
 .map-card[data-loc="mine"]  { background-image: var(--map-shade), url('../img/locations/map/mine.webp'); }
+[data-loc="belly"] { --worm-art: url('../img/worm-belly.png'); }
+.map-card[data-loc="belly"] { background-image: var(--map-shade), url('../img/worm-ravine.png'); }
+#worm-place { aspect-ratio: 16 / 9; background: center / cover var(--worm-art); }
+#worm-place h2 { margin: 0; padding: 1rem; color: white; text-shadow: 0 1px 5px black; }
 .map-card[data-loc="outskirts"] { background-image: var(--map-shade), url('../img/locations/map/outskirts.webp'); }
 /* v0.36: своей картинки для карты пока нет — вышка на стене с горящим городом */
 .map-card[data-loc="ilgrad"] { background-image: var(--map-shade), url('../img/city/ilgrad/watchtower.webp'); }

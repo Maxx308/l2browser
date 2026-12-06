@@ -82,6 +82,7 @@ function loadStorage() {
       storageDustRescaled = true;
       try { localStorage.setItem(storageKey(), JSON.stringify(arr)); } catch (e) {}
     }
+    arr.forEach(refreshT5MaterialIcon);
     // v0.33: старые рубины и сапфиры (обычный дроп) изъяты — со склада тоже
     return typeof isRetiredGem === 'function' ? arr.filter(i => !isRetiredGem(i)) : arr;
   } catch (e) {

@@ -170,7 +170,7 @@ function expPaceStamp() {
 }
 
 function expPaceKill(m) {
-  if (!m || m.fled || !state.player.classId || !expCurrentHuntKey()) return;
+  if (!m || m.fled || m.summoned || !state.player.classId || !expCurrentHuntKey()) return;
   expPaceStamp();
   const key = expPaceKey(m.templateId || m.id, m.variantId);
   expPaceEntry(key, __expPace.effects).k += 1;
@@ -234,7 +234,8 @@ function expEstimate(template, variantId, kills) {
   const p = state.player;
   const inst = buildMonsterInstance(template, variantId);
   const xpBonus = (p.xpBonus || 0) + (p.xpBonusFromRefine || 0);
-  const xp = kills * inst.xpReward * XP_MONSTER_MULTIPLIER * mult() * (1 + xpBonus / 100);
+  const xpRaw = kills * inst.xpReward * XP_MONSTER_MULTIPLIER * mult() * (1 + xpBonus / 100);
+  const xp = getHuntXpAward(xpRaw, inst.level);
   const titleMult = getTitleDropMultiplier(template.id, variantId);
   const goldAvg = (inst.goldMin + inst.goldMax) / 2 * (1 + (p.goldBonusFromRefine || 0) / 100) * mult();
   const gold = kills * inst.goldChance * mult() * titleMult / 100 * goldAvg;
@@ -491,7 +492,7 @@ function expRollHunt(template, variantId, kills, luck) {
   const m = mult();
   const titleMult = getTitleDropMultiplier(template.id, variantId);
   const dropMult = 1 + (titleMult - 1) + (p.dropBonusFromRefine || 0) / 100;
-  const awayTitleMult = getAwayTitleDropMultiplier(titleMult);
+  const huntDropMult = getHuntDropBonus().multiplier;
   const goldMult = m * (1 + (p.goldBonusFromRefine || 0) / 100);
   const xpBonus = (p.xpBonus || 0) + (p.xpBonusFromRefine || 0);
   const xpRaw = kills * inst.xpReward * XP_MONSTER_MULTIPLIER * m * (1 + xpBonus / 100);
@@ -517,7 +518,7 @@ function expRollHunt(template, variantId, kills, luck) {
     const dm = (luck && k < luck.kills) ? dropMult + luck.value / 100 : dropMult;
     inst.drops.forEach(d => {
       if (d.soulGem) return;
-      const n = rollDropCount(d.chance * m * dm * awayTitleMult);
+      const n = rollDropCount(d.chance * m * dm * huntDropMult);
       for (let i = 0; i < n; i++) {
         if (EXP_RARITY_TYPES.includes(d.type)) {
           if (cap > 0 && copies(d.name) >= cap) continue;
@@ -531,7 +532,7 @@ function expRollHunt(template, variantId, kills, luck) {
       }
     });
   }
-  return { xp: Math.floor(xpRaw), gold, items };
+  return { xp: getHuntXpAward(Math.floor(xpRaw), inst.level), gold, items };
 }
 
 // ---------- ОКНО ЗАПУСКА (с карточки локации) ----------
@@ -810,9 +811,9 @@ function expShowAway() {
       <button type="button" class="exp-btn" onclick="expResolve(true)">Не ждать</button>
     </div>
   `, 'exp-away');
-  expTickAway();
   clearInterval(__expAwayTimer);
   __expAwayTimer = setInterval(expTickAway, 1000);
+  expTickAway();
 }
 
 function expTickAway() {
@@ -823,7 +824,7 @@ function expTickAway() {
   const fill = document.getElementById('exp-away-fill');
   if (el) el.textContent = left > 0 ? `Вернётся через ${expFormatLeft(left)}` : 'Возвращается…';
   if (fill) fill.style.width = (100 - left / Math.max(1, expReturnMs(exp)) * 100).toFixed(2) + '%';
-  if (left <= 0) { clearInterval(__expAwayTimer); __expAwayTimer = null; expResolve(false); }
+  if (left <= 0 && !__expResolving) { clearInterval(__expAwayTimer); __expAwayTimer = null; expResolve(false); }
 }
 
 function expToCharacterSelect() {
@@ -887,10 +888,12 @@ async function expResolve(early) {
   const p = state.player;
   const exp = p.expedition;
   if (!exp || __expResolving) return;
+  const slot = state.activeSlotIndex;
   __expResolving = true;
   try {
     clearInterval(__expAwayTimer); __expAwayTimer = null;
     const srv = await expServerNow();
+    if (slot !== state.activeSlotIndex || p.expedition !== exp) return;
     const elapsed = expElapsedMs(exp, srv);
     const duration = expDurationMs(exp);
     const returnMs = expReturnMs(exp);
@@ -1052,6 +1055,7 @@ function openExpeditionDialogForce(loc) {
   const prev = __expDialog;
   __expDialog = {
     loc,
+    slot: state.activeSlotIndex,
     key: (prev && opts.some(o => o.ok && o.key === prev.key)) ? prev.key : (firstOk ? firstOk.key : null),
     hours: prev ? prev.hours : 4,
     take: {}, buy: prev ? prev.buy !== false : true,
@@ -1120,7 +1124,7 @@ function expTakeToStorage() {
 
 // ---------- КНОПКА НА КАРТОЧКЕ ЛОКАЦИИ ----------
 function expRenderMapButtons() {
-  ['field', 'mine', 'outskirts'].forEach(loc => {   // Окраины Ильграда — карточка видна только при открытом городе
+  ['field', 'mine', 'outskirts', 'belly'].forEach(loc => {
     const card = document.querySelector(`.map-card[data-loc="${loc}"]`);
     if (!card) return;
     let box = card.querySelector('.map-exp');

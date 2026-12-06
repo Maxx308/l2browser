@@ -85,17 +85,8 @@ function trySoulSiphon(m) {
 
 // --------------------------------------------------------
 //  СМЕРТЬ МОНСТРА → НАГРАДЫ
-// --------------------------------------------------------
-function onMonsterDeath(deadMonster) {
-  const m = deadMonster || state.battle.monster;
+function awardMonsterDeath(m) {
   const p = state.player;
-  if (!m) return;
-
-  if (m._deathProcessed) return;
-  m._deathProcessed = true;
-  m.hp = 0;
-  if (typeof subclassOnMonsterDeath === 'function') subclassOnMonsterDeath(m);   // v0.38: Отголосок, трупы Некроманта (до очистки дебаффов)
-
   const mult_ = mult();
 
   // ---- v0.12: ПРОВЕРЯЕМ МЕТКУ ЖАДНОСТИ ----
@@ -113,7 +104,7 @@ function onMonsterDeath(deadMonster) {
   const luckMult = getMixtureLuckMult();
   // v0.25: + «Дроп» от подгонки (раньше считался, но не применялся)
   const refineDropMult = 1 + (p.dropBonusFromRefine || 0) / 100;
-  const totalDropMult = (titleMult + (luckMult - 1) + (refineDropMult - 1)) * getAwayTitleDropMultiplier(titleMult);
+  const totalDropMult = (titleMult + (luckMult - 1) + (refineDropMult - 1)) * getHuntDropBonus().multiplier;
   // v0.25: + «Оболы» от подгонки — больше Оболов с каждой выпавшей кучки
   const refineGoldMult = 1 + (p.goldBonusFromRefine || 0) / 100;
   // v0.29: стайный бонус — по размеру стаи в этом бою (battle-pack.js)
@@ -130,10 +121,11 @@ function onMonsterDeath(deadMonster) {
   const baseXpGain = m.xpReward * XP_MONSTER_MULTIPLIER * mult_;
   // v0.25: дробная часть — шансом на +1 (иначе на слабых монстрах 3 × 1.33 = 3.99 → 3 и бонусы пропадали)
   const xpRaw = baseXpGain * tavernXpMult * skillXpMult * greedXpMult;
-  const xpGain = Math.floor(xpRaw) + (Math.random() < xpRaw % 1 ? 1 : 0);
+  const roundedXp = Math.floor(xpRaw) + (Math.random() < xpRaw % 1 ? 1 : 0);
+  const xpGain = getHuntXpAward(roundedXp, m.level);
 
   // v0.31: постоянные бонусы (Отдых, Опыт от подгонки) не пишем — видны в «Эффектах»; жадность — припиской
-  if (!m.fled) logCombat(`💀 ${m.name} убит! +${xpGain} опыта`, 'log-entry kill', greedN > 0 ? `💰 жадность ×${greedN}: +${greedN * GREED_XP_PER_MARK}%` : '');
+  if (!m.fled) logCombat(`💀 ${m.name} убит! +${xpGain} опыта`, 'log-entry kill', xpGain > 0 && greedN > 0 ? `💰 жадность ×${greedN}: +${greedN * GREED_XP_PER_MARK}%` : '');
   p.xp += xpGain;
 
   // ---- ЗОЛОТО ----
@@ -265,13 +257,32 @@ function onMonsterDeath(deadMonster) {
     else showToast('👑', `${m.name}: новый титул!`);
   }
 
+  return firstLootEarned;
+}
+
+// --------------------------------------------------------
+function onMonsterDeath(deadMonster) {
+  const m = deadMonster || state.battle.monster;
+  const p = state.player;
+  if (!m) return;
+
+  if (m._deathProcessed) return;
+  m._deathProcessed = true;
+  m.hp = 0;
+  monsterKitBreakBonds(m);
+  if (typeof subclassOnMonsterDeath === 'function') subclassOnMonsterDeath(m);   // v0.38: Отголосок, трупы Некроманта (до очистки дебаффов)
+
+  let firstLootEarned = false;
+  if (m.summoned) logCombat(`☠ ${m.name} рассыпается.`, 'log-entry kill');
+  else firstLootEarned = awardMonsterDeath(m);
+
   updateBattleKillsCounter(m);
   updateTopStatus();
   uiLazy('charPanel', updateCharacterPanel);   // v0.36.2: лист героя закрыт окном боя — обновится, когда его видно
   updateInventoryFooter();
   updateSkillPointsBadge();
 
-  if (countsAsKill) trySoulSiphon(m);   // v0.36.3: с сбежавшей душу не похитить
+  if (!m.fled && !m.summoned) trySoulSiphon(m);   // v0.36.3: с сбежавшей душу не похитить
 
   // v0.19: Гниение перескакивает на соседа (до очистки дебаффов).
   if (typeof trySpreadRot === 'function') {
@@ -306,12 +317,14 @@ function onMonsterDeath(deadMonster) {
   //  ВСЕ МЕРТВЫ — КОНЕЦ БОЯ
   // ========================================================
   if (state.battle.breakthrough && breakthroughOnClear()) return;   // v0.36: волны прорыва
-  if (countsAsKill) vipPlayVictoryEffect();
+  const ordinaryMonsters = getPackMonsters();
+  if (!m.fled) vipPlayVictoryEffect();
   fallOmenOnClear();   // приметы 18–19: дрожь земли
 
-  const deadMonsterId = m.id;
-  const deadVariantId = m.variantId;
-  const deadTemplateId = m.templateId || m.id;
+  // Последним может пасть призванный скелет. Повторяем исходную охоту.
+  const huntTarget = m.summoned ? ordinaryMonsters[0] || m : m;
+  const deadVariantId = huntTarget.variantId;
+  const deadTemplateId = huntTarget.templateId || huntTarget.id;
 
   state.battle.active = false;
   state.battle.monsters = [];
@@ -424,13 +437,13 @@ function switchMonsterUI(m) {
 
   if (monsterSlot) {
     monsterSlot.classList.remove('fade-in-monster', 'fade-out-monster');
-    monsterSlot.innerHTML = `<img src="${m.art}" alt="">`;
+    monsterSlot.innerHTML = `<img src="${m.form?.art || m.art}" alt="">`;
     void monsterSlot.offsetWidth;
     monsterSlot.classList.add('fade-in-monster');
   }
   if (monsterName) {
     monsterName.classList.remove('dead', 'fade-in-monster');
-    monsterName.textContent = m.name;
+    monsterName.textContent = m.form ? `${m.name} · ${m.form.name}` : m.name;
     void monsterName.offsetWidth;
     monsterName.classList.add('fade-in-monster');
   }
@@ -530,7 +543,7 @@ function checkLevelUp() {
     return;
   }
 
-  // Потолок поднялся (открыт Ильград): опыт, накопленный на старом потолке, не считаем —
+  // Потолок поднялся после открытия Ильграда или обновления игры: опыт со старого потолка не считаем —
   // иначе герой разом перепрыгнет несколько уровней.
   if (!isFinite(p.xpNext) || !(p.xpNext > 0)) {
     p.xpNext = getXpForLevel(p.level + 1);

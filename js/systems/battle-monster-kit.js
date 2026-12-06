@@ -18,6 +18,20 @@
 // every — на какой ход твари применяется (счётчик у каждой свой, старт случайный — стая не бьёт разом).
 // mult — множитель удара (ниже, чем у героев: твари ходят стаями).
 const MONSTER_SKILLS = {
+  knightSummon: { name: 'Призыв скелетов', icon: '☠', summon: 2, summonId: 'undeadMilitia', summonAtHp: 0.6 },
+  lichSummon: { name: 'Призыв Плакальщиц', icon: '☠', summon: 2, summonId: 'weeper', summonFrontline: true, repeatFrom: 3 },
+  lichWeakness: { name: 'Проклятие слабости', icon: '☾', weakPct: 20, weakTurns: 2 },
+  lichBonds: { name: 'Узы смерти', icon: '⛓', bondTurns: 3, attackPct: 15, defensePct: 10 },
+  knightChallenge: { name: 'Круговой вызов', icon: '⚔', area: true, attackType: 'physical', mult: 0.9, every: 4, challengePct: 15, challengeTurns: 3 },
+  knightWave: { name: 'Волна смерти', icon: '✦', area: true, attackType: 'magic', mult: 1.2, every: 4, noWeapon: true },
+  weaverBackstab: { name: 'Удар в спину', icon: '🗡', mult: 2, backAtb: 0.5, backMult: 1.5 },
+  weaverFlurry:   { name: 'Шквал', icon: '⚔', hits: 3, mult: 0.6 },
+  weaverBreath:   { name: 'Дыхание природы', icon: '🌿', healAtHp: 0.35, healPct: 0.1 },
+  crewRaid: {
+    name: 'Налёт артели', every: 1, mult: 0.36, // 5 × 0,36 = прежний бюджет Двойного удара.
+    weapons: ['axes', 'spears', 'swords', 'maces', 'daggers'],
+  },
+  trip:         { name: 'Подсечка', icon: '🦶', every: 3, mult: 1, slowMult: 0.7, slowTurns: 2 },
   doubleStrike: { name: 'Двойной удар',     icon: '⚔', every: 4, hits: 2, mult: 0.9 },
   orcRage:      { name: 'Ярость',           icon: '🌑', every: 5, mult: 1.5, recoilPercent: 4, minHpPercent: 50 },
   lifeDrain:    { name: 'Похищение жизни',  icon: '🩸', every: 4, mult: 1.1, drain: true },
@@ -62,7 +76,13 @@ function monsterTagAnnounce(m, kinds, pct) {
 }
 
 // Урон героя с учётом тегов твари. kinds — виды урона этого удара.
-function monsterTagDmg(m, dmg, kinds) {
+function monsterTagDmg(m, dmg, kinds, sourceAlly) {
+  const weakness = getDebuff('player', 'lichWeakness');
+  if (weakness && (!sourceAlly || weakness.allyIds.includes(sourceAlly.uid))) {
+    dmg = Math.max(1, Math.floor(dmg * (100 - weakness.cutPct) / 100));
+  }
+  const bond = m && monsterKitActiveBond(m);
+  if (bond) dmg = Math.max(1, Math.floor(dmg * (100 - bond.defensePct) / 100));
   // v0.38: подкласс — Вызов, Метка, Серебряный наконечник, Обет (урон героя по твари)
   if (m && typeof subclassHeroDmgMult === 'function') {
     const cm = subclassHeroDmgMult(m);
@@ -272,47 +292,195 @@ function monsterWeaponTraits(cat) {
   return null;
 }
 
+// Этот список расширяется только вручную: новые локации не дают новых обликов автоматически.
+const SHAPESHIFTER_LOCATIONS = ['field', 'mine', 'outskirts', 'belly'];
+
+function rememberMonsterEncounter(id) {
+  (state.player.encounteredMonsters ||= {})[id] = true;
+}
+
+function shapeshifterHeroForm(p) {
+  const name = p.name;
+  const art = vipHeroPortrait(p);
+  const attackType = p.classId === 'mage' ? 'magic' : 'physical';
+  const weapon = getWeaponCategory(p.equipment.weapon?.name);
+  const mods = SUBCLASSES[p.subclass]?.mods;
+  let skillId = null;
+  for (const id of p.skillSlots || []) {
+    const skill = SKILLS[id];
+    if (skill?.type !== 'active' || skill.semiPassive || !p.learnedSkills[id] || !isSkillAvailableForPlayer(skill, p)) continue;
+    const skillName = mods?.[id]?.name || skill.name;
+    skillId = Object.keys(MONSTER_SKILLS).find(key => MONSTER_SKILLS[key].name === skillName);
+    if (skillId) break;
+  }
+  if (!skillId) return { name, art, attackType, weapon };
+  return MONSTER_SKILLS[skillId].healPct
+    ? { name, art, attackType, weapon, skill: skillId }
+    : { name, art, attackType, weapon, skillRotation: [null, null, null, skillId] };
+}
+
+function shapeshifterTransform(m) {
+  if (m.id !== 'shapeshifter' || m.form) return false;
+  const p = state.player;
+  const forms = SHAPESHIFTER_LOCATIONS.flatMap(getMonstersByLocation).filter(template =>
+    template.id !== m.id && (p.encounteredMonsters?.[template.id] ||
+      Object.keys(MONSTER_VARIANTS).some(variant => getMonsterKills(template.id, variant) > 0))
+  );
+  // Дополнительная позиция в списке — сам герой. Если встреч ещё не было, копируется он.
+  const source = forms[Math.floor(Math.random() * (forms.length + 1))] || shapeshifterHeroForm(p);
+  m.form = { name: source.name, art: source.art };
+  m.attackType = source.attackType;
+  m.weapon = source.weapon || null;
+  m.skill = source.skill || null;
+  m.basicSkill = source.basicSkill || null;
+  m.skillRotation = source.skillRotation || null;
+  m.traits = { ...source.traits, ...(monsterWeaponTraits(m.weapon) || {}) };
+  m.poison = !!source.poison || !!monsterTagStats(source).poison;
+  logCombat(`◈ ${m.name} принимает облик: ${m.form.name}.`, 'log-entry monster');
+  if (state.battle.monster === m) switchMonsterUI(m);
+  updateBattleUI();
+  return true;
+}
+
 function monsterKitLineHtml(monster) {
   const parts = [];
   if (monster.weapon && MONSTER_WEAPON_LABELS[monster.weapon]) parts.push(MONSTER_WEAPON_LABELS[monster.weapon]);
-  if (monster.skill && MONSTER_SKILLS[monster.skill]) parts.push(MONSTER_SKILLS[monster.skill].name);
+  for (const id of new Set([monster.basicSkill, ...(monster.skillRotation || []), monster.skill])) {
+    if (MONSTER_SKILLS[id]) parts.push(MONSTER_SKILLS[id].name);
+  }
   return parts.length ? `<div class="monster-kit">${parts.join(' · ')}</div>` : '';
 }
 
 // Какой навык применить на этом ходу (или null).
 function monsterKitPickSkill(m) {
-  const s = m.skill && MONSTER_SKILLS[m.skill];
-  if (!s || m.mpDry) return null;
-  if (m.kitTurn === undefined) m.kitTurn = Math.floor(Math.random() * s.every);
+  if (m.mpDry) return null;
+  const basic = MONSTER_SKILLS[m.basicSkill] || null;
+  const s = MONSTER_SKILLS[m.skill];
+  if (s?.summonFrontline && !m.kitSummonUsed) return s;
+  if (s?.summonAtHp) return monsterKitPickKnightSkill(m, s);
+  if (s?.healPct && !m.kitHealUsed && m.hp > 0 && m.hp <= m.maxHp * s.healAtHp) return s;
+  if (m.skillRotation) {
+    const turn = m.kitTurn || 0;
+    m.kitTurn = turn + 1 < m.skillRotation.length ? turn + 1 : (s?.repeatFrom || 0);
+    const attack = MONSTER_SKILLS[m.skillRotation[turn]];
+    if (attack?.bondTurns && !state.battle.monsters.some(ally => ally !== m && ally.hp > 0)) return null;
+    return attack ? monsterKitAnnounceSkill(m, attack) : null;
+  }
+  if (!s || s.healPct) return basic;
+  if (s.weapons) return s;
+  if (m.kitTurn === undefined) m.kitTurn = basic ? 0 : Math.floor(Math.random() * s.every);
   m.kitTurn++;
-  if (m.kitTurn < s.every) return null;
+  if (m.kitTurn < s.every) return basic;
   m.kitTurn = 0;
-  if (s.minHpPercent && (m.hp / m.maxHp) * 100 < s.minHpPercent) return null;
+  if (s.minHpPercent && (m.hp / m.maxHp) * 100 < s.minHpPercent) return basic;
+  return monsterKitAnnounceSkill(m, s);
+}
+
+function monsterKitPickKnightSkill(m, summon) {
+  const turn = m.kitTurn = (m.kitTurn || 0) + 1;
+  const [challengeId, waveId] = m.skillRotation;
+  const wave = MONSTER_SKILLS[waveId];
+  const challenge = MONSTER_SKILLS[challengeId];
+  const waveReady = turn >= (m.kitWaveReadyAt || 1);
+  if (waveReady && alliesList().length) {
+    m.kitWaveReadyAt = turn + wave.every;
+    return monsterKitAnnounceSkill(m, wave);
+  }
+  if (!m.kitSummonUsed && m.hp <= m.maxHp * summon.summonAtHp) return summon;
+  if (turn >= (m.kitChallengeReadyAt || 2)) {
+    m.kitChallengeReadyAt = turn + challenge.every;
+    return monsterKitAnnounceSkill(m, challenge);
+  }
+  if (waveReady && turn >= wave.every) {
+    m.kitWaveReadyAt = turn + wave.every;
+    return monsterKitAnnounceSkill(m, wave);
+  }
+  return null;
+}
+
+function monsterKitAnnounceSkill(m, s) {
   spawnFloatDamage('fighter-monster', 0, 'block', { mon: m, text: s.name.toUpperCase() });
   logCombat(`${s.icon} ${m.name} применяет «${s.name}»!`, 'log-entry monster');
   return s;
+}
+
+function monsterKitCastLichSupport(m, skill) {
+  if (skill.weakPct) {
+    addDebuff('player', 'lichWeakness', {
+      turnsLeft: skill.weakTurns, cutPct: skill.weakPct, allyIds: alliesList().map(ally => ally.uid),
+    });
+  } else {
+    for (const ally of state.battle.monsters) {
+      if (ally === m || ally.hp <= 0) continue;
+      const bonds = { ...getDebuff('monster', 'lichBonds', ally.index)?.bonds };
+      bonds[m.index] = { turnsLeft: skill.bondTurns, attackPct: skill.attackPct, defensePct: skill.defensePct };
+      addDebuff('monster', 'lichBonds', ally.index, { bonds });
+    }
+  }
+  updateBattleUI();
+}
+
+function monsterKitActiveBond(m) {
+  const bonds = getDebuff('monster', 'lichBonds', m.index)?.bonds;
+  if (!bonds) return null;
+  let active;
+  for (const caster of state.battle.monsters) {
+    const bond = bonds[caster.index];
+    if (caster.hp > 0 && bond && (!active || bond.turnsLeft > active.turnsLeft)) active = bond;
+  }
+  return active || null;
+}
+
+function monsterKitTickBonds(m) {
+  const bonds = getDebuff('monster', 'lichBonds', m.index)?.bonds;
+  if (!bonds) return;
+  for (const [index, bond] of Object.entries(bonds)) {
+    if (--bond.turnsLeft <= 0) delete bonds[index];
+  }
+  if (!Object.keys(bonds).length) removeDebuff('monster', 'lichBonds', m.index);
+}
+
+function monsterKitBreakBonds(caster) {
+  if (caster.skill !== 'lichSummon') return;
+  for (const ally of state.battle.monsters) {
+    const bonds = getDebuff('monster', 'lichBonds', ally.index)?.bonds;
+    if (!bonds?.[caster.index]) continue;
+    delete bonds[caster.index];
+    if (!Object.keys(bonds).length) removeDebuff('monster', 'lichBonds', ally.index);
+  }
 }
 
 // Удар до защиты героя: навык, зарубки на герое, добивание.
 function monsterKitRaw(m, skill, raw) {
   const p = state.player;
   let mult = skill ? skill.mult : 1;
+  if (skill?.backMult && state.battle.playerATB < skill.backAtb) mult *= skill.backMult;
   const wound = getDebuff('player', 'wound');
   if (wound) mult *= 1 + (wound.stacks || 0) * 0.05;
-  if (m.weapon === 'daggers' && p.maxHp > 0) {
+  if (!skill?.noWeapon && (skill?.weapon || m.weapon) === 'daggers' && p.maxHp > 0) {
     const t = WEAPON_CATEGORY_TRAITS.daggers;
     if ((p.hp / p.maxHp) * 100 < t.executeHpPercent) {
       mult *= 1 + t.executeBonus / 100;
       logCombat(`🗡 ${m.name} добивает раненого!`, 'log-entry monster');
     }
   }
+  const bond = monsterKitActiveBond(m);
+  if (bond) return Math.max(1, Math.floor(raw * mult * (100 + bond.attackPct) / 100));
   return mult === 1 ? raw : Math.max(1, Math.floor(raw * mult));
 }
 
 // Попавший удар: запомнить урон, зарубка, вторые цели.
-function monsterKitOnHit(m, skill, dmg, chanceMult) {
+function monsterKitOnHit(m, skill, dmg, chanceMult, effects) {
   m.kitLastHit = dmg;
-  if (m.weapon === 'axes' && state.player.hp > 0) {
+  if (skill?.challengePct && state.player.hp > 0) {
+    addDebuff('player', 'knightChallenge', { turnsLeft: skill.challengeTurns, bonusPct: skill.challengePct });
+  }
+  if (skill?.slowMult && state.player.hp > 0) {
+    addDebuff('player', 'trip', { turnsLeft: skill.slowTurns, atbMult: skill.slowMult });
+    const slowPct = Math.round((1 - skill.slowMult) * 100);
+    logCombat(`🦶 Подсечка: шкала хода заполняется на ${slowPct}% медленнее (${skill.slowTurns} хода).`, 'log-entry monster');
+  }
+  if ((skill?.weapon || m.weapon) === 'axes' && state.player.hp > 0) {
     const chance = MONSTER_WEAPON_TRAIT_CHANCES.woundChance * chanceMult;
     if (Math.random() * 100 < chance) {
       const w = getDebuff('player', 'wound');
@@ -324,10 +492,11 @@ function monsterKitOnHit(m, skill, dmg, chanceMult) {
         addDebuff('player', 'wound', { turnsLeft: 4, stacks: 1 });
       }
       const n = getDebuff('player', 'wound').stacks;
+      effects?.add('зарубка');
       logCombat(`🪓 ${m.name} оставил зарубку! ×${n} (+${n * 5}% входящего урона, 4 хода)`, 'log-entry loss');
     }
   }
-  monsterKitHitAllies(m, skill, dmg);
+  if (!skill?.area) monsterKitHitAllies(m, skill, dmg);
 }
 
 // Удар задевает помощников героя (призывы — позже; пока список пуст).
@@ -335,12 +504,17 @@ function monsterKitHitAllies(m, skill, dmg) {
   const allies = (state.battle.allies || []).filter(a => a.hp > 0);
   if (!allies.length) return;
   if (skill && skill.sweep) {
-    allies.forEach(a => { a.hp -= dmg; });
+    allies.forEach(a => allyLoseHp(a, dmg));
     return;
   }
-  const t = WEAPON_CATEGORY_TRAITS[m.weapon] || {};
-  const mult = m.weapon === 'axes' ? t.cleaveMult : m.weapon === 'spears' ? t.pierceSecondMult : 0;
-  if (mult) allies[0].hp -= Math.max(1, Math.floor(dmg * mult));
+  const weapon = skill?.weapon || m.weapon;
+  const t = WEAPON_CATEGORY_TRAITS[weapon] || {};
+  const mult = weapon === 'axes' ? t.cleaveMult : weapon === 'spears' ? t.pierceSecondMult : 0;
+  if (mult) {
+    const splash = Math.max(1, Math.floor(dmg * mult));
+    allyLoseHp(allies[0], splash);
+    if (skill?.weapon) logCombat(`Урон по помощнику: ${allies[0].name} — ${splash}.`, 'log-entry monster');
+  }
 }
 
 // Защита действует один раз за бой. Обе помехи расходуют один и тот же заряд.
@@ -381,7 +555,7 @@ function monsterKitAfterSkill(m, skill, landed) {
 
 // Меч: тварь парирует обычный физический удар героя. true — удар отбит.
 function tryMonsterParry(m) {
-  if (m.weapon !== 'swords') return false;
+  if (m.weapon !== 'swords' && !MONSTER_SKILLS[m.basicSkill || m.skill]?.weapons?.includes('swords')) return false;
   const chance = WEAPON_CATEGORY_TRAITS.swords.parryChance * (m.traitChanceMult || 1);
   if (Math.random() * 100 >= chance) return false;
   spawnFloatDamage('fighter-monster', 0, 'block', { mon: m, text: 'ПАРИРОВАЛ' });

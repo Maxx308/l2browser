@@ -691,6 +691,8 @@
 /* Счётчик убийств — в правом нижнем углу, напротив значка титула */
 .monster-card > .monster-kills {
   position: absolute; right: calc(7 * var(--u)); bottom: calc(4 * var(--u));
+}
+.monster-card > .monster-kills, .monster-title-footer .monster-kills {
   display: flex; align-items: center; gap: calc(3 * var(--u));
   margin: 0;
   font-family: 'PT Serif', Georgia, serif; letter-spacing: 0;
@@ -731,7 +733,28 @@
 .monster-hunter img { display: block; width: 100%; height: 100%; object-fit: cover; }
 button.monster-hunter { padding: 0; background: none; cursor: pointer; font: inherit; }
 button.monster-hunter:hover { transform: scale(1.12); }
-.monster-card > .monster-kills.to-title { cursor: pointer; }
+.monster-card > .monster-kills.to-title, .monster-title-footer .monster-kills.to-title { cursor: pointer; }
+.monster-card:has(> .monster-title-footer) { padding-bottom: calc(31 * var(--u)); }
+.monster-title-footer {
+  position: absolute; left: calc(6 * var(--u)); right: calc(7 * var(--u)); bottom: calc(3 * var(--u));
+  display: flex; align-items: center; justify-content: space-between; gap: calc(4 * var(--u));
+}
+.monster-title-footer .monster-kills { flex: none; white-space: nowrap; }
+.monster-title-button {
+  display: inline-flex; align-items: center; gap: calc(4 * var(--u)); min-width: 0;
+  padding: calc(2 * var(--u)) calc(5 * var(--u)) calc(2 * var(--u)) calc(2 * var(--u));
+  background: #21190f; color: var(--gold-bright); border: 1px solid #6e542f; border-radius: calc(4 * var(--u));
+  font-family: 'PT Serif', Georgia, serif; font-size: var(--fs-tiny); line-height: 1; cursor: pointer;
+}
+.monster-title-button:hover, .monster-title-button:focus-visible { border-color: var(--gold-bright); }
+.monster-title-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.monster-title-art { position: relative; flex: none; }
+.monster-title-art img { display: block; object-fit: cover; border-radius: calc(3 * var(--u)); }
+.monster-title-portrait { width: calc(27 * var(--u)); height: calc(20 * var(--u)); object-position: center 26%; }
+.monster-title-portrait + img {
+  position: absolute; right: -1px; bottom: -1px; width: calc(12 * var(--u)); height: calc(12 * var(--u));
+  border: 1px solid #6e542f;
+}
 .kills-title-ico {
   width: calc(14 * var(--u)); height: calc(14 * var(--u)); border-radius: calc(3 * var(--u));
   object-fit: cover; opacity: .45; filter: grayscale(.6);
@@ -765,6 +788,7 @@ button.monster-hunter:hover { transform: scale(1.12); }
 .title-example > div { display: flex; justify-content: space-between; gap: 10px; }
 .title-example b { color: #ffc870; font-weight: 600; white-space: nowrap; }
 .title-example s { color: var(--text-dim); font-weight: 400; }
+.title-example i { color: var(--text-dim); }
 .title-example > .title-example-note { display: block; margin-top: 3px; font-size: 11px; color: var(--text-dim); font-style: italic; }
 .title-sub { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--gold); margin: 14px 0 6px; }
 .title-step {
@@ -784,6 +808,16 @@ button.monster-hunter:hover { transform: scale(1.12); }
 .title-step-head em { margin-left: auto; font-style: normal; font-size: 13px; color: var(--text-dim); white-space: nowrap; }
 .title-step.done .title-step-head em { color: #a0d080; }
 .title-step-text { font-size: 13px; color: var(--text-dim); }
+.title-loot-bonus { min-width: 0; flex: 1; }
+.title-step .title-loot-bonus { margin-top: 7px; padding-top: 6px; border-top: 1px solid var(--border); }
+.title-loot-bonus-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; color: var(--gold-bright); }
+.title-loot-bonus-head b { color: #ffc870; font-size: 15px; white-space: nowrap; }
+.title-loot-bonus .title-step-text { margin-top: 2px; }
+.title-bonus-active {
+  display: flex; align-items: flex-start; gap: 9px; margin: 10px 0 7px; padding: 8px 9px;
+  background: rgba(184, 148, 90, .10); border: 1px solid #6e542f; border-radius: 4px;
+}
+.title-bonus-active img { width: 26px; height: 26px; flex: none; border-radius: 4px; object-fit: cover; }
 .title-miss { margin-top: 3px; font-size: 12px; color: #d8b080; }
 .title-note { margin-top: 10px; font-size: 12px; color: var(--text-dim); font-style: italic; }
 .title-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
@@ -1113,7 +1147,9 @@ button.monster-hunter:hover { transform: scale(1.12); }
   .hunt-tiles .monster-card .monster-head,
   .hunt-showcase .monster-card .monster-head { margin-top: calc(2 * var(--u)); }
   .hunt-tiles .monster-card .monster-hunter,
-  .hunt-showcase .monster-card .monster-hunter { left: calc(var(--pic) + 6 * var(--u)); }
+  .hunt-showcase .monster-card .monster-hunter,
+  .hunt-tiles .monster-title-footer,
+  .hunt-showcase .monster-title-footer { left: calc(var(--pic) + 6 * var(--u)); }
 
   /* «Витрина»: список + выбранная карточка */
   .monsters-grid.hunt-showcase {

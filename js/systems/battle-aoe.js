@@ -60,7 +60,8 @@ function aoePhysHit(m, mult, elemBonusPct) {
   // v0.38: Печать света, Равновесие (Храмовник)
   const light = typeof subclassOnWeaponHit === 'function' ? subclassOnWeaponHit(m) : 0;
   // v0.36.3: зарубка — у каждой цели своя (раньше массовые навыки её не учитывали)
-  return { miss: false, dmg: monsterTagDmg(m, applyWoundMult(m, withSkillFlat(Math.max(1, dmg)) + light), heroPhysKinds(cat)), crit };
+  const hit = applyT5HitDamage(m, applyWoundMult(m, withSkillFlat(Math.max(1, dmg)) + light), false);
+  return { miss: false, dmg: monsterTagDmg(m, hit, heroPhysKinds(cat)), crit };
 }
 
 // Магический удар по одному мобу. Возвращает { miss, dmg }.
@@ -79,7 +80,8 @@ function aoeMagHit(m, mult, elemId) {
   if (eb > 0) dmg = Math.floor(dmg * (1 + eb / 100));
   const mix = getMixtureAtkMult();
   if (mix > 1) dmg = Math.floor(dmg * mix);
-  return { miss: false, dmg: monsterTagDmg(m, withSkillFlat(Math.max(1, dmg)), ['magic', elemId]) };
+  const hit = applyT5HitDamage(m, withSkillFlat(Math.max(1, dmg)), true);
+  return { miss: false, dmg: monsterTagDmg(m, hit, ['magic', elemId]) };
 }
 
 // ---------- ПРИМЕНЕНИЕ УРОНА ----------
@@ -140,8 +142,10 @@ function aoeGiveXp(skill, extraElems) {
 
 function aoeHeal(amount, opts) {
   const p = state.player;
-  const want = Math.max(0, Math.floor(amount));
+  const want = Math.max(0, Math.floor(amount * (1 + (p.t5SetEffects?.healPct || 0) / 100)));
   const heal = Math.min(want, p.maxHp - p.hp);
+  const action = state.battle.t5Action;
+  if (heal > 0 && action?.skill && !opts?.sourceAlly) action.support = true;
   if (heal > 0) { p.hp += heal; spawnFloatDamage('fighter-player', heal, 'heal', opts); }
   // v0.38: пассивки подклассов видят лечение уже после прибавки (Благодать, Очищение, Сок древа, Живучесть…)
   if (typeof subclassOnHeroHeal === 'function') subclassOnHeroHeal(Math.max(0, heal), want - Math.max(0, heal));
@@ -325,15 +329,7 @@ function performAoeSkill(skill, data) {
       aoeGiveXp(skill);
       if (conductor) notes.push('проводник: молния не слабеет');
       // Цепной разум: шанс снизить КД
-      const chainLvl = p.learnedSkills['chainMind'] || 0;
-      if (chainLvl > 0 && SKILLS['chainMind']) {
-        const cd = SKILLS['chainMind'].levels[chainLvl - 1];
-        if (cd && cd.chance && Math.random() * 100 < cd.chance + (typeof subclassChainMindBonus === 'function' ? subclassChainMindBonus() : 0)) {
-          state.battle.skillCooldowns[skill.id] = Math.max(0, (state.battle.skillCooldowns[skill.id] || 0) - 1);
-          notes.push('🧠 Цепной разум: КД −1');
-          if (typeof subclassOnChainMind === 'function') subclassOnChainMind();   // v0.38: Искрение
-        }
-      }
+      applyChainMind(skill.id, notes);
       line = `⚡ ${skill.name}: ${r.total} (прыжков: ${hits.length})`;
       if (typeof subclassAfterChain === 'function') notes.push(subclassAfterChain(hits));   // v0.38: Цепь сна
       break;
@@ -373,6 +369,7 @@ function performAoeSkill(skill, data) {
       state.battle.blizzardRune = {
         group: state.battle.monsters,
         multiplier: data.multiplier, targets: data.targets, atbCut: data.atbCut, lvl,
+        t5Action: state.battle.t5Action,
       };
       aoeGiveXp(skill);
       line = `✶ Руна вьюги начерчена`;
@@ -410,7 +407,14 @@ function tickBlizzardRune() {
   alive.forEach(m => { if (getDebuff('monster', 'rune', m.index)) removeDebuff('monster', 'rune', m.index); });
   if (!targets.length) return;
 
-  const hits = targets.map(m => ({ m, ...aoeMagHit(m, rune.multiplier * (typeof subclassRuneMult === 'function' ? subclassRuneMult(m) : 1), 'ice'), type: 'magic', fx: 'blizzard' }));   // v0.38: Закалка (Мастер горна)
+  const previousAction = state.battle.t5Action;
+  state.battle.t5Action = rune.t5Action;
+  let hits;
+  try {
+    hits = targets.map(m => ({ m, ...aoeMagHit(m, rune.multiplier * (typeof subclassRuneMult === 'function' ? subclassRuneMult(m) : 1), 'ice'), type: 'magic', fx: 'blizzard' }));
+  } finally {
+    state.battle.t5Action = previousAction;
+  }   // v0.38: Закалка (Мастер горна)
   // v0.19.1: Буран разносит Метки Жадности мага на всех задетых
   if (typeof copyGreedMarks === 'function') copyGreedMarks(hits.filter(h => !h.miss).map(h => h.m), 'mage');
   const r = aoeApply(hits);

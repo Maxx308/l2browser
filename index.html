@@ -86,39 +86,39 @@ applyTextFont(getSavedTextFont());
 <!-- v0.36.2: библиотека облака (Supabase, 213 КБ) переехала вниз, к остальным скриптам:
      в шапке она задерживала показ страницы, пока не скачается целиком. -->
 
-<link rel="stylesheet" href="css/base.css?v=0.43">
-<link rel="stylesheet" href="css/effects.css?v=0.43">
-<link rel="stylesheet" href="css/monsters.css?v=0.43">
-<link rel="stylesheet" href="css/city-map.css?v=0.43">
-<link rel="stylesheet" href="css/battle.css?v=0.43">
-<link rel="stylesheet" href="css/debuffs.css?v=0.43">
-<link rel="stylesheet" href="css/battle-autostop.css?v=0.43">
-<link rel="stylesheet" href="css/battle-arena.css?v=0.43">
-<link rel="stylesheet" href="css/underwood-fall.css?v=0.43">
-<link rel="stylesheet" href="css/battle-session.css?v=0.43">
-<link rel="stylesheet" href="css/battle-rest.css?v=0.43">
-<link rel="stylesheet" href="css/inventory.css?v=0.43">
-<link rel="stylesheet" href="css/inventory-equip.css?v=0.43">
-<link rel="stylesheet" href="css/inventory-slots.css?v=0.43">
-<link rel="stylesheet" href="css/windows.css?v=0.43">
-<link rel="stylesheet" href="css/screens.css?v=0.43">
-<link rel="stylesheet" href="css/patches.css?v=0.43">
-<link rel="stylesheet" href="css/settings.css?v=0.43">
-<link rel="stylesheet" href="css/hunt-rewards.css?v=0.43">
-<link rel="stylesheet" href="css/cheat.css?v=0.43">
-<link rel="stylesheet" href="css/overlays.css?v=0.43">
-<link rel="stylesheet" href="css/dialogue.css?v=0.43">
-<link rel="stylesheet" href="css/storage.css?v=0.43">
-<link rel="stylesheet" href="css/refine.css?v=0.43">
-<link rel="stylesheet" href="css/alchemist.css?v=0.43">
-<link rel="stylesheet" href="css/leaderboard.css?v=0.43">
-<link rel="stylesheet" href="css/hero-inspect.css?v=0.43">
-<link rel="stylesheet" href="css/chronicle.css?v=0.43">
-<link rel="stylesheet" href="css/daynight.css?v=0.43">
-<link rel="stylesheet" href="css/expeditions.css?v=0.43">
-<link rel="stylesheet" href="css/subclass.css?v=0.43">
-<link rel="stylesheet" href="css/vip.css?v=0.43">
-<link rel="stylesheet" href="css/tutorial.css?v=0.43">
+<link rel="stylesheet" href="css/base.css?v=0.44">
+<link rel="stylesheet" href="css/effects.css?v=0.44">
+<link rel="stylesheet" href="css/monsters.css?v=0.44">
+<link rel="stylesheet" href="css/city-map.css?v=0.44">
+<link rel="stylesheet" href="css/battle.css?v=0.44">
+<link rel="stylesheet" href="css/debuffs.css?v=0.44">
+<link rel="stylesheet" href="css/battle-autostop.css?v=0.44">
+<link rel="stylesheet" href="css/battle-arena.css?v=0.44">
+<link rel="stylesheet" href="css/underwood-fall.css?v=0.44">
+<link rel="stylesheet" href="css/battle-session.css?v=0.44">
+<link rel="stylesheet" href="css/battle-rest.css?v=0.44">
+<link rel="stylesheet" href="css/inventory.css?v=0.44">
+<link rel="stylesheet" href="css/inventory-equip.css?v=0.44">
+<link rel="stylesheet" href="css/inventory-slots.css?v=0.44">
+<link rel="stylesheet" href="css/windows.css?v=0.44">
+<link rel="stylesheet" href="css/screens.css?v=0.44">
+<link rel="stylesheet" href="css/patches.css?v=0.44">
+<link rel="stylesheet" href="css/settings.css?v=0.44">
+<link rel="stylesheet" href="css/hunt-rewards.css?v=0.44">
+<link rel="stylesheet" href="css/cheat.css?v=0.44">
+<link rel="stylesheet" href="css/overlays.css?v=0.44">
+<link rel="stylesheet" href="css/dialogue.css?v=0.44">
+<link rel="stylesheet" href="css/storage.css?v=0.44">
+<link rel="stylesheet" href="css/refine.css?v=0.44">
+<link rel="stylesheet" href="css/alchemist.css?v=0.44">
+<link rel="stylesheet" href="css/leaderboard.css?v=0.44">
+<link rel="stylesheet" href="css/hero-inspect.css?v=0.44">
+<link rel="stylesheet" href="css/chronicle.css?v=0.44">
+<link rel="stylesheet" href="css/daynight.css?v=0.44">
+<link rel="stylesheet" href="css/expeditions.css?v=0.44">
+<link rel="stylesheet" href="css/subclass.css?v=0.44">
+<link rel="stylesheet" href="css/vip.css?v=0.44">
+<link rel="stylesheet" href="css/tutorial.css?v=0.44">
 </head>
 <body>
 
@@ -297,6 +297,7 @@ applyTextFont(getSavedTextFont());
   <div class="effects-panel" id="effects-panel"></div>
 
   <div class="panel active" id="panel-hunt">
+    <section id="worm-place" hidden><h2></h2></section>
     <div id="hunt-view">
       <div class="soul-hunt-bar" id="soul-hunt-bar" style="display:none"></div>
       <div class="monsters-grid" id="monsters-grid"></div>
@@ -721,6 +722,14 @@ applyTextFont(getSavedTextFont());
         </div>
         <div id="map-travel-slot-outskirts"></div>
       </div>
+      <div class="map-card" data-loc="belly" id="map-card-belly" style="display:none;">
+        <div onclick="tryTravel('belly')" style="cursor:pointer;">
+          <div class="map-name">Чрево зверя</div>
+          <div class="map-desc">Под влажными сводами уходят вглубь костяные тропы.</div>
+          <div class="map-meta" id="map-meta-belly"></div>
+        </div>
+        <div id="map-travel-slot-belly"></div>
+      </div>
     </div>
   </div>
 
@@ -1061,7 +1070,6 @@ applyTextFont(getSavedTextFont());
       <div class="window-tab" data-forge="jewelry" onclick="switchForgeTab('jewelry')">ЮВЕЛИРКА</div>
       <div class="window-tab" data-forge="consumables" onclick="switchForgeTab('consumables')">РАСХОДНИКИ</div>
     </div>
-    <div class="window-subtabs" id="forge-subtabs" style="display:none;"></div>
     <div class="window-content">
       <div class="pane active" id="forge-pane-resources"></div>
       <div class="pane" id="forge-pane-armor"></div>
@@ -1570,7 +1578,7 @@ applyTextFont(getSavedTextFont());
      v0.36.2: подключается здесь, а не в шапке (должна стоять раньше js/systems/cloud.js). -->
 <script src="js/vendor/supabase-2.118.0.js" defer></script>
 
-<script src="js/app.bundle.js?v=0.43" defer></script>
+<script src="js/app.bundle.js?v=0.44" defer></script>
 
 </body>
 </html>

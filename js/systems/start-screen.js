@@ -722,6 +722,7 @@ function resetStateToFresh() {
   state.player.weaponSkills = {};
   state.player.elements = {};
   state.player.monsterKills = {};
+  state.player.encounteredMonsters = {};
   state.player.huntRewardChoices = {};
 
   // v0.36.3: поручения, экспедиция, темп охоты и личные настройки прошлого героя

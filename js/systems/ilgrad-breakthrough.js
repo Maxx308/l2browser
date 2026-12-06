@@ -180,6 +180,7 @@ function breakTopUp() {
     m.atb = 0;
     m.reinforcement = true;
     b.monsters.push(m);
+    rememberMonsterEncounter(m.id);
     alive++;
   }
 }

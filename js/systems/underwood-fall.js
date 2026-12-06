@@ -86,7 +86,7 @@ function fallOpenCity() {
   p.currentLocation = 'ilgrad';
   annalsFirst('loc.ilgrad');
   if (typeof loreSyncBeasts === 'function') loreSyncBeasts(false);
-  checkLevelUp();   // потолок поднялся до 30
+  checkLevelUp();
   recalcStats();
   updateTopStatus();
   updateCharacterPanel();
@@ -95,8 +95,9 @@ function fallOpenCity() {
   renderMonsters();
   window.scrollTo(0, 0);
   saveCurrentSlot();
-  logCombat('🏰 Ильград открыт. Максимальный уровень теперь 30.', 'log-entry levelup');
-  showToast('🏰', 'Ильград открыт · уровень до 30');
+  const maxLevel = getMaxPlayerLevel();
+  logCombat(`🏰 Ильград открыт. Максимальный уровень теперь ${maxLevel}.`, 'log-entry levelup');
+  showToast('🏰', `Ильград открыт · уровень до ${maxLevel}`);
 }
 
 // После загрузки героя, застрявшего посреди цепочки.

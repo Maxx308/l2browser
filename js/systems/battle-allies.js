@@ -22,13 +22,18 @@ function alliesList() {
 function alliesHasRoom() {
   return alliesList().length < ALLY_MAX;
 }
-function alliesAdd(a) {
+function alliesAdd(a, { applySetBonus = true } = {}) {
   if (!state.battle.allies) state.battle.allies = [];
   if (!alliesHasRoom()) return null;
   a.uid = ++ALLY_UID;
-  a.hp = Math.max(1, Math.floor(a.hp));
-  a.maxHp = Math.max(1, Math.floor(a.maxHp || a.hp));
-  a.atk = a.atk > 0 ? Math.max(1, Math.floor(a.atk)) : 0;   // 0 — не бьёт (тотемы Камня и Духов)
+  const gear = applySetBonus ? state.player.t5SetEffects : null;
+  const hpMult = 1 + (gear?.allyHpPct || 0) / 100;
+  const atkMult = 1 + (gear?.allyAtkPct || 0) / 100;
+  a.maxHp = Math.max(1, Math.floor((a.maxHp || a.hp) * hpMult));
+  a.hp = Math.max(1, Math.floor(a.hp * hpMult));
+  a.atk = a.atk > 0 ? Math.max(1, Math.floor(a.atk * atkMult)) : 0;   // 0 — не бьёт (тотемы Камня и Духов)
+  if (a.baseHp !== undefined) a.baseHp *= hpMult;
+  if (a.baseAtk !== undefined) a.baseAtk *= atkMult;
   state.battle.allies.push(a);
   alliesRender(true);
   bxShowAllyArrival(a);
@@ -84,7 +89,7 @@ function alliesAct() {
     if (!m || m.hp <= 0) return;
     const variance = Math.floor(a.atk * 0.2);
     const raw = a.atk + Math.floor(Math.random() * variance * 2) - variance;
-    const dmg = monsterTagDmg(m, Math.max(1, Math.floor(raw - (m.pDef || 0) * ALLY_PDEF_FACTOR)), ['physical']);
+    const dmg = monsterTagDmg(m, Math.max(1, Math.floor(raw - (m.pDef || 0) * ALLY_PDEF_FACTOR)), ['physical'], a);
     const rage = a.totem && a.kind === 'rage';
     hits.push({ m, miss: false, dmg, type: 'dmg', fx: rage ? 'proj:fire' : 'slash', sourceAlly: rage ? a.uid : null });
     parts.push(dmg);
@@ -115,14 +120,29 @@ function alliesTryIntercept(m, skill) {
 }
 
 // Урон твари по союзнику: без защиты героя, со своим разбросом.
+
+function allyLoseHp(ally, damage) {
+  ally.hp -= damage;
+  const b = state.battle;
+  const revive = state.player.t5SetEffects?.allySecondLife;
+  if (ally.hp > 0 || !revive || b.t5SecondLifeSpent) return;
+  b.t5SecondLifeSpent = true;
+  ally.hp = Math.max(1, Math.floor(ally.maxHp * revive / 100));
+  logCombat('✦ Вторая жизнь сохраняет ' + ally.name + ' ' + ally.hp + ' HP.', 'log-entry player-skill');
+}
+
 function allyTakeHit(a, m, skill) {
   const base = m.mpDry ? Math.floor(m.atk * MONSTER_DRY_ATK_MULT) : m.atk;
   const variance = Math.floor(base * 0.3);
   let raw = base + Math.floor(Math.random() * variance * 2) - variance;
   if (typeof monsterKitRaw === 'function') raw = monsterKitRaw(m, skill, raw);
   const mult = typeof subclassMonsterWeakMult === 'function' ? subclassMonsterWeakMult(m) : 1;   // Оковы / Проклятие слабости
-  const dmg = Math.max(1, Math.floor(raw * mult) - (a.absorb || 0));   // v0.38: Каменная кровь — элементали держат поглощение героя
-  a.hp -= dmg;
+  const absorbed = Math.max(1, Math.floor(raw * mult) - (a.absorb || 0));
+  const dmg = Math.floor(absorbed * (1 + (a.knightChallenge?.bonusPct || 0) / 100));
+  if (skill?.challengePct) {
+    a.knightChallenge = { turnsLeft: skill.challengeTurns, bonusPct: skill.challengePct };
+  }   // v0.38: Каменная кровь — элементали держат поглощение героя
+  allyLoseHp(a, dmg);
   bxNoteAllyHit(a.uid, m, dmg);
   logCombat(`🩸 ${m.name} бьёт ${a.name}: ${dmg}`, 'log-entry monster', a.hp > 0 ? `осталось ${Math.max(0, Math.floor(a.hp))}/${a.maxHp}` : '');
   alliesReap();
@@ -134,7 +154,7 @@ function allyTakeDamageFor(dmg) {
   const list = alliesList();
   if (!list.length) return null;
   const a = list.reduce((best, x) => (x.hp > best.hp ? x : best), list[0]);
-  a.hp -= dmg;
+  allyLoseHp(a, dmg);
   alliesReap();
   alliesRender();
   return a;

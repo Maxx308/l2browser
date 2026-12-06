@@ -1,4 +1,4 @@
-// L2 BROWSER — СБОРКА v0.43 (build.js; правки — в js/**, а не сюда). Файлов: 109
+// L2 BROWSER — СБОРКА v0.44 (build.js; правки — в js/**, а не сюда). Файлов: 109
 // ==== ФАЙЛ js/data/config.js ====
 const CHEAT_MULTIPLIER = 10;
 const MP_COST_PER_ATTACK = 5;
@@ -61,7 +61,7 @@ if (typeof tutFreeFieldPath === 'function' && tutFreeFieldPath(from, to)) return
 return t * MAGIC_PATH_PRICE_PER_SECOND;
 }
 function travelTime(from, to) {
-if ((to === 'ilgrad' || to === 'outskirts') && !(typeof ilgradOpen === 'function' && ilgradOpen())) return undefined;
+if (['ilgrad','outskirts','belly'].includes(to) && !(typeof ilgradOpen === 'function' && ilgradOpen())) return undefined;
 if (to === 'town' && state.player && state.player.underwoodFallen) return undefined;
 return TRAVEL_TIMES[`${from}->${to}`];
 }
@@ -82,6 +82,8 @@ const TRAVEL_TIMES = {
 'ilgrad->mine':  240,
 'ilgrad->outskirts': 30,
 'outskirts->ilgrad': 30,
+'ilgrad->belly': 90,
+'belly->ilgrad': 90,
 };
 const LOCATION_NAMES = {
 town:  'Город Андервуд',
@@ -89,6 +91,7 @@ field: 'Зелёная поляна',
 mine:  'Копи',
 ilgrad: 'Ильград',
 outskirts: 'Окраины Ильграда',
+belly: 'Чрево зверя',
 };
 const WORLD_DAY_MIN = 120;
 const WORLD_PHASES = [
@@ -117,16 +120,29 @@ const ALL_RESOURCES = [
 'Потемневший медальон', 'Костяной клык', 'Крепкая жила', 'Застывший вздох', 'Обломок дубины',
 'Сырой гранат',
 ];
-const MAX_PLAYER_LEVEL = 30;
+const MAX_PLAYER_LEVEL = 40;
 const LEVEL_CAP_BEFORE_ILGRAD = 20;
 const XP_MONSTER_MULTIPLIER = 3;
+const BELLY_PROGRESSION_LEVEL = 30;
+const BELLY_XP_REQUIREMENTS = {
+31: 2_350_000,
+32: 2_550_000,
+33: 2_750_000,
+34: 2_975_000,
+35: 3_175_000,
+36: 3_425_000,
+37: 3_650_000,
+38: 3_900_000,
+39: 4_175_000,
+40: 4_450_000,
+};
 function getMaxPlayerLevel() {
 return (state.player && state.player.ilgradOpen) ? MAX_PLAYER_LEVEL : LEVEL_CAP_BEFORE_ILGRAD;
 }
 function getXpForLevel(level) {
 if (level <= 1) return 0;
 if (level > MAX_PLAYER_LEVEL) return Infinity;
-return Math.floor(50 * Math.pow(level, 2.5));
+return BELLY_XP_REQUIREMENTS[level] ?? Math.floor(50 * Math.pow(level, 2.5));
 }
 function getTotalXpForLevel(level) {
 let total = 0;
@@ -134,6 +150,14 @@ for (let i = 2; i <= level; i++) {
 total += getXpForLevel(i);
 }
 return total;
+}
+function getHuntXpAward(xp, monsterLevel) {
+if (monsterLevel >= BELLY_PROGRESSION_LEVEL) return xp;
+const p = state.player;
+if (p.level >= BELLY_PROGRESSION_LEVEL) return 0;
+if (getMaxPlayerLevel() < BELLY_PROGRESSION_LEVEL || xp <= getXpForLevel(p.level + 1) - p.xp) return xp;
+const remaining = getTotalXpForLevel(BELLY_PROGRESSION_LEVEL) - getTotalXpForLevel(p.level) - p.xp;
+return Math.max(0, Math.min(xp, remaining));
 }
 const MAX_TIER_REFINE = {
 1: 5,
@@ -165,7 +189,7 @@ const REFINE_PRICE_BY_TIER = {
 2: 2000,
 3: 5000,
 4: 20000,
-5: 50000,
+5: 80000,
 };
 const REFINE_CHANCE_STEP = 5;
 const REFINE_CHANCE_DROP = 10;
@@ -174,7 +198,9 @@ const REFINE_CHANCE_START = 100;
 function getRefineChance(level) {
 const nextLevel = (level || 0) + 1;
 const steps = Math.floor((nextLevel - 1) / REFINE_CHANCE_STEP);
-let chance = REFINE_CHANCE_START - steps * REFINE_CHANCE_DROP;
+let chance = nextLevel >= 21 && nextLevel <= 25
+? 50
+: REFINE_CHANCE_START - steps * REFINE_CHANCE_DROP;
 if (chance < REFINE_CHANCE_MIN) chance = REFINE_CHANCE_MIN;
 if (typeof subclassRefineChanceBonus === 'function') chance = Math.min(100, chance + subclassRefineChanceBonus());
 return chance;
@@ -1039,7 +1065,7 @@ cssClass: 'variant-normal',
 ancient: {
 id: 'ancient', name: 'Древний', prefix: 'Древний ',
 levelBonus: 1,
-hpMult: 2, mpMult: 2, atkMult: 1.5, xpMult: 2, dropMult: 3, goldMult: 2,
+hpMult: 2, mpMult: 2, atkMult: 1.5, xpMult: 2, dropMult: 3, goldMult: 1.5,
 pDefMult: 1.5, mDefMult: 1.5,
 traitChanceMult: 1.375,
 cssClass: 'variant-ancient',
@@ -1047,7 +1073,7 @@ cssClass: 'variant-ancient',
 bloody: {
 id: 'bloody', name: 'Кровавый', prefix: 'Кровавый ',
 levelBonus: 2,
-hpMult: 4, mpMult: 4, atkMult: 2.5, xpMult: 5, dropMult: 10, goldMult: 4,
+hpMult: 4, mpMult: 4, atkMult: 2.5, xpMult: 5, dropMult: 10, goldMult: 2.2,
 pDefMult: 2, mDefMult: 2,
 traitChanceMult: 1.875,
 cssClass: 'variant-bloody',
@@ -1249,7 +1275,7 @@ drops: [
 const MONSTER_TAGS = {
 nocturnal: { name: 'Ночной',     icon: 'img/tags/nocturnal.webp', desc: 'выходит на охоту в темноте. Ночью стаи на 1 больше, а за бой приходит до 15' },
 diurnal:   { name: 'Дневной',    icon: 'img/tags/diurnal.webp', desc: 'активен днём. Днём стаи на 1 больше, а за бой приходит до 15' },
-magic:     { name: 'Магия',      icon: 'img/tags/magic.webp', desc: 'бьёт магией. Мана питает заклинания и щит: половина урона уходит в ману. Кончилась мана — щит лопнул, удары слабее и физические' },
+magic:     { name: 'Магия',      icon: 'img/tags/magic.webp', desc: 'бьёт магией. Если у твари есть мана, она питает заклинания и щит: до половины урона уходит в ману. Кончилась мана — щит лопнул, удары слабее и физические' },
 hybrid:    { name: 'Полумагия',  icon: 'img/tags/hybrid.webp', desc: 'каждый удар случайно либо физический, либо магический' },
 dead:      { name: 'Мёртвый',    icon: 'img/tags/dead.webp', desc: 'магия Смерти −10%, магия Жизни +20%, Исцеление мага ранит', healHurts: true, mods: { death: -10, life: 20 } },
 bone:      { name: 'Кость',      icon: 'img/tags/bone.webp', desc: 'дробящее +20%, режущее и колющее −15%', mods: { blunt: 20, slash: -15, pierce: -15 } },
@@ -1257,6 +1283,9 @@ flesh:     { name: 'Плоть',      icon: 'img/tags/flesh.webp', desc: 'ого
 ethereal:  { name: 'Бесплотный', icon: 'img/tags/ethereal.webp', desc: '15% ударов проходят насквозь (точность не помогает), физический урон −20%, магия +20%', trueDodge: 15, mods: { physical: -20, magic: 20 } },
 construct: { name: 'Конструкт',  icon: 'img/tags/construct.webp', desc: 'не кровоточит, лёд +15%', bleedImmune: true, mods: { ice: 15 } },
 thorny:    { name: 'Шипы',       icon: 'img/tags/thorny.webp', desc: 'ближний удар возвращается уроном: уровень твари минус поглощение героя', thorns: true },
+artel:     { name: 'Артель',     icon: 'img/skills/subclass/fmSmith.webp', desc: 'единый противник из пяти бойцов. В налёте каждый бьёт своим оружием' },
+mimic:     { name: 'Оборотень',  icon: 'img/skills/subclass/swDouble.webp', desc: 'на первом ходу принимает облик героя или знакомой твари. Характеристики сохраняет, приёмы берёт у выбранного облика' },
+summoner:  { name: 'Призыватель', icon: 'img/skills/subclass/nmRaise.webp', desc: 'зовёт нежить своего подтипа. Призванные вступают в бой сверх лимита стаи, без добычи и зачёта убийств' },
 warrior:   { name: 'Воин',       icon: 'img/tags/warrior.webp', desc: 'обученный боец' },
 beast:     { name: 'Зверь',      icon: 'img/tags/beast.webp', desc: 'дикая тварь' },
 scavenger: { name: 'Падальщик',  icon: 'img/tags/scavenger.webp', desc: 'рядом пала тварь — лечится на 10%, но сам хилее (здоровье −10%)', scavenge: true, hpPct: -10 },
@@ -1265,7 +1294,7 @@ weaver:    { name: 'Ткач',       icon: 'img/tags/weaver.webp', desc: 'опл
 wood:      { name: 'Древо',      icon: 'img/tags/wood.webp', desc: 'огонь +25%, режущее +15%, колющее −15%, не кровоточит', bleedImmune: true, mods: { fire: 25, slash: 15, pierce: -15 } },
 human:     { name: 'Человек',    icon: 'img/tags/human.webp', desc: 'колющее +10%', mods: { pierce: 10 } },
 amphibian: { name: 'Земноводное', icon: 'img/tags/amphibian.webp', desc: 'колющее и дробящее +10%, молния +20%, огонь −15%', mods: { pierce: 10, blunt: 10, lightning: 20, fire: -15 } },
-cave:      { name: 'Подземный',  icon: 'img/tags/cave.webp', desc: 'живёт в штольнях: день и ночь ему безразличны' },
+cave:      { name: 'Подземный',  icon: 'img/tags/cave.webp', desc: 'живёт под землёй: день и ночь ему безразличны' },
 scaled:    { name: 'Чешуя',      icon: 'img/tags/scaled.webp', desc: 'колющее +15% (бьёт между чешуй), лёд +20%', mods: { pierce: 15, ice: 20 } },
 chitin:    { name: 'Хитин',      icon: 'img/tags/chitin.webp', desc: 'дробящее +20%, режущее и колющее −10%, огонь +10%', mods: { blunt: 20, slash: -10, pierce: -10, fire: 10 } },
 flying:    { name: 'Летун',      icon: 'img/tags/flying.webp', desc: 'стрелы и болты +20%, режущее +15%: тонкие крылья', mods: { ranged: 20, slash: 15 } },
@@ -1374,7 +1403,83 @@ drops: [
 ],
 },
 ];
-const ALL_HUNT_MONSTERS = [...MONSTERS, ...MINE_MONSTERS, ...OUTSKIRTS_MONSTERS];
+const BELLY_PREVIEW_STATS = {
+atk: 48,
+goldMin: 360, goldMax: 440, goldChance: 85,
+pack: 'solo', drops: [],
+};
+const BELLY_MONSTERS = [
+{
+id: 'melkari', name: 'Мелкари', level: 30,
+basicSkill: 'crewRaid', skill: 'trip',
+tags: ['artel', 'warrior', 'flesh', 'keen', 'cave'],
+pack: 'crew',
+hp: 1500, atk: 48, attackType: 'physical',
+pDef: 104, mDef: 51,
+goldMin: 360, goldMax: 440, goldChance: 85,
+art: 'img/monsters/melkari-bonecarvers.webp',
+drops: [
+{ name: 'Роговая скоба', icon: 'img/materials/horn_clamp.webp', chance: 2.5, type: 'material', sellPrice: 10 },
+{ name: 'Пластина бурового панциря', icon: 'img/materials/burrow_shell_plate.webp', chance: 2.5, type: 'material', sellPrice: 10 },
+],
+},
+{
+...BELLY_PREVIEW_STATS,
+id: 'sinewWeaver', name: 'Жилоплёт', level: 32, attackType: 'physical',
+tags: ['flying', 'beast', 'swift', 'sharp', 'cave'],
+weapon: 'daggers',
+skill: 'weaverBreath',
+skillRotation: [null, 'weaverBackstab', null, 'weaverFlurry'],
+hp: 1750, pDef: 95, mDef: 59,
+art: 'img/monsters/sinew-weaver.webp',
+drops: [
+{ name: 'Шовная нить', icon: 'img/materials/suture_thread.webp', chance: 3.5, type: 'material', sellPrice: 12 },
+{ name: 'Крыловое сухожилие', icon: 'img/materials/wing_sinew.webp', chance: 2, type: 'material', sellPrice: 12 },
+],
+},
+{
+...BELLY_PREVIEW_STATS,
+id: 'shapeshifter', name: 'Перевёртыш', level: 34, attackType: 'magic',
+tags: ['mimic', 'flesh', 'thickhide', 'cave'],
+weapon: 'spears',
+hp: 2000, pDef: 111, mDef: 69,
+art: 'img/monsters/shapeshifter.webp',
+drops: [
+{ name: 'Многоликая кожа', icon: 'img/materials/manyfaced_hide.webp', chance: 2.5, type: 'material', sellPrice: 12 },
+{ name: 'Сгусток личин', icon: 'img/materials/mask_clot.webp', chance: 1.5, type: 'material', sellPrice: 16 },
+],
+},
+{
+...BELLY_PREVIEW_STATS,
+id: 'deathKnight', name: 'Рыцарь смерти', level: 36, attackType: 'hybrid',
+tags: ['dead', 'bone', 'warrior', 'formation', 'summoner', 'cave'],
+weapon: 'swords',
+skill: 'knightSummon',
+skillRotation: ['knightChallenge', 'knightWave'],
+hp: 2350, pDef: 129, mDef: 65,
+art: 'img/monsters/death-knight.webp',
+drops: [
+{ name: 'Осколок клятвенных лат', icon: 'img/materials/sworn_armor_shard.webp', chance: 1.5, type: 'material', sellPrice: 14 },
+{ name: 'Роговая скоба', icon: 'img/materials/horn_clamp.webp', chance: 2, type: 'material', sellPrice: 10 },
+{ name: 'Печать присяги', icon: 'img/materials/oath_seal.webp', chance: 0.35, type: 'material', sellPrice: 100, rare: true },
+],
+},
+{
+...BELLY_PREVIEW_STATS,
+id: 'lich', name: 'Лич', level: 38, attackType: 'magic',
+tags: ['dead', 'bone', 'summoner', 'cave'],
+skill: 'lichSummon',
+skillRotation: ['lichWeakness', 'lichBonds', null, 'lichWeakness', null, 'lichBonds', null],
+hp: 2700, pDef: 95, mDef: 89,
+art: 'img/monsters/lich.webp',
+drops: [
+{ name: 'Накладка гримуара', icon: 'img/materials/grimoire_mount.webp', chance: 1.5, type: 'material', sellPrice: 14 },
+{ name: 'Застывшие чернила', icon: 'img/materials/solidified_ink.webp', chance: 1.5, type: 'material', sellPrice: 16 },
+{ name: 'Живая страница', icon: 'img/materials/living_page.webp', chance: 0.35, type: 'material', sellPrice: 90, rare: true },
+],
+},
+];
+const ALL_HUNT_MONSTERS = [...MONSTERS, ...MINE_MONSTERS, ...OUTSKIRTS_MONSTERS, ...BELLY_MONSTERS];
 function buildMonsterInstance(template, variantId) {
 const variant = MONSTER_VARIANTS[variantId] || MONSTER_VARIANTS.normal;
 const tagFx = monsterTagStats(template);
@@ -1416,6 +1521,8 @@ atbMult: tagFx.atb, evaMult: tagFx.eva, heroEvaMult: tagFx.heroEva,
 armorIgnore: tagFx.armorIgnore, undying: tagFx.undying,
 weapon: template.weapon || null,
 skill: template.skill || null,
+basicSkill: template.basicSkill || null,
+skillRotation: template.skillRotation || null,
 tags: (() => {
 const attack = template.attackType === 'magic' ? 'magic' : template.attackType === 'hybrid' ? 'hybrid' : null;
 const list = [monsterTimeTag(template), attack, ...(template.tags || [])].filter(Boolean);
@@ -1517,13 +1624,15 @@ const HUNT_PACE_WINDOW_SEC = 7200;
 const HUNT_PACE_MAX_GAP_SEC = 300;
 const EXPEDITION_EARLY_REASONS = [
 { text: 'Кончилась провизия — пришлось повернуть к %townTo% раньше, чем собирал{ся|ась}.' },
-{ text: 'Хлынул ливень. Тропы раскисли, и охоту пришлось свернуть.' },
-{ text: 'Налетела гроза. Пересидеть её в %townIn% показалось умнее, чем под открытым небом.' },
+{ text: 'Хлынул ливень. Тропы раскисли, и охоту пришлось свернуть.', loc: ['field', 'mine', 'outskirts'] },
+{ text: 'Налетела гроза. Пересидеть её в %townIn% показалось умнее, чем под открытым небом.', loc: ['field', 'mine', 'outskirts'] },
 { text: 'С тракта пополз туман, густой, как молоко. В таком мёртвые видят лучше живых, и пришлось отступить к стенам.', loc: ['outskirts'] },
 { text: 'Со стены затрубили сбор. Когда трубят так, лучше быть по эту сторону ворот.', loc: ['outskirts'] },
 { text: 'Мёртвых вдруг стало вдвое больше. Откуда лезут — не разглядеть, и проверять не хотелось.', loc: ['outskirts'] },
 { text: 'О кости клинок тупится быстрее, чем о шкуру. Пришлось вернуться к точилу.', loc: ['outskirts'] },
 { text: 'Ночью на Окраинах не охотятся даже те, кто давно ничего не боится.', loc: ['outskirts'], night: true },
+{ text: 'Стенки тоннеля начали сходиться. Успел{|а} выйти до того, как проход закрылся.', loc: ['belly'] },
+{ text: 'Под ногами зашевелились кости. Пришлось повернуть назад, пока тропа была свободна.', loc: ['belly'] },
 { text: 'Набрёл{|а} на следы чего-то очень крупного и решил{|а} не испытывать судьбу.' },
 { text: 'Порвался ремень на снаряжении — без него далеко не уйдёшь.' },
 { text: 'Твари вдруг затихли и попрятались. Слишком тихо — пришлось вернуться.' },
@@ -1586,27 +1695,33 @@ resilience: {
 id: 'resilience', classId: 'warrior', name: 'Стойкость', type: 'passive',
 iconKey: 'skillResilience',
 iconPng: 'img/skills/warrior/resilience.webp',
-maxLevel: 5,
+maxLevel: 10,
 levels: [
 { pDefPercent: 5, maxHpPercent: 5 }, { pDefPercent: 6, maxHpPercent: 6 },
 { pDefPercent: 7, maxHpPercent: 7 }, { pDefPercent: 8, maxHpPercent: 8 },
 { pDefPercent: 9, maxHpPercent: 9 },
+{ pDefPercent: 10, maxHpPercent: 10 }, { pDefPercent: 11, maxHpPercent: 11 },
+{ pDefPercent: 12, maxHpPercent: 12 }, { pDefPercent: 13, maxHpPercent: 13 },
+{ pDefPercent: 14, maxHpPercent: 14 },
 ],
 getDesc: (lvl) => { const d = SKILLS.resilience.levels[lvl-1]; return `Пассивно: <span class="val">+${d.pDefPercent}%</span> физ. защиты и <span class="val">+${d.maxHpPercent}%</span> макс. HP.`; },
-getNextDesc: (lvl) => { if (lvl >= 5) return ''; const n = SKILLS.resilience.levels[lvl]; return `Следующий уровень: +${n.pDefPercent}% защиты, +${n.maxHpPercent}% HP`; }
+getNextDesc: (lvl) => { if (lvl >= SKILLS.resilience.maxLevel) return ''; const n = SKILLS.resilience.levels[lvl]; return `Следующий уровень: +${n.pDefPercent}% защиты, +${n.maxHpPercent}% HP`; }
 },
 weaponMasterW: {
 id: 'weaponMasterW', classId: 'warrior', name: 'Мастер оружия', type: 'passive',
 iconKey: 'skillWeaponMasterW',
 iconPng: 'img/skills/warrior/weaponMasterW.webp',
-maxLevel: 5,
+maxLevel: 10,
 levels: [
 { pAtkPercent: 5, pAtkFlat: 1 }, { pAtkPercent: 6, pAtkFlat: 2 },
 { pAtkPercent: 7, pAtkFlat: 3 }, { pAtkPercent: 8, pAtkFlat: 4 },
 { pAtkPercent: 9, pAtkFlat: 5 },
+{ pAtkPercent: 10, pAtkFlat: 6 }, { pAtkPercent: 11, pAtkFlat: 7 },
+{ pAtkPercent: 12, pAtkFlat: 8 }, { pAtkPercent: 13, pAtkFlat: 9 },
+{ pAtkPercent: 14, pAtkFlat: 10 },
 ],
 getDesc: (lvl) => { const d = SKILLS.weaponMasterW.levels[lvl-1]; return `Пассивно: <span class="val">+${d.pAtkPercent}%</span> всего физического урона и <span class="val">+${d.pAtkFlat}</span> плоского урона.`; },
-getNextDesc: (lvl) => { if (lvl >= 5) return ''; const n = SKILLS.weaponMasterW.levels[lvl]; return `Следующий уровень: +${n.pAtkPercent}% и +${n.pAtkFlat}`; }
+getNextDesc: (lvl) => { if (lvl >= SKILLS.weaponMasterW.maxLevel) return ''; const n = SKILLS.weaponMasterW.levels[lvl]; return `Следующий уровень: +${n.pAtkPercent}% и +${n.pAtkFlat}`; }
 },
 fireball: {
 id: 'fireball', classId: 'mage', name: 'Огненный шар', type: 'active',
@@ -1628,10 +1743,13 @@ manaRegen: {
 id: 'manaRegen', classId: 'mage', name: 'Регенерация маны', type: 'passive',
 iconKey: 'skillManaRegen',
 iconPng: 'img/skills/mage/manaRegen.webp',
-maxLevel: 5,
+maxLevel: 10,
 levels: [
 { mpRegenInBattle: 0.5 }, { mpRegenInBattle: 0.6 }, { mpRegenInBattle: 0.7 },
 { mpRegenInBattle: 0.8 }, { mpRegenInBattle: 1.0 },
+{ mpRegenInBattle: 1.13 }, { mpRegenInBattle: 1.25 },
+{ mpRegenInBattle: 1.38 }, { mpRegenInBattle: 1.5 },
+{ mpRegenInBattle: 1.63 },
 ],
 getRegen: (lvl, maxMp) => getScaledBattleRegen(SKILLS.manaRegen.levels[lvl - 1].mpRegenInBattle, maxMp, 850, 2.5),
 getDesc: (lvl) => {
@@ -1649,25 +1767,31 @@ weaponMasterM: {
 id: 'weaponMasterM', classId: 'mage', name: 'Мастер оружия', type: 'passive',
 iconKey: 'skillWeaponMasterM',
 iconPng: 'img/skills/mage/weaponMasterM.webp',
-maxLevel: 5,
+maxLevel: 10,
 levels: [
 { mAtkPercent: 1, mAtkFlat: 3 }, { mAtkPercent: 2, mAtkFlat: 4 }, { mAtkPercent: 3, mAtkFlat: 5 },
 { mAtkPercent: 4, mAtkFlat: 6 }, { mAtkPercent: 5, mAtkFlat: 8 },
+{ mAtkPercent: 6, mAtkFlat: 9 }, { mAtkPercent: 7, mAtkFlat: 11 },
+{ mAtkPercent: 8, mAtkFlat: 12 }, { mAtkPercent: 9, mAtkFlat: 13 },
+{ mAtkPercent: 10, mAtkFlat: 14 },
 ],
 getDesc: (lvl) => { const d = SKILLS.weaponMasterM.levels[lvl-1]; return `Пассивно: <span class="val">+${d.mAtkPercent}%</span> магической атаки и <span class="val">+${d.mAtkFlat}</span> сверху.`; },
-getNextDesc: (lvl) => { if (lvl >= 5) return ''; const n = SKILLS.weaponMasterM.levels[lvl]; return `Следующий уровень: +${n.mAtkPercent}% и +${n.mAtkFlat} маг. атаки`; }
+getNextDesc: (lvl) => { if (lvl >= SKILLS.weaponMasterM.maxLevel) return ''; const n = SKILLS.weaponMasterM.levels[lvl]; return `Следующий уровень: +${n.mAtkPercent}% и +${n.mAtkFlat} маг. атаки`; }
 },
 forestBlessing: {
 id: 'forestBlessing', raceId: 'elf', name: 'Благословение Леса', type: 'passive',
 iconKey: 'skillForestBlessing',
 iconPng: 'img/skills/elf/forest_blessing.webp',
-maxLevel: 5,
+maxLevel: 10,
 levels: [
 { lifeXpBonusPercent: 20 }, { lifeXpBonusPercent: 40 }, { lifeXpBonusPercent: 60 },
 { lifeXpBonusPercent: 80 }, { lifeXpBonusPercent: 100 },
+{ lifeXpBonusPercent: 120 }, { lifeXpBonusPercent: 140 },
+{ lifeXpBonusPercent: 160 }, { lifeXpBonusPercent: 180 },
+{ lifeXpBonusPercent: 200 },
 ],
 getDesc: (lvl) => { const d = SKILLS.forestBlessing.levels[lvl-1]; return `Пассивно: <span class="val">+${d.lifeXpBonusPercent}%</span> к опыту магии Жизни (лечение, Терновый вихрь, Похищение жизни).`; },
-getNextDesc: (lvl) => { if (lvl >= 5) return ''; const n = SKILLS.forestBlessing.levels[lvl]; return `Следующий уровень: +${n.lifeXpBonusPercent}% опыта Жизни`; }
+getNextDesc: (lvl) => { if (lvl >= SKILLS.forestBlessing.maxLevel) return ''; const n = SKILLS.forestBlessing.levels[lvl]; return `Следующий уровень: +${n.lifeXpBonusPercent}% опыта Жизни`; }
 },
 heal: {
 id: 'heal', classId: 'mage', raceId: 'elf', name: 'Исцеление', type: 'active',
@@ -1687,13 +1811,16 @@ fastPrayer: {
 id: 'fastPrayer', classId: 'mage', raceId: 'elf', name: 'Быстрая молитва', type: 'passive',
 iconKey: 'skillFastPrayer',
 iconPng: 'img/skills/elf/fast_prayer.webp',
-maxLevel: 5,
+maxLevel: 10,
 levels: [
 { atbPercent: 2 }, { atbPercent: 4 }, { atbPercent: 6 },
 { atbPercent: 8 }, { atbPercent: 10 },
+{ atbPercent: 12 }, { atbPercent: 14 },
+{ atbPercent: 16 }, { atbPercent: 18 },
+{ atbPercent: 20 },
 ],
 getDesc: (lvl) => { const d = SKILLS.fastPrayer.levels[lvl-1]; return `Пассивно: <span class="val">+${d.atbPercent}%</span> к скорости ATB.`; },
-getNextDesc: (lvl) => { if (lvl >= 5) return ''; const n = SKILLS.fastPrayer.levels[lvl]; return `Следующий уровень: +${n.atbPercent}% скорости ATB`; }
+getNextDesc: (lvl) => { if (lvl >= SKILLS.fastPrayer.maxLevel) return ''; const n = SKILLS.fastPrayer.levels[lvl]; return `Следующий уровень: +${n.atbPercent}% скорости ATB`; }
 },
 natureHeal: {
 id: 'natureHeal', classId: 'warrior', raceId: 'elf', name: 'Дыхание природы', type: 'active',
@@ -1713,13 +1840,16 @@ grace: {
 id: 'grace', classId: 'warrior', raceId: 'elf', name: 'Грация', type: 'passive',
 iconKey: 'skillGrace',
 iconPng: 'img/skills/elf/grace.webp',
-maxLevel: 5,
+maxLevel: 10,
 levels: [
 { evasionBonus: 1 }, { evasionBonus: 2 }, { evasionBonus: 3 },
 { evasionBonus: 4 }, { evasionBonus: 5 },
+{ evasionBonus: 6 }, { evasionBonus: 7 },
+{ evasionBonus: 8 }, { evasionBonus: 9 },
+{ evasionBonus: 10 },
 ],
 getDesc: (lvl) => { const d = SKILLS.grace.levels[lvl-1]; return `Пассивно: <span class="val">+${d.evasionBonus}%</span> к увороту.`; },
-getNextDesc: (lvl) => { if (lvl >= 5) return ''; const n = SKILLS.grace.levels[lvl]; return `Следующий уровень: +${n.evasionBonus}% уворота`; }
+getNextDesc: (lvl) => { if (lvl >= SKILLS.grace.maxLevel) return ''; const n = SKILLS.grace.levels[lvl]; return `Следующий уровень: +${n.evasionBonus}% уворота`; }
 },
 discharge: {
 id: 'discharge', raceId: 'drow', name: 'Разряд', type: 'active',
@@ -1738,34 +1868,45 @@ getNextDesc: (lvl) => { if (lvl >= 5) return ''; const n = SKILLS.discharge.leve
 },
 stormLegacy: {
 id: 'stormLegacy', raceId: 'drow', name: 'Наследие Грозы', type: 'passive',
-iconKey: 'skillStormLegacy', maxLevel: 5,
+iconKey: 'skillStormLegacy', maxLevel: 10,
 iconPng: 'img/skills/drow/storm_legacy.webp',
 levels: [
 { frequency: 5 }, { frequency: 4 }, { frequency: 3 },
 { frequency: 2 }, { frequency: 1 },
+{ frequency: 1, bonusDamage: 1 }, { frequency: 1, bonusDamage: 2 },
+{ frequency: 1, bonusDamage: 3 }, { frequency: 1, bonusDamage: 4 },
+{ frequency: 1, bonusDamage: 5 },
 ],
-getDesc: (lvl) => { const d = SKILLS.stormLegacy.levels[lvl-1]; return `Пассивно: каждый <span class="val">${d.frequency}-й</span> удар монстра по вам вызывает ответный удар Молнией (урон = 5 + ур. Молнии). У мага ответка ещё и лечит <span class="val">3%</span> макс. HP и заряжает следующий Разряд — он гарантированно парализует.`; },
-getNextDesc: (lvl) => { if (lvl >= 5) return ''; const n = SKILLS.stormLegacy.levels[lvl]; return `Следующий уровень: каждый ${n.frequency}-й удар`; }
+getDesc: (lvl) => { const d = SKILLS.stormLegacy.levels[lvl-1]; return `Пассивно: каждый <span class="val">${d.frequency}-й</span> удар монстра по вам вызывает ответный удар Молнией (урон = ${5 + (d.bonusDamage || 0)} + ур. Молнии). У мага ответка ещё и лечит <span class="val">3%</span> макс. HP и заряжает следующий Разряд — он гарантированно парализует.`; },
+getNextDesc: (lvl) => { if (lvl >= SKILLS.stormLegacy.maxLevel) return ''; const n = SKILLS.stormLegacy.levels[lvl]; return n.bonusDamage ? `Следующий уровень: +${n.bonusDamage} к урону ответной молнии` : `Следующий уровень: каждый ${n.frequency}-й удар`; }
 },
 lightningSpeed: {
 id: 'lightningSpeed', classId: 'warrior', raceId: 'drow', name: 'Скорость молнии', type: 'passive',
-iconKey: 'skillLightningSpeed', maxLevel: 5,
+iconKey: 'skillLightningSpeed', maxLevel: 10,
 iconPng: 'img/skills/drow/lightning_speed.webp',
-levels: [ { value: 10 }, { value: 20 }, { value: 30 }, { value: 40 }, { value: 50 } ],
+levels: [
+{ value: 10 }, { value: 20 }, { value: 30 }, { value: 40 }, { value: 50 },
+{ value: 60 }, { value: 70 },
+{ value: 80 }, { value: 90 },
+{ value: 100 },
+],
 cooldown: 2,
 getDesc: (lvl) => { const d = SKILLS.lightningSpeed.levels[lvl-1]; return `Пассивно: при увороте шкала ATB мгновенно заполняется на <span class="val">+${d.value}%</span>. Если шкала переполнится — вы ходите сразу, а лишнее остаётся на следующий ход. Следующий Разряд гарантированно <b>парализует</b> цель. Перезарядка: <span class="val">2</span> хода.`; },
-getNextDesc: (lvl) => { if (lvl >= 5) return ''; const n = SKILLS.lightningSpeed.levels[lvl]; return `Следующий уровень: +${n.value}% ATB`; }
+getNextDesc: (lvl) => { if (lvl >= SKILLS.lightningSpeed.maxLevel) return ''; const n = SKILLS.lightningSpeed.levels[lvl]; return `Следующий уровень: +${n.value}% ATB`; }
 },
 chainMind: {
 id: 'chainMind', classId: 'mage', raceId: 'drow', name: 'Цепной разум', type: 'passive',
-iconKey: 'skillChainMind', maxLevel: 5,
+iconKey: 'skillChainMind', maxLevel: 10,
 iconPng: 'img/skills/drow/chain_mind.webp',
 levels: [
 { chance: 20 }, { chance: 30 }, { chance: 40 },
 { chance: 50 }, { chance: 60 },
+{ chance: 70 }, { chance: 80 },
+{ chance: 90 }, { chance: 100 },
+{ chance: 100, extraChance: 10 },
 ],
-getDesc: (lvl) => { const d = SKILLS.chainMind.levels[lvl-1]; return `Пассивно: <span class="val">${d.chance}%</span> шанс уменьшить КД активного скилла на 1 ход при атаке.`; },
-getNextDesc: (lvl) => { if (lvl >= 5) return ''; const n = SKILLS.chainMind.levels[lvl]; return `Следующий уровень: ${n.chance}% шанс`; }
+getDesc: (lvl) => { const d = SKILLS.chainMind.levels[lvl-1]; return `Пассивно: <span class="val">${d.chance}%</span> шанс уменьшить КД Разряда или Цепной молнии на 1 ход.${d.extraChance ? ` С шансом <span class="val">${d.extraChance}%</span> снимает ещё 1 ход.` : ''}`; },
+getNextDesc: (lvl) => { if (lvl >= SKILLS.chainMind.maxLevel) return ''; const n = SKILLS.chainMind.levels[lvl]; return `Следующий уровень: ${n.chance}% шанс${n.extraChance ? `, ${n.extraChance}% на ещё 1 ход` : ''}`; }
 },
 orcRage: {
 id: 'orcRage', classId: 'warrior', raceId: 'orc',
@@ -1803,10 +1944,13 @@ orcBlood: {
 id: 'orcBlood', raceId: 'orc', name: 'Кровь орка', type: 'passive',
 iconKey: 'skillOrcBlood',
 iconPng: 'img/skills/orc/orcBlood.webp',
-maxLevel: 5,
+maxLevel: 10,
 levels: [
 { hpRegenInBattle: 0.3 }, { hpRegenInBattle: 0.45 }, { hpRegenInBattle: 0.6 },
 { hpRegenInBattle: 0.8 }, { hpRegenInBattle: 1.0 },
+{ hpRegenInBattle: 1.18 }, { hpRegenInBattle: 1.35 },
+{ hpRegenInBattle: 1.52 }, { hpRegenInBattle: 1.7 },
+{ hpRegenInBattle: 1.88 },
 ],
 getRegen: (lvl, maxHp) => getScaledBattleRegen(SKILLS.orcBlood.levels[lvl - 1].hpRegenInBattle, maxHp, 500, 4),
 getDesc: (lvl) => {
@@ -1824,26 +1968,32 @@ ironSkin: {
 id: 'ironSkin', classId: 'warrior', raceId: 'orc', name: 'Железная шкура', type: 'passive',
 iconKey: 'skillIronSkin',
 iconPng: 'img/skills/orc/ironSkin.webp',
-maxLevel: 5,
+maxLevel: 10,
 levels: [
 { flatDamageReduce: 1 }, { flatDamageReduce: 1.5 }, { flatDamageReduce: 2 },
 { flatDamageReduce: 2.5 }, { flatDamageReduce: 3 },
+{ flatDamageReduce: 3.5 }, { flatDamageReduce: 4 },
+{ flatDamageReduce: 4.5 }, { flatDamageReduce: 5 },
+{ flatDamageReduce: 5.5 },
 ],
 getDesc: (lvl) => { const d = SKILLS.ironSkin.levels[lvl-1]; return `Пассивно: поглощение урона <span class="val">+${d.flatDamageReduce}</span> (округляется вверх в бою).`; },
-getNextDesc: (lvl) => { if (lvl >= 5) return ''; const n = SKILLS.ironSkin.levels[lvl]; return `Следующий уровень: +${n.flatDamageReduce} поглощения`; }
+getNextDesc: (lvl) => { if (lvl >= SKILLS.ironSkin.maxLevel) return ''; const n = SKILLS.ironSkin.levels[lvl]; return `Следующий уровень: +${n.flatDamageReduce} поглощения`; }
 },
 shamanWisdom: {
 id: 'shamanWisdom', classId: 'mage', raceId: 'orc', name: 'Шаманская мудрость', type: 'passive',
 iconKey: 'skillShamanWisdom',
 iconPng: 'img/skills/orc/shamanWisdom.webp',
-maxLevel: 5,
+maxLevel: 10,
 levels: [
 { maxMpPercent: 3, mAtkFlat: 2 }, { maxMpPercent: 6, mAtkFlat: 4 },
 { maxMpPercent: 9, mAtkFlat: 6 }, { maxMpPercent: 12, mAtkFlat: 8 },
 { maxMpPercent: 15, mAtkFlat: 10 },
+{ maxMpPercent: 18, mAtkFlat: 12 }, { maxMpPercent: 21, mAtkFlat: 14 },
+{ maxMpPercent: 24, mAtkFlat: 16 }, { maxMpPercent: 27, mAtkFlat: 18 },
+{ maxMpPercent: 30, mAtkFlat: 20 },
 ],
 getDesc: (lvl) => { const d = SKILLS.shamanWisdom.levels[lvl-1]; return `Пассивно: <span class="val">+${d.maxMpPercent}%</span> к максимуму маны и <span class="val">+${d.mAtkFlat}</span> маг. атаки.`; },
-getNextDesc: (lvl) => { if (lvl >= 5) return ''; const n = SKILLS.shamanWisdom.levels[lvl]; return `Следующий уровень: +${n.maxMpPercent}% макс. MP, +${n.mAtkFlat} маг. атаки`; }
+getNextDesc: (lvl) => { if (lvl >= SKILLS.shamanWisdom.maxLevel) return ''; const n = SKILLS.shamanWisdom.levels[lvl]; return `Следующий уровень: +${n.maxMpPercent}% макс. MP, +${n.mAtkFlat} маг. атаки`; }
 },
 dwarfGreed: {
 id: 'dwarfGreed', classId: 'warrior', raceId: 'dwarf',
@@ -1895,62 +2045,77 @@ return `Следующий уровень: ×${n.multiplier.toFixed(2)}, мет�
 },
 stoneSkin: {
 id: 'stoneSkin', raceId: 'dwarf', name: 'Каменная кожа', type: 'passive',
-iconKey: 'skillStoneSkin', maxLevel: 5,
+iconKey: 'skillStoneSkin', maxLevel: 10,
 iconPng: 'img/skills/dwarf/stoneSkin.webp',
 levels: [
 { flatDamageReduce: 1 }, { flatDamageReduce: 1.5 }, { flatDamageReduce: 2 },
 { flatDamageReduce: 2.5 }, { flatDamageReduce: 3 },
+{ flatDamageReduce: 3.5 }, { flatDamageReduce: 4 },
+{ flatDamageReduce: 4.5 }, { flatDamageReduce: 5 },
+{ flatDamageReduce: 5.5 },
 ],
 getDesc: (lvl) => { const d = SKILLS.stoneSkin.levels[lvl-1]; return `Пассивно: поглощение урона <span class="val">+${d.flatDamageReduce}</span> (округляется вверх в бою).`; },
-getNextDesc: (lvl) => { if (lvl >= 5) return ''; const n = SKILLS.stoneSkin.levels[lvl]; return `Следующий уровень: +${n.flatDamageReduce} поглощения`; }
+getNextDesc: (lvl) => { if (lvl >= SKILLS.stoneSkin.maxLevel) return ''; const n = SKILLS.stoneSkin.levels[lvl]; return `Следующий уровень: +${n.flatDamageReduce} поглощения`; }
 },
 dwarfFortitude: {
 id: 'dwarfFortitude', classId: 'warrior', raceId: 'dwarf', name: 'Крепкая стойка', type: 'passive',
-iconKey: 'skillDwarfFortitude', maxLevel: 5,
+iconKey: 'skillDwarfFortitude', maxLevel: 10,
 iconPng: 'img/skills/dwarf/dwarfFortitude.webp',
 levels: [
 { pDefPercent: 5, maxHpPercent: 5 }, { pDefPercent: 6, maxHpPercent: 6 },
 { pDefPercent: 7, maxHpPercent: 7 }, { pDefPercent: 8, maxHpPercent: 8 },
 { pDefPercent: 9, maxHpPercent: 9 },
+{ pDefPercent: 10, maxHpPercent: 10 }, { pDefPercent: 11, maxHpPercent: 11 },
+{ pDefPercent: 12, maxHpPercent: 12 }, { pDefPercent: 13, maxHpPercent: 13 },
+{ pDefPercent: 14, maxHpPercent: 14 },
 ],
 getDesc: (lvl) => { const d = SKILLS.dwarfFortitude.levels[lvl-1]; return `Пассивно: <span class="val">+${d.pDefPercent}%</span> физ. и маг. защиты и <span class="val">+${d.maxHpPercent}%</span> макс. HP.`; },
-getNextDesc: (lvl) => { if (lvl >= 5) return ''; const n = SKILLS.dwarfFortitude.levels[lvl]; return `Следующий уровень: +${n.pDefPercent}% физ. и маг. защиты, +${n.maxHpPercent}% HP`; }
+getNextDesc: (lvl) => { if (lvl >= SKILLS.dwarfFortitude.maxLevel) return ''; const n = SKILLS.dwarfFortitude.levels[lvl]; return `Следующий уровень: +${n.pDefPercent}% физ. и маг. защиты, +${n.maxHpPercent}% HP`; }
 },
 runeKnowledge: {
 id: 'runeKnowledge', classId: 'mage', raceId: 'dwarf', name: 'Рунное знание', type: 'passive',
-iconKey: 'skillRuneKnowledge', maxLevel: 5,
+iconKey: 'skillRuneKnowledge', maxLevel: 10,
 iconPng: 'img/skills/dwarf/runeKnowledge.webp',
 levels: [
 { maxMpPercent: 3, mAtkFlat: 2 }, { maxMpPercent: 6, mAtkFlat: 4 },
 { maxMpPercent: 9, mAtkFlat: 6 }, { maxMpPercent: 12, mAtkFlat: 8 },
 { maxMpPercent: 15, mAtkFlat: 10 },
+{ maxMpPercent: 18, mAtkFlat: 12 }, { maxMpPercent: 21, mAtkFlat: 14 },
+{ maxMpPercent: 24, mAtkFlat: 16 }, { maxMpPercent: 27, mAtkFlat: 18 },
+{ maxMpPercent: 30, mAtkFlat: 20 },
 ],
 getDesc: (lvl) => { const d = SKILLS.runeKnowledge.levels[lvl-1]; return `Пассивно: <span class="val">+${d.maxMpPercent}%</span> к максимуму маны и <span class="val">+${d.mAtkFlat}</span> маг. атаки.`; },
-getNextDesc: (lvl) => { if (lvl >= 5) return ''; const n = SKILLS.runeKnowledge.levels[lvl]; return `Следующий уровень: +${n.maxMpPercent}% макс. MP, +${n.mAtkFlat} маг. атаки`; }
+getNextDesc: (lvl) => { if (lvl >= SKILLS.runeKnowledge.maxLevel) return ''; const n = SKILLS.runeKnowledge.levels[lvl]; return `Следующий уровень: +${n.maxMpPercent}% макс. MP, +${n.mAtkFlat} маг. атаки`; }
 },
 experience: {
 id: 'experience', raceId: 'human', name: 'Опыт', type: 'passive',
 iconKey: 'skillExperience',
 iconPng: 'img/skills/human/experience.webp',
-maxLevel: 5,
+maxLevel: 10,
 levels: [
 { xpBonusPercent: 2 }, { xpBonusPercent: 4 }, { xpBonusPercent: 6 },
 { xpBonusPercent: 8 }, { xpBonusPercent: 10 },
+{ xpBonusPercent: 12 }, { xpBonusPercent: 14 },
+{ xpBonusPercent: 16 }, { xpBonusPercent: 18 },
+{ xpBonusPercent: 20 },
 ],
 getDesc: (lvl) => { const d = SKILLS.experience.levels[lvl-1]; return `Пассивно: <span class="val">+${d.xpBonusPercent}%</span> к получаемому опыту и <span class="val">+${d.xpBonusPercent}%</span> к шансу бонусного опыта владения (оружие и стихии).`; },
-getNextDesc: (lvl) => { if (lvl >= 5) return ''; const n = SKILLS.experience.levels[lvl]; return `Следующий уровень: +${n.xpBonusPercent}% опыта и шанса опыта владения`; }
+getNextDesc: (lvl) => { if (lvl >= SKILLS.experience.maxLevel) return ''; const n = SKILLS.experience.levels[lvl]; return `Следующий уровень: +${n.xpBonusPercent}% опыта и шанса опыта владения`; }
 },
 rest: {
 id: 'rest', classId: 'warrior', raceId: 'human', name: 'Привал', type: 'passive',
 iconKey: 'skillRest',
 iconPng: 'img/skills/human/rest.webp',
-maxLevel: 5,
+maxLevel: 10,
 levels: [
 { hpRegenOutBonus: 0.5 }, { hpRegenOutBonus: 1.0 }, { hpRegenOutBonus: 1.5 },
 { hpRegenOutBonus: 2.0 }, { hpRegenOutBonus: 2.5 },
+{ hpRegenOutBonus: 3 }, { hpRegenOutBonus: 3.5 },
+{ hpRegenOutBonus: 4 }, { hpRegenOutBonus: 4.5 },
+{ hpRegenOutBonus: 5 },
 ],
 getDesc: (lvl) => { const d = SKILLS.rest.levels[lvl-1]; return `Пассивно: <span class="val">+${d.hpRegenOutBonus}</span> HP/сек вне боя.`; },
-getNextDesc: (lvl) => { if (lvl >= 5) return ''; const n = SKILLS.rest.levels[lvl]; return `Следующий уровень: +${n.hpRegenOutBonus} HP/сек`; }
+getNextDesc: (lvl) => { if (lvl >= SKILLS.rest.maxLevel) return ''; const n = SKILLS.rest.levels[lvl]; return `Следующий уровень: +${n.hpRegenOutBonus} HP/сек`; }
 },
 doubleStrike: {
 id: 'doubleStrike', classId: 'warrior', raceId: 'human',
@@ -1971,13 +2136,16 @@ meditation: {
 id: 'meditation', classId: 'mage', raceId: 'human', name: 'Медитация', type: 'passive',
 iconKey: 'skillMeditation',
 iconPng: 'img/skills/mage/meditation.webp',
-maxLevel: 5,
+maxLevel: 10,
 levels: [
 { mpRegenOutBonus: 0.5 }, { mpRegenOutBonus: 1.0 }, { mpRegenOutBonus: 1.5 },
 { mpRegenOutBonus: 2.0 }, { mpRegenOutBonus: 2.5 },
+{ mpRegenOutBonus: 3 }, { mpRegenOutBonus: 3.5 },
+{ mpRegenOutBonus: 4 }, { mpRegenOutBonus: 4.5 },
+{ mpRegenOutBonus: 5 },
 ],
 getDesc: (lvl) => { const d = SKILLS.meditation.levels[lvl-1]; return `Пассивно: <span class="val">+${d.mpRegenOutBonus}</span> MP/сек вне боя.`; },
-getNextDesc: (lvl) => { if (lvl >= 5) return ''; const n = SKILLS.meditation.levels[lvl]; return `Следующий уровень: +${n.mpRegenOutBonus} MP/сек`; }
+getNextDesc: (lvl) => { if (lvl >= SKILLS.meditation.maxLevel) return ''; const n = SKILLS.meditation.levels[lvl]; return `Следующий уровень: +${n.mpRegenOutBonus} MP/сек`; }
 },
 iceArrow: {
 id: 'iceArrow', classId: 'mage', raceId: 'human',
@@ -2555,7 +2723,7 @@ function scV(v) { return `<span class="val">${v}</span>`; }
 function scNext(skill, lvl, fmt) {
 if (lvl >= skill.maxLevel) return '';
 const n = skill.levels[lvl];
-return `Следующий уровень: ${fmt(n)}${lvl + 1 > 5 ? ' (ступень подкласса)' : ''}`;
+return `Следующий уровень: ${fmt(n)}${skill.type === 'active' && lvl + 1 > 5 ? ' (ступень подкласса)' : ''}`;
 }
 const WALLGUARD_SHIELD_DEF_MULT = 3;
 SUBCLASSES.human_wallguard.mods = {
@@ -2622,10 +2790,13 @@ getNextDesc: (lvl) => scNext(SKILLS.wgShieldRetort, lvl, n => `×${n.power.toFix
 wgShieldMastery: {
 id: 'wgShieldMastery', subclassId: 'human_wallguard', name: 'Мастер щита', type: 'passive',
 iconPng: 'img/skills/subclass/wgShieldMastery.webp',
-maxLevel: 5,
+maxLevel: 10,
 levels: [
 { block: 3, shieldPct: 20 }, { block: 4, shieldPct: 25 }, { block: 5, shieldPct: 30 },
 { block: 6, shieldPct: 35 }, { block: 7, shieldPct: 40 },
+{ block: 8, shieldPct: 45 }, { block: 9, shieldPct: 50 },
+{ block: 10, shieldPct: 55 }, { block: 11, shieldPct: 60 },
+{ block: 12, shieldPct: 65 },
 ],
 getDesc: (lvl) => { const d = SKILLS.wgShieldMastery.levels[lvl-1]; return `Пассивно, только со щитом: ${scV('+' + d.block + '%')} блока, защита и поглощение щита ${scV('+' + d.shieldPct + '%')}.`; },
 getNextDesc: (lvl) => scNext(SKILLS.wgShieldMastery, lvl, n => `+${n.block}% блока, щит +${n.shieldPct}%`),
@@ -2633,8 +2804,13 @@ getNextDesc: (lvl) => scNext(SKILLS.wgShieldMastery, lvl, n => `+${n.block}% б�
 wgLastStand: {
 id: 'wgLastStand', subclassId: 'human_wallguard', name: 'Последний рубеж', type: 'passive',
 iconPng: 'img/skills/subclass/wgLastStand.webp',
-maxLevel: 5, turns: 2,
-levels: [ { cut: 30 }, { cut: 35 }, { cut: 40 }, { cut: 45 }, { cut: 50 } ],
+maxLevel: 10, turns: 2,
+levels: [
+{ cut: 30 }, { cut: 35 }, { cut: 40 }, { cut: 45 }, { cut: 50 },
+{ cut: 55 }, { cut: 60 },
+{ cut: 65 }, { cut: 70 },
+{ cut: 75 },
+],
 getDesc: (lvl) => { const s = SKILLS.wgLastStand; const d = s.levels[lvl-1]; return `Пассивно, раз за бой: смертельный удар оставляет ${scV('1 HP')}, и ${s.turns} хода входящий урон ${scV('−' + d.cut + '%')}.`; },
 getNextDesc: (lvl) => scNext(SKILLS.wgLastStand, lvl, n => `−${n.cut}% урона`),
 },
@@ -2736,16 +2912,26 @@ getNextDesc: (lvl) => scNext(SKILLS.jgMark, lvl, n => `+${n.bonus}% урона �
 jgEye: {
 id: 'jgEye', subclassId: 'human_huntsman', name: 'Глаз егеря', type: 'passive',
 iconPng: 'img/skills/subclass/jgEye.webp',
-maxLevel: 5,
-levels: [ { crit: 3, critDmg: 10 }, { crit: 4, critDmg: 15 }, { crit: 5, critDmg: 20 }, { crit: 6, critDmg: 25 }, { crit: 8, critDmg: 30 } ],
+maxLevel: 10,
+levels: [
+{ crit: 3, critDmg: 10 }, { crit: 4, critDmg: 15 }, { crit: 5, critDmg: 20 }, { crit: 6, critDmg: 25 }, { crit: 8, critDmg: 30 },
+{ crit: 9, critDmg: 35 }, { crit: 11, critDmg: 40 },
+{ crit: 12, critDmg: 45 }, { crit: 13, critDmg: 50 },
+{ crit: 14, critDmg: 55 },
+],
 getDesc: (lvl) => { const d = SKILLS.jgEye.levels[lvl-1]; return `Пассивно, с луком, арбалетом или кинжалом: ${scV('+' + d.crit + '%')} шанса крита и ${scV('+' + d.critDmg + '%')} к урону крита.`; },
 getNextDesc: (lvl) => scNext(SKILLS.jgEye, lvl, n => `+${n.crit}% крита, +${n.critDmg}% урона крита`),
 },
 jgSilver: {
 id: 'jgSilver', subclassId: 'human_huntsman', name: 'Серебряный наконечник', type: 'passive',
 iconPng: 'img/skills/subclass/jgSilver.webp',
-maxLevel: 5,
-levels: [ { undead: 10 }, { undead: 12 }, { undead: 15 }, { undead: 17 }, { undead: 20 } ],
+maxLevel: 10,
+levels: [
+{ undead: 10 }, { undead: 12 }, { undead: 15 }, { undead: 17 }, { undead: 20 },
+{ undead: 23 }, { undead: 25 },
+{ undead: 28 }, { undead: 30 },
+{ undead: 33 },
+],
 getDesc: (lvl) => { const d = SKILLS.jgSilver.levels[lvl-1]; return `Пассивно: ${scV('+' + d.undead + '%')} урона по нежити (твари с тегом «Мёртвый»), крит по нежити — ещё заряд Азарта.`; },
 getNextDesc: (lvl) => scNext(SKILLS.jgSilver, lvl, n => `+${n.undead}% по нежити`),
 },
@@ -2768,16 +2954,26 @@ getNextDesc: (lvl) => scNext(SKILLS.tpRadiance, lvl, n => `${n.base}% маг. а
 tpVow: {
 id: 'tpVow', subclassId: 'human_templar', name: 'Обет против тьмы', type: 'passive',
 iconPng: 'img/skills/subclass/tpVow.webp',
-maxLevel: 5,
-levels: [ { pct: 10 }, { pct: 12 }, { pct: 15 }, { pct: 17 }, { pct: 20 } ],
+maxLevel: 10,
+levels: [
+{ pct: 10 }, { pct: 12 }, { pct: 15 }, { pct: 17 }, { pct: 20 },
+{ pct: 23 }, { pct: 25 },
+{ pct: 28 }, { pct: 30 },
+{ pct: 33 },
+],
 getDesc: (lvl) => { const d = SKILLS.tpVow.levels[lvl-1]; return `Пассивно: нежить бьёт вас на ${scV(d.pct + '%')} слабее, а вы её — на ${scV(d.pct + '%')} сильнее.`; },
 getNextDesc: (lvl) => scNext(SKILLS.tpVow, lvl, n => `${n.pct}%`),
 },
 tpBalance: {
 id: 'tpBalance', subclassId: 'human_templar', name: 'Равновесие', type: 'passive',
 iconPng: 'img/skills/subclass/tpBalance.webp',
-maxLevel: 5,
-levels: [ { mp: 1 }, { mp: 1.5 }, { mp: 2 }, { mp: 2.5 }, { mp: 3 } ],
+maxLevel: 10,
+levels: [
+{ mp: 1 }, { mp: 1.5 }, { mp: 2 }, { mp: 2.5 }, { mp: 3 },
+{ mp: 3.5 }, { mp: 4 },
+{ mp: 4.5 }, { mp: 5 },
+{ mp: 5.5 },
+],
 getDesc: (lvl) => { const d = SKILLS.tpBalance.levels[lvl-1]; return `Пассивно: каждый удар оружием возвращает ${scV(d.mp)} MP (дробная часть — шансом). Кормит Сияние.`; },
 getNextDesc: (lvl) => scNext(SKILLS.tpBalance, lvl, n => `${n.mp} MP за удар`),
 },
@@ -2890,16 +3086,26 @@ getNextDesc: (lvl) => scNext(SKILLS.elEcho, lvl, n => `шанс ${n.chance}%`),
 elFusion: {
 id: 'elFusion', subclassId: 'human_elementalist', name: 'Сплав стихий', type: 'passive',
 iconPng: 'img/skills/subclass/elFusion.webp',
-maxLevel: 5,
-levels: [ { pct: 10 }, { pct: 12 }, { pct: 15 }, { pct: 17 }, { pct: 20 } ],
+maxLevel: 10,
+levels: [
+{ pct: 10 }, { pct: 12 }, { pct: 15 }, { pct: 17 }, { pct: 20 },
+{ pct: 23 }, { pct: 25 },
+{ pct: 28 }, { pct: 30 },
+{ pct: 33 },
+],
 getDesc: (lvl) => { const d = SKILLS.elFusion.levels[lvl-1]; return `Пассивно: если на цели эффекты двух стихий (горение, заморозка, ток) — ${scV('+' + d.pct + '%')} вашего урона по ней.`; },
 getNextDesc: (lvl) => scNext(SKILLS.elFusion, lvl, n => `+${n.pct}%`),
 },
 elShift: {
 id: 'elShift', subclassId: 'human_elementalist', name: 'Смена стихий', type: 'passive',
 iconPng: 'img/skills/subclass/elShift.webp',
-maxLevel: 5,
-levels: [ { pct: 10 }, { pct: 12 }, { pct: 15 }, { pct: 17 }, { pct: 20 } ],
+maxLevel: 10,
+levels: [
+{ pct: 10 }, { pct: 12 }, { pct: 15 }, { pct: 17 }, { pct: 20 },
+{ pct: 23 }, { pct: 25 },
+{ pct: 28 }, { pct: 30 },
+{ pct: 33 },
+],
 getDesc: (lvl) => { const d = SKILLS.elShift.levels[lvl-1]; return `Пассивно: заклинание другой стихии, чем прошлое, стоит на ${scV(d.pct + '%')} меньше маны.`; },
 getNextDesc: (lvl) => scNext(SKILLS.elShift, lvl, n => `−${n.pct}% MP`),
 },
@@ -2925,16 +3131,26 @@ getNextDesc: (lvl) => scNext(SKILLS.prIntercede, lvl, n => `лечение ${n.h
 prGrace: {
 id: 'prGrace', subclassId: 'human_priest', name: 'Благодать', type: 'passive',
 iconPng: 'img/skills/subclass/prGrace.webp',
-maxLevel: 5,
-levels: [ { cap: 20 }, { cap: 25 }, { cap: 30 }, { cap: 35 }, { cap: 40 } ],
+maxLevel: 10,
+levels: [
+{ cap: 20 }, { cap: 25 }, { cap: 30 }, { cap: 35 }, { cap: 40 },
+{ cap: 45 }, { cap: 50 },
+{ cap: 55 }, { cap: 60 },
+{ cap: 65 },
+],
 getDesc: (lvl) => { const d = SKILLS.prGrace.levels[lvl-1]; return `Пассивно, только в бою: лечение сверх полного HP (любое — навыки, зелья, реген) копится барьером до ${scV(d.cap + '%')} макс. HP. Барьер принимает удары первым; после боя пропадает.`; },
 getNextDesc: (lvl) => scNext(SKILLS.prGrace, lvl, n => `барьер до ${n.cap}%`),
 },
 prCleanse: {
 id: 'prCleanse', subclassId: 'human_priest', name: 'Очищение', type: 'passive',
 iconPng: 'img/skills/subclass/prCleanse.webp',
-maxLevel: 5,
-levels: [ { step: 14 }, { step: 13 }, { step: 12 }, { step: 11 }, { step: 10 } ],
+maxLevel: 10,
+levels: [
+{ step: 14 }, { step: 13 }, { step: 12 }, { step: 11 }, { step: 10 },
+{ step: 9 }, { step: 8 },
+{ step: 7 }, { step: 6 },
+{ step: 5 },
+],
 getDesc: (lvl) => { const d = SKILLS.prCleanse.levels[lvl-1]; return `Пассивно: каждые ${scV(d.step + '%')} макс. HP, восстановленные любым лечением, снимают с вас один вредный эффект (яд, кровотечение, паутина).`; },
 getNextDesc: (lvl) => scNext(SKILLS.prCleanse, lvl, n => `каждые ${n.step}%`),
 },
@@ -2959,16 +3175,26 @@ getNextDesc: (lvl) => scNext(SKILLS.nmBonePlate, lvl, n => `удар больш�
 nmBonds: {
 id: 'nmBonds', subclassId: 'human_necromancer', name: 'Узы смерти', type: 'passive',
 iconPng: 'img/skills/subclass/nmBonds.webp',
-maxLevel: 5,
-levels: [ { atk: 6, hp: 5 }, { atk: 8, hp: 7 }, { atk: 10, hp: 10 }, { atk: 12, hp: 12 }, { atk: 15, hp: 15 } ],
+maxLevel: 10,
+levels: [
+{ atk: 6, hp: 5 }, { atk: 8, hp: 7 }, { atk: 10, hp: 10 }, { atk: 12, hp: 12 }, { atk: 15, hp: 15 },
+{ atk: 17, hp: 18 }, { atk: 20, hp: 20 },
+{ atk: 22, hp: 23 }, { atk: 24, hp: 25 },
+{ atk: 26, hp: 28 },
+],
 getDesc: (lvl) => { const d = SKILLS.nmBonds.levels[lvl-1]; return `Пассивно: каждый слуга получает ${scV(d.atk + '%')} вашей маг. атаки к удару и ${scV(d.hp + '%')} вашего макс. HP.`; },
 getNextDesc: (lvl) => scNext(SKILLS.nmBonds, lvl, n => `${n.atk}% маг. атаки, ${n.hp}% HP`),
 },
 nmFeast: {
 id: 'nmFeast', subclassId: 'human_necromancer', name: 'Пир смерти', type: 'passive',
 iconPng: 'img/skills/subclass/nmFeast.webp',
-maxLevel: 5,
-levels: [ { mp: 8 }, { mp: 10 }, { mp: 12 }, { mp: 14 }, { mp: 16 } ],
+maxLevel: 10,
+levels: [
+{ mp: 8 }, { mp: 10 }, { mp: 12 }, { mp: 14 }, { mp: 16 },
+{ mp: 18 }, { mp: 20 },
+{ mp: 22 }, { mp: 24 },
+{ mp: 26 },
+],
 getDesc: (lvl) => { const d = SKILLS.nmFeast.levels[lvl-1]; return `Пассивно: слуга пал — вы получаете ${scV(d.mp + '%')} макс. MP.`; },
 getNextDesc: (lvl) => scNext(SKILLS.nmFeast, lvl, n => `${n.mp}% MP`),
 },
@@ -3151,16 +3377,26 @@ getNextDesc: (lvl) => scNext(SKILLS.rkGuardian, lvl, n => `забирает ${n.
 rkHide: {
 id: 'rkHide', subclassId: 'orc_rock', name: 'Шкура вместо щита', type: 'passive',
 iconPng: 'img/skills/subclass/rkHide.webp',
-maxLevel: 5,
-levels: [ { chance: 15 }, { chance: 17 }, { chance: 20 }, { chance: 22 }, { chance: 25 } ],
+maxLevel: 10,
+levels: [
+{ chance: 15 }, { chance: 17 }, { chance: 20 }, { chance: 22 }, { chance: 25 },
+{ chance: 28 }, { chance: 30 },
+{ chance: 33 }, { chance: 35 },
+{ chance: 38 },
+],
 getDesc: (lvl) => { const d = SKILLS.rkHide.levels[lvl-1]; return `Пассивно, только без щита: ${scV(d.chance + '%')} шанс принять удар на шкуру — урон вдвое меньше.`; },
 getNextDesc: (lvl) => scNext(SKILLS.rkHide, lvl, n => `${n.chance}%`),
 },
 rkBoil: {
 id: 'rkBoil', subclassId: 'orc_rock', name: 'Кровь кипит', type: 'passive',
 iconPng: 'img/skills/subclass/rkBoil.webp',
-maxLevel: 5,
-levels: [ { regen: 0.2 }, { regen: 0.25 }, { regen: 0.3 }, { regen: 0.35 }, { regen: 0.4 } ],
+maxLevel: 10,
+levels: [
+{ regen: 0.2 }, { regen: 0.25 }, { regen: 0.3 }, { regen: 0.35 }, { regen: 0.4 },
+{ regen: 0.45 }, { regen: 0.5 },
+{ regen: 0.55 }, { regen: 0.6 },
+{ regen: 0.65 },
+],
 getDesc: (lvl) => { const d = SKILLS.rkBoil.levels[lvl-1]; return `Пассивно: за каждые 10% потерянного HP — ${scV('+' + d.regen)} HP/сек регена в бою (до +${(d.regen * 9).toFixed(1)} на краю).`; },
 getNextDesc: (lvl) => scNext(SKILLS.rkBoil, lvl, n => `+${n.regen} HP/сек за 10%`),
 },
@@ -3183,16 +3419,26 @@ getNextDesc: (lvl) => scNext(SKILLS.bkThirst, lvl, n => `×${n.mult.toFixed(2)}`
 bkTwoHand: {
 id: 'bkTwoHand', subclassId: 'orc_berserker', name: 'Двуручник', type: 'passive',
 iconPng: 'img/skills/subclass/bkTwoHand.webp',
-maxLevel: 5,
-levels: [ { dmg: 5, crit: 5 }, { dmg: 6, crit: 6 }, { dmg: 7, crit: 7 }, { dmg: 8, crit: 8 }, { dmg: 10, crit: 10 } ],
+maxLevel: 10,
+levels: [
+{ dmg: 5, crit: 5 }, { dmg: 6, crit: 6 }, { dmg: 7, crit: 7 }, { dmg: 8, crit: 8 }, { dmg: 10, crit: 10 },
+{ dmg: 11, crit: 11 }, { dmg: 13, crit: 13 },
+{ dmg: 14, crit: 14 }, { dmg: 15, crit: 15 },
+{ dmg: 16, crit: 16 },
+],
 getDesc: (lvl) => { const d = SKILLS.bkTwoHand.levels[lvl-1]; return `Пассивно, только с двуручным: урон ${scV('+' + d.dmg + '%')}, урон крита ${scV('+' + d.crit + '%')}, штраф уворота двуручного вдвое меньше.`; },
 getNextDesc: (lvl) => scNext(SKILLS.bkTwoHand, lvl, n => `+${n.dmg}%, крит +${n.crit}%`),
 },
 bkEdge: {
 id: 'bkEdge', subclassId: 'orc_berserker', name: 'На краю', type: 'passive',
 iconPng: 'img/skills/subclass/bkEdge.webp',
-maxLevel: 5,
-levels: [ { steal: 5 }, { steal: 6 }, { steal: 7 }, { steal: 8 }, { steal: 10 } ],
+maxLevel: 10,
+levels: [
+{ steal: 5 }, { steal: 6 }, { steal: 7 }, { steal: 8 }, { steal: 10 },
+{ steal: 11 }, { steal: 13 },
+{ steal: 14 }, { steal: 15 },
+{ steal: 16 },
+],
 getDesc: (lvl) => { const d = SKILLS.bkEdge.levels[lvl-1]; return `Пассивно: при HP ниже 50% ${scV(d.steal + '%')} вашего урона возвращается здоровьем, ниже 25% — вдвое больше.`; },
 getNextDesc: (lvl) => scNext(SKILLS.bkEdge, lvl, n => `${n.steal}%`),
 },
@@ -3218,16 +3464,26 @@ getNextDesc: (lvl) => scNext(SKILLS.chBloodCurse, lvl, n => `${n.pct}% маг. �
 chAncestralBlood: {
 id: 'chAncestralBlood', subclassId: 'orc_chieftain', name: 'Кровь предков', type: 'passive',
 iconPng: 'img/skills/subclass/chAncestralBlood.webp',
-maxLevel: 5,
-levels: [ { pct: 2 }, { pct: 2.5 }, { pct: 3 }, { pct: 3.5 }, { pct: 4 } ],
+maxLevel: 10,
+levels: [
+{ pct: 2 }, { pct: 2.5 }, { pct: 3 }, { pct: 3.5 }, { pct: 4 },
+{ pct: 4.5 }, { pct: 5 },
+{ pct: 5.5 }, { pct: 6 },
+{ pct: 6.5 },
+],
 getDesc: (lvl) => { const d = SKILLS.chAncestralBlood.levels[lvl-1]; return `Пассивно: ${scV(d.pct + '%')} вашего макс. HP прибавляется к маг. атаке.`; },
 getNextDesc: (lvl) => scNext(SKILLS.chAncestralBlood, lvl, n => `${n.pct}% HP`),
 },
 chTribute: {
 id: 'chTribute', subclassId: 'orc_chieftain', name: 'Дань павших', type: 'passive',
 iconPng: 'img/skills/subclass/chTribute.webp',
-maxLevel: 5,
-levels: [ { mp: 1.5, hp: 0.5 }, { mp: 1.7, hp: 0.6 }, { mp: 2, hp: 0.7 }, { mp: 2.2, hp: 0.8 }, { mp: 2.5, hp: 1 } ],
+maxLevel: 10,
+levels: [
+{ mp: 1.5, hp: 0.5 }, { mp: 1.7, hp: 0.6 }, { mp: 2, hp: 0.7 }, { mp: 2.2, hp: 0.8 }, { mp: 2.5, hp: 1 },
+{ mp: 2.75, hp: 1.13 }, { mp: 3, hp: 1.25 },
+{ mp: 3.25, hp: 1.38 }, { mp: 3.5, hp: 1.5 },
+{ mp: 3.75, hp: 1.63 },
+],
 getDesc: (lvl) => { const d = SKILLS.chTribute.levels[lvl-1]; return `Пассивно: каждое убийство — ${scV(d.mp + '%')} макс. MP и ${scV(d.hp + '%')} макс. HP.`; },
 getNextDesc: (lvl) => scNext(SKILLS.chTribute, lvl, n => `${n.mp}% MP, ${n.hp}% HP`),
 },
@@ -3251,16 +3507,26 @@ getNextDesc: (lvl) => scNext(SKILLS.hxBurst, lvl, n => `${n.pct}% за прок�
 hxBlackBook: {
 id: 'hxBlackBook', subclassId: 'orc_hexer', name: 'Чёрная книга', type: 'passive',
 iconPng: 'img/skills/subclass/hxBlackBook.webp',
-maxLevel: 5,
-levels: [ { pct: 6 }, { pct: 7 }, { pct: 8 }, { pct: 9 }, { pct: 10 } ],
+maxLevel: 10,
+levels: [
+{ pct: 6 }, { pct: 7 }, { pct: 8 }, { pct: 9 }, { pct: 10 },
+{ pct: 11 }, { pct: 12 },
+{ pct: 13 }, { pct: 14 },
+{ pct: 15 },
+],
 getDesc: (lvl) => { const d = SKILLS.hxBlackBook.levels[lvl-1]; return `Пассивно: каждое разное проклятие на цели (Гниение, Сухотка, Ломота, Приговор) — ${scV('+' + d.pct + '%')} к урону всех ваших проклятий по ней.`; },
 getNextDesc: (lvl) => scNext(SKILLS.hxBlackBook, lvl, n => `+${n.pct}% за проклятие`),
 },
 hxCarrion: {
 id: 'hxCarrion', subclassId: 'orc_hexer', name: 'Падаль кормит', type: 'passive',
 iconPng: 'img/skills/subclass/hxCarrion.webp',
-maxLevel: 5,
-levels: [ { mp: 3 }, { mp: 3.5 }, { mp: 4 }, { mp: 4.5 }, { mp: 5 } ],
+maxLevel: 10,
+levels: [
+{ mp: 3 }, { mp: 3.5 }, { mp: 4 }, { mp: 4.5 }, { mp: 5 },
+{ mp: 5.5 }, { mp: 6 },
+{ mp: 6.5 }, { mp: 7 },
+{ mp: 7.5 },
+],
 getDesc: (lvl) => { const d = SKILLS.hxCarrion.levels[lvl-1]; return `Пассивно: проклятая тварь умерла — вы получаете ${scV(d.mp + '%')} макс. MP.`; },
 getNextDesc: (lvl) => scNext(SKILLS.hxCarrion, lvl, n => `${n.mp}% MP`),
 },
@@ -3283,16 +3549,26 @@ getNextDesc: (lvl) => scNext(SKILLS.hlBloodBond, lvl, n => `${n.pct}% маг. а
 hlVitality: {
 id: 'hlVitality', subclassId: 'orc_healer', name: 'Живучесть', type: 'passive',
 iconPng: 'img/skills/subclass/hlVitality.webp',
-maxLevel: 5,
-levels: [ { pct: 10 }, { pct: 12 }, { pct: 15 }, { pct: 17 }, { pct: 20 } ],
+maxLevel: 10,
+levels: [
+{ pct: 10 }, { pct: 12 }, { pct: 15 }, { pct: 17 }, { pct: 20 },
+{ pct: 23 }, { pct: 25 },
+{ pct: 28 }, { pct: 30 },
+{ pct: 33 },
+],
 getDesc: (lvl) => { const d = SKILLS.hlVitality.levels[lvl-1]; return `Пассивно, в бою: любое лечение (навыки, зелья, реген, еда) лечит ещё на ${scV(d.pct + '%')} сверху.`; },
 getNextDesc: (lvl) => scNext(SKILLS.hlVitality, lvl, n => `+${n.pct}%`),
 },
 hlBrews: {
 id: 'hlBrews', subclassId: 'orc_healer', name: 'Отвары', type: 'passive',
 iconPng: 'img/skills/subclass/hlBrews.webp',
-maxLevel: 5,
-levels: [ { pct: 10 }, { pct: 12 }, { pct: 15 }, { pct: 17 }, { pct: 20 } ],
+maxLevel: 10,
+levels: [
+{ pct: 10 }, { pct: 12 }, { pct: 15 }, { pct: 17 }, { pct: 20 },
+{ pct: 23 }, { pct: 25 },
+{ pct: 28 }, { pct: 30 },
+{ pct: 33 },
+],
 getDesc: (lvl) => { const d = SKILLS.hlBrews.levels[lvl-1]; return `Пассивно, в бою: любое лечение возвращает ещё и ману — ${scV(d.pct + '%')} от вылеченного.`; },
 getNextDesc: (lvl) => scNext(SKILLS.hlBrews, lvl, n => `${n.pct}%`),
 },
@@ -3316,16 +3592,26 @@ getNextDesc: (lvl) => scNext(SKILLS.smVengeance, lvl, n => `${n.pct}%`),
 smOak: {
 id: 'smOak', subclassId: 'orc_shaman', name: 'Резной дуб', type: 'passive',
 iconPng: 'img/allies/totem_stone.webp',
-maxLevel: 5,
-levels: [ { pct: 20 }, { pct: 25 }, { pct: 30 }, { pct: 35 }, { pct: 40 } ],
+maxLevel: 10,
+levels: [
+{ pct: 20 }, { pct: 25 }, { pct: 30 }, { pct: 35 }, { pct: 40 },
+{ pct: 45 }, { pct: 50 },
+{ pct: 55 }, { pct: 60 },
+{ pct: 65 },
+],
 getDesc: (lvl) => { const d = SKILLS.smOak.levels[lvl-1]; return `Пассивно: тотемы крепче — ${scV('+' + d.pct + '%')} HP.`; },
 getNextDesc: (lvl) => scNext(SKILLS.smOak, lvl, n => `+${n.pct}% HP`),
 },
 smVoice: {
 id: 'smVoice', subclassId: 'orc_shaman', name: 'Голос предков', type: 'passive',
 iconPng: 'img/skills/subclass/smVoice.webp',
-maxLevel: 5,
-levels: [ { pct: 10 }, { pct: 14 }, { pct: 18 }, { pct: 21 }, { pct: 25 } ],
+maxLevel: 10,
+levels: [
+{ pct: 10 }, { pct: 14 }, { pct: 18 }, { pct: 21 }, { pct: 25 },
+{ pct: 29 }, { pct: 33 },
+{ pct: 36 }, { pct: 40 },
+{ pct: 44 },
+],
 getDesc: (lvl) => { const d = SKILLS.smVoice.levels[lvl-1]; return `Пассивно: выстрелы тотема Ярости и лечение тотема Духов ${scV('+' + d.pct + '%')}.`; },
 getNextDesc: (lvl) => scNext(SKILLS.smVoice, lvl, n => `+${n.pct}%`),
 },
@@ -3497,16 +3783,26 @@ getNextDesc: (lvl) => scNext(SKILLS.tgBarbs, lvl, n => `${n.pct}%`),
 tgRoots: {
 id: 'tgRoots', subclassId: 'elf_thornguard', name: 'Корни принимают удар', type: 'passive',
 iconPng: 'img/skills/subclass/tgRoots.webp',
-maxLevel: 5,
-levels: [ { share: 20 }, { share: 24 }, { share: 27 }, { share: 31 }, { share: 35 } ],
+maxLevel: 10,
+levels: [
+{ share: 20 }, { share: 24 }, { share: 27 }, { share: 31 }, { share: 35 },
+{ share: 39 }, { share: 43 },
+{ share: 46 }, { share: 50 },
+{ share: 54 },
+],
 getDesc: (lvl) => { const d = SKILLS.tgRoots.levels[lvl-1]; return `Пассивно, в бою: ${scV(d.share + '%')} каждого удара приходит не сразу, а за 3 хода, и половина отложенного рассасывается. Любое лечение сначала гасит отложенный урон.`; },
 getNextDesc: (lvl) => scNext(SKILLS.tgRoots, lvl, n => `${n.share}%`),
 },
 tgSap: {
 id: 'tgSap', subclassId: 'elf_thornguard', name: 'Сок древа', type: 'passive',
 iconPng: 'img/skills/subclass/tgSap.webp',
-maxLevel: 5,
-levels: [ { pct: 10 }, { pct: 12 }, { pct: 15 }, { pct: 17 }, { pct: 20 } ],
+maxLevel: 10,
+levels: [
+{ pct: 10 }, { pct: 12 }, { pct: 15 }, { pct: 17 }, { pct: 20 },
+{ pct: 23 }, { pct: 25 },
+{ pct: 28 }, { pct: 30 },
+{ pct: 33 },
+],
 getDesc: (lvl) => { const d = SKILLS.tgSap.levels[lvl-1]; return `Пассивно, в бою: любое лечение, включая реген, сильнее на ${scV(d.pct + '%')}.`; },
 getNextDesc: (lvl) => scNext(SKILLS.tgSap, lvl, n => `+${n.pct}%`),
 },
@@ -3529,16 +3825,26 @@ getNextDesc: (lvl) => scNext(SKILLS.pfLeaves, lvl, n => `×${n.multiplier.toFixe
 pfHawk: {
 id: 'pfHawk', subclassId: 'elf_pathfinder', name: 'Глаз ястреба', type: 'passive',
 iconPng: 'img/skills/subclass/pfHawk.webp',
-maxLevel: 5,
-levels: [ { acc: 5, ignore: 10 }, { acc: 6, ignore: 12 }, { acc: 7, ignore: 15 }, { acc: 8, ignore: 17 }, { acc: 10, ignore: 20 } ],
+maxLevel: 10,
+levels: [
+{ acc: 5, ignore: 10 }, { acc: 6, ignore: 12 }, { acc: 7, ignore: 15 }, { acc: 8, ignore: 17 }, { acc: 10, ignore: 20 },
+{ acc: 11, ignore: 23 }, { acc: 13, ignore: 25 },
+{ acc: 14, ignore: 28 }, { acc: 15, ignore: 30 },
+{ acc: 16, ignore: 33 },
+],
 getDesc: (lvl) => { const d = SKILLS.pfHawk.levels[lvl-1]; return `Пассивно: точность ${scV('+' + d.acc)}, удары навыков пробивают ${scV(d.ignore + '%')} защиты твари.`; },
 getNextDesc: (lvl) => scNext(SKILLS.pfHawk, lvl, n => `+${n.acc} точности, пробой ${n.ignore}%`),
 },
 pfGrowth: {
 id: 'pfGrowth', subclassId: 'elf_pathfinder', name: 'Буйный рост', type: 'passive',
 iconPng: 'img/skills/subclass/pfGrowth.webp',
-maxLevel: 5,
-levels: [ { pct: 10 }, { pct: 12 }, { pct: 15 }, { pct: 17 }, { pct: 20 } ],
+maxLevel: 10,
+levels: [
+{ pct: 10 }, { pct: 12 }, { pct: 15 }, { pct: 17 }, { pct: 20 },
+{ pct: 23 }, { pct: 25 },
+{ pct: 28 }, { pct: 30 },
+{ pct: 33 },
+],
 getDesc: (lvl) => { const d = SKILLS.pfGrowth.levels[lvl-1]; return `Пассивно: семена бьют на ${scV(d.pct + '%')} сильнее и распускаются на ход раньше.`; },
 getNextDesc: (lvl) => scNext(SKILLS.pfGrowth, lvl, n => `+${n.pct}%`),
 },
@@ -3561,16 +3867,26 @@ getNextDesc: (lvl) => scNext(SKILLS.bsSprout, lvl, n => `${n.pct}%`),
 bsHarmony: {
 id: 'bsHarmony', subclassId: 'elf_bladesinger', name: 'Гармония', type: 'passive',
 iconPng: 'img/skills/subclass/bsHarmony.webp',
-maxLevel: 5,
-levels: [ { pct: 10 }, { pct: 12 }, { pct: 15 }, { pct: 17 }, { pct: 20 } ],
+maxLevel: 10,
+levels: [
+{ pct: 10 }, { pct: 12 }, { pct: 15 }, { pct: 17 }, { pct: 20 },
+{ pct: 23 }, { pct: 25 },
+{ pct: 28 }, { pct: 30 },
+{ pct: 33 },
+],
 getDesc: (lvl) => { const d = SKILLS.bsHarmony.levels[lvl-1]; return `Пассивно: ${scV(d.pct + '%')} физ. атаки прибавляется к маг. атаке и ${scV(d.pct + '%')} маг. атаки — к физической.`; },
 getNextDesc: (lvl) => scNext(SKILLS.bsHarmony, lvl, n => `${n.pct}%`),
 },
 bsLiving: {
 id: 'bsLiving', subclassId: 'elf_bladesinger', name: 'Живой клинок', type: 'passive',
 iconPng: 'img/skills/subclass/bsLiving.webp',
-maxLevel: 5,
-levels: [ { pct: 6 }, { pct: 7 }, { pct: 8 }, { pct: 9 }, { pct: 10 } ],
+maxLevel: 10,
+levels: [
+{ pct: 6 }, { pct: 7 }, { pct: 8 }, { pct: 9 }, { pct: 10 },
+{ pct: 11 }, { pct: 12 },
+{ pct: 13 }, { pct: 14 },
+{ pct: 15 },
+],
 getDesc: (lvl) => { const d = SKILLS.bsLiving.levels[lvl-1]; return `Пассивно: ваш урон Жизнью лечит вас на ${scV(d.pct + '%')} от нанесённого.`; },
 getNextDesc: (lvl) => scNext(SKILLS.bsLiving, lvl, n => `${n.pct}%`),
 },
@@ -3593,16 +3909,26 @@ getNextDesc: (lvl) => scNext(SKILLS.sgStarfall, lvl, n => `×${n.multiplier.toFi
 sgFocus: {
 id: 'sgFocus', subclassId: 'elf_stargazer', name: 'Сосредоточение', type: 'passive',
 iconPng: 'img/skills/subclass/sgFocus.webp',
-maxLevel: 5,
-levels: [ { pct: 6 }, { pct: 7 }, { pct: 8 }, { pct: 9 }, { pct: 10 } ],
+maxLevel: 10,
+levels: [
+{ pct: 6 }, { pct: 7 }, { pct: 8 }, { pct: 9 }, { pct: 10 },
+{ pct: 11 }, { pct: 12 },
+{ pct: 13 }, { pct: 14 },
+{ pct: 15 },
+],
 getDesc: (lvl) => { const d = SKILLS.sgFocus.levels[lvl-1]; return `Пассивно: каждое заклинание подряд в ту же цель — ${scV('+' + d.pct + '%')} урона по ней (до 5 раз). Сменили цель — счёт заново.`; },
 getNextDesc: (lvl) => scNext(SKILLS.sgFocus, lvl, n => `+${n.pct}% за раз`),
 },
 sgClear: {
 id: 'sgClear', subclassId: 'elf_stargazer', name: 'Ясный взор', type: 'passive',
 iconPng: 'img/skills/subclass/sgClear.webp',
-maxLevel: 5,
-levels: [ { pct: 10 }, { pct: 14 }, { pct: 18 }, { pct: 21 }, { pct: 25 } ],
+maxLevel: 10,
+levels: [
+{ pct: 10 }, { pct: 14 }, { pct: 18 }, { pct: 21 }, { pct: 25 },
+{ pct: 29 }, { pct: 33 },
+{ pct: 36 }, { pct: 40 },
+{ pct: 44 },
+],
 getDesc: (lvl) => { const d = SKILLS.sgClear.levels[lvl-1]; return `Пассивно: ваши заклинания на ${scV(d.pct + '%')} сильнее против маг. защиты (урон по твари с маг. защитой), щит маны тварей берёт на ${scV(d.pct + '%')} меньше.`; },
 getNextDesc: (lvl) => scNext(SKILLS.sgClear, lvl, n => `${n.pct}%`),
 },
@@ -3625,16 +3951,26 @@ getNextDesc: (lvl) => scNext(SKILLS.gkBud, lvl, n => `${n.total}% HP`),
 gkDew: {
 id: 'gkDew', subclassId: 'elf_grovekeeper', name: 'Живительная роса', type: 'passive',
 iconPng: 'img/skills/subclass/gkDew.webp',
-maxLevel: 5,
-levels: [ { chance: 20 }, { chance: 25 }, { chance: 30 }, { chance: 35 }, { chance: 40 } ],
+maxLevel: 10,
+levels: [
+{ chance: 20 }, { chance: 25 }, { chance: 30 }, { chance: 35 }, { chance: 40 },
+{ chance: 45 }, { chance: 50 },
+{ chance: 55 }, { chance: 60 },
+{ chance: 65 },
+],
 getDesc: (lvl) => { const d = SKILLS.gkDew.levels[lvl-1]; return `Пассивно: каждый тик лечения во времени с шансом ${scV(d.chance + '%')} продлевает его на ход.`; },
 getNextDesc: (lvl) => scNext(SKILLS.gkDew, lvl, n => `${n.chance}%`),
 },
 gkCycle: {
 id: 'gkCycle', subclassId: 'elf_grovekeeper', name: 'Круговорот жизни', type: 'passive',
 iconPng: 'img/skills/subclass/gkCycle.webp',
-maxLevel: 5,
-levels: [ { pct: 10 }, { pct: 12 }, { pct: 15 }, { pct: 17 }, { pct: 20 } ],
+maxLevel: 10,
+levels: [
+{ pct: 10 }, { pct: 12 }, { pct: 15 }, { pct: 17 }, { pct: 20 },
+{ pct: 23 }, { pct: 25 },
+{ pct: 28 }, { pct: 30 },
+{ pct: 33 },
+],
 getDesc: (lvl) => { const d = SKILLS.gkCycle.levels[lvl-1]; return `Пассивно, в бою: любое лечение возвращает ману — ${scV(d.pct + '%')} от вылеченного.`; },
 getNextDesc: (lvl) => scNext(SKILLS.gkCycle, lvl, n => `${n.pct}%`),
 },
@@ -3658,16 +3994,26 @@ getNextDesc: (lvl) => scNext(SKILLS.drHunt, lvl, n => `×${n.mult.toFixed(1)}`),
 drBonds: {
 id: 'drBonds', subclassId: 'elf_druid', name: 'Узы рощи', type: 'passive',
 iconPng: 'img/skills/subclass/drBonds.webp',
-maxLevel: 5,
-levels: [ { atk: 6, hp: 5 }, { atk: 8, hp: 7 }, { atk: 10, hp: 10 }, { atk: 12, hp: 12 }, { atk: 15, hp: 15 } ],
+maxLevel: 10,
+levels: [
+{ atk: 6, hp: 5 }, { atk: 8, hp: 7 }, { atk: 10, hp: 10 }, { atk: 12, hp: 12 }, { atk: 15, hp: 15 },
+{ atk: 17, hp: 18 }, { atk: 20, hp: 20 },
+{ atk: 22, hp: 23 }, { atk: 24, hp: 25 },
+{ atk: 26, hp: 28 },
+],
 getDesc: (lvl) => { const d = SKILLS.drBonds.levels[lvl-1]; return `Пассивно: дух получает ${scV(d.atk + '%')} вашей маг. атаки к удару и ${scV(d.hp + '%')} вашего макс. HP.`; },
 getNextDesc: (lvl) => scNext(SKILLS.drBonds, lvl, n => `${n.atk}% маг. атаки, ${n.hp}% HP`),
 },
 drGrowing: {
 id: 'drGrowing', subclassId: 'elf_druid', name: 'Растущая связь', type: 'passive',
 iconPng: 'img/skills/subclass/drGrowing.webp',
-maxLevel: 5,
-levels: [ { per: 1, cap: 20 }, { per: 1.2, cap: 22 }, { per: 1.5, cap: 25 }, { per: 1.7, cap: 27 }, { per: 2, cap: 30 } ],
+maxLevel: 10,
+levels: [
+{ per: 1, cap: 20 }, { per: 1.2, cap: 22 }, { per: 1.5, cap: 25 }, { per: 1.7, cap: 27 }, { per: 2, cap: 30 },
+{ per: 2.25, cap: 33 }, { per: 2.5, cap: 35 },
+{ per: 2.75, cap: 38 }, { per: 3, cap: 40 },
+{ per: 3.25, cap: 43 },
+],
 getDesc: (lvl) => { const d = SKILLS.drGrowing.levels[lvl-1]; return `Пассивно: каждое убийство на охоте делает духа сильнее на ${scV(d.per + '%')} (до ${scV('+' + d.cap + '%')}). Дух пал — рост с нуля.`; },
 getNextDesc: (lvl) => scNext(SKILLS.drGrowing, lvl, n => `+${n.per}% за убийство, до +${n.cap}%`),
 },
@@ -3837,16 +4183,26 @@ getNextDesc: (lvl) => scNext(SKILLS.sgStatic, lvl, n => `${n.pct}% атаки`),
 sgGround: {
 id: 'sgGround', subclassId: 'drow_stormguard', name: 'Заземление', type: 'passive',
 iconPng: 'img/skills/subclass/sgGround.webp',
-maxLevel: 5,
-levels: [ { magic: 10 }, { magic: 12 }, { magic: 15 }, { magic: 17 }, { magic: 20 } ],
+maxLevel: 10,
+levels: [
+{ magic: 10 }, { magic: 12 }, { magic: 15 }, { magic: 17 }, { magic: 20 },
+{ magic: 23 }, { magic: 25 },
+{ magic: 28 }, { magic: 30 },
+{ magic: 33 },
+],
 getDesc: (lvl) => { const d = SKILLS.sgGround.levels[lvl-1]; return `Пассивно: магический урон по вам ${scV('−' + d.magic + '%')}, и каждый заряд Статики на твари — её удары ${scV('−5%')}.`; },
 getNextDesc: (lvl) => scNext(SKILLS.sgGround, lvl, n => `маг. урон −${n.magic}%`),
 },
 sgConductor: {
 id: 'sgConductor', subclassId: 'drow_stormguard', name: 'Проводник', type: 'passive',
 iconPng: 'img/skills/subclass/sgConductor.webp',
-maxLevel: 5,
-levels: [ { def: 30 }, { def: 40 }, { def: 50 }, { def: 60 }, { def: 70 } ],
+maxLevel: 10,
+levels: [
+{ def: 30 }, { def: 40 }, { def: 50 }, { def: 60 }, { def: 70 },
+{ def: 80 }, { def: 90 },
+{ def: 100 }, { def: 110 },
+{ def: 120 },
+],
 getDesc: (lvl) => { const d = SKILLS.sgConductor.levels[lvl-1]; return `Пассивно: Наследие Грозы бьёт на один удар чаще, и к ответной молнии прибавляется ${scV(d.def + '%')} вашей физ. защиты.`; },
 getNextDesc: (lvl) => scNext(SKILLS.sgConductor, lvl, n => `+${n.def}% защиты`),
 },
@@ -3869,16 +4225,26 @@ getNextDesc: (lvl) => scNext(SKILLS.asSting, lvl, n => `${n.tick}% за слой
 asDual: {
 id: 'asDual', subclassId: 'drow_assassin', name: 'Парные клинки', type: 'passive',
 iconPng: 'img/skills/subclass/asDual.webp',
-maxLevel: 5,
-levels: [ { off: 47 }, { off: 49 }, { off: 51 }, { off: 53 }, { off: 55 } ],
+maxLevel: 10,
+levels: [
+{ off: 47 }, { off: 49 }, { off: 51 }, { off: 53 }, { off: 55 },
+{ off: 57 }, { off: 59 },
+{ off: 61 }, { off: 63 },
+{ off: 65 },
+],
 getDesc: (lvl) => { const d = SKILLS.asDual.levels[lvl-1]; return `Пассивно, с парным оружием: вторая рука даёт ${scV(d.off + '%')} своей атаки вместо 40%, штрафа точности нет.`; },
 getNextDesc: (lvl) => scNext(SKILLS.asDual, lvl, n => `${n.off}%`),
 },
 asLight: {
 id: 'asLight', subclassId: 'drow_assassin', name: 'Лёгкая рука', type: 'passive',
 iconPng: 'img/skills/subclass/asLight.webp',
-maxLevel: 5,
-levels: [ { atb: 15 }, { atb: 19 }, { atb: 22 }, { atb: 26 }, { atb: 30 } ],
+maxLevel: 10,
+levels: [
+{ atb: 15 }, { atb: 19 }, { atb: 22 }, { atb: 26 }, { atb: 30 },
+{ atb: 34 }, { atb: 38 },
+{ atb: 41 }, { atb: 45 },
+{ atb: 49 },
+],
 getDesc: (lvl) => { const d = SKILLS.asLight.levels[lvl-1]; return `Пассивно: убийство — ваша шкала хода ${scV('+' + d.atb + '%')}.`; },
 getNextDesc: (lvl) => scNext(SKILLS.asLight, lvl, n => `+${n.atb}%`),
 },
@@ -3901,16 +4267,26 @@ getNextDesc: (lvl) => scNext(SKILLS.swBlade, lvl, n => `${n.pct}%`),
 swDeep: {
 id: 'swDeep', subclassId: 'drow_shadowweaver', name: 'Глубокая тень', type: 'passive',
 iconPng: 'img/skills/subclass/swDeep.webp',
-maxLevel: 5,
-levels: [ { pct: 10 }, { pct: 12 }, { pct: 15 }, { pct: 17 }, { pct: 20 } ],
+maxLevel: 10,
+levels: [
+{ pct: 10 }, { pct: 12 }, { pct: 15 }, { pct: 17 }, { pct: 20 },
+{ pct: 23 }, { pct: 25 },
+{ pct: 28 }, { pct: 30 },
+{ pct: 33 },
+],
 getDesc: (lvl) => { const d = SKILLS.swDeep.levels[lvl-1]; return `Пассивно: двойник повторяет на ${scV('+' + d.pct + '%')} сильнее и держится на ход дольше.`; },
 getNextDesc: (lvl) => scNext(SKILLS.swDeep, lvl, n => `+${n.pct}%`),
 },
 swFlesh: {
 id: 'swFlesh', subclassId: 'drow_shadowweaver', name: 'Плоть грозы', type: 'passive',
 iconPng: 'img/skills/subclass/swFlesh.webp',
-maxLevel: 5,
-levels: [ { mp: 10 }, { mp: 12 }, { mp: 15 }, { mp: 17 }, { mp: 20 } ],
+maxLevel: 10,
+levels: [
+{ mp: 10 }, { mp: 12 }, { mp: 15 }, { mp: 17 }, { mp: 20 },
+{ mp: 23 }, { mp: 25 },
+{ mp: 28 }, { mp: 30 },
+{ mp: 33 },
+],
 getDesc: (lvl) => { const d = SKILLS.swFlesh.levels[lvl-1]; return `Пассивно: макс. MP ${scV('+' + d.mp + '%')}, и каждый паралич возвращает ${scV('5%')} макс. MP.`; },
 getNextDesc: (lvl) => scNext(SKILLS.swFlesh, lvl, n => `+${n.mp}% MP`),
 },
@@ -3933,16 +4309,26 @@ getNextDesc: (lvl) => scNext(SKILLS.scSpark, lvl, n => `${n.pct}%`),
 scBlood: {
 id: 'scBlood', subclassId: 'drow_stormcaller', name: 'Буря в крови', type: 'passive',
 iconPng: 'img/skills/subclass/scBlood.webp',
-maxLevel: 5,
-levels: [ { chance: 10 }, { chance: 14 }, { chance: 18 }, { chance: 21 }, { chance: 25 } ],
+maxLevel: 10,
+levels: [
+{ chance: 10 }, { chance: 14 }, { chance: 18 }, { chance: 21 }, { chance: 25 },
+{ chance: 29 }, { chance: 33 },
+{ chance: 36 }, { chance: 40 },
+{ chance: 44 },
+],
 getDesc: (lvl) => { const d = SKILLS.scBlood.levels[lvl-1]; return `Пассивно: Цепной разум срабатывает на ${scV('+' + d.chance + '%')} чаще.`; },
 getNextDesc: (lvl) => scNext(SKILLS.scBlood, lvl, n => `+${n.chance}%`),
 },
 scTension: {
 id: 'scTension', subclassId: 'drow_stormcaller', name: 'Напряжение', type: 'passive',
 iconPng: 'img/skills/subclass/scTension.webp',
-maxLevel: 5,
-levels: [ { mult: 1.4 }, { mult: 1.5 }, { mult: 1.6 }, { mult: 1.7 }, { mult: 1.8 } ],
+maxLevel: 10,
+levels: [
+{ mult: 1.4 }, { mult: 1.5 }, { mult: 1.6 }, { mult: 1.7 }, { mult: 1.8 },
+{ mult: 1.9 }, { mult: 2 },
+{ mult: 2.1 }, { mult: 2.2 },
+{ mult: 2.3 },
+],
 getDesc: (lvl) => { const d = SKILLS.scTension.levels[lvl-1]; return `Пассивно: 5 молний подряд (Разряд, Шаровая, Цепная, Фронт) — следующая молния ${scX(d.mult)} и без маны. Другое действие сбрасывает счёт.`; },
 getNextDesc: (lvl) => scNext(SKILLS.scTension, lvl, n => `×${n.mult.toFixed(1)}`),
 },
@@ -3965,16 +4351,26 @@ getNextDesc: (lvl) => scNext(SKILLS.dwMist, lvl, n => `раз в ${n.every} хо
 dwLullaby: {
 id: 'dwLullaby', subclassId: 'drow_dreamweaver', name: 'Колыбельная', type: 'passive',
 iconPng: 'img/skills/subclass/dwLullaby.webp',
-maxLevel: 5,
-levels: [ { heal: 15, regen: 2 }, { heal: 17, regen: 2 }, { heal: 20, regen: 2 }, { heal: 22, regen: 2.5 }, { heal: 25, regen: 3 } ],
+maxLevel: 10,
+levels: [
+{ heal: 15, regen: 2 }, { heal: 17, regen: 2 }, { heal: 20, regen: 2 }, { heal: 22, regen: 2.5 }, { heal: 25, regen: 3 },
+{ heal: 28, regen: 3.25 }, { heal: 30, regen: 3.5 },
+{ heal: 33, regen: 3.75 }, { heal: 35, regen: 4 },
+{ heal: 38, regen: 4.25 },
+],
 getDesc: (lvl) => { const d = SKILLS.dwLullaby.levels[lvl-1]; return `Пассивно: пока хоть одна тварь спит — реген в бою ×${d.regen}, а любое лечение ${scV('+' + d.heal + '%')}.`; },
 getNextDesc: (lvl) => scNext(SKILLS.dwLullaby, lvl, n => `лечение +${n.heal}%, реген ×${n.regen}`),
 },
 dwNightmare: {
 id: 'dwNightmare', subclassId: 'drow_dreamweaver', name: 'Кошмар', type: 'passive',
 iconPng: 'img/skills/subclass/dwNightmare.webp',
-maxLevel: 5,
-levels: [ { pct: 20 }, { pct: 25 }, { pct: 30 }, { pct: 35 }, { pct: 40 } ],
+maxLevel: 10,
+levels: [
+{ pct: 20 }, { pct: 25 }, { pct: 30 }, { pct: 35 }, { pct: 40 },
+{ pct: 45 }, { pct: 50 },
+{ pct: 55 }, { pct: 60 },
+{ pct: 65 },
+],
 getDesc: (lvl) => { const d = SKILLS.dwNightmare.levels[lvl-1]; return `Пассивно: удар, который будит спящую тварь, — ${scV('+' + d.pct + '%')} урона.`; },
 getNextDesc: (lvl) => scNext(SKILLS.dwNightmare, lvl, n => `+${n.pct}%`),
 },
@@ -3998,16 +4394,26 @@ getNextDesc: (lvl) => scNext(SKILLS.slVenom, lvl, n => `${n.tick}% за слой
 slBrood: {
 id: 'slBrood', subclassId: 'drow_spiderlord', name: 'Плодовитость', type: 'passive',
 iconPng: 'img/allies/spider_spawn.webp',
-maxLevel: 5,
-levels: [ { pct: 20 }, { pct: 25 }, { pct: 30 }, { pct: 35 }, { pct: 40 } ],
+maxLevel: 10,
+levels: [
+{ pct: 20 }, { pct: 25 }, { pct: 30 }, { pct: 35 }, { pct: 40 },
+{ pct: 45 }, { pct: 50 },
+{ pct: 55 }, { pct: 60 },
+{ pct: 65 },
+],
 getDesc: (lvl) => { const d = SKILLS.slBrood.levels[lvl-1]; return `Пассивно: паучата сильнее на ${scV(d.pct + '%')} (здоровье и укус).`; },
 getNextDesc: (lvl) => scNext(SKILLS.slBrood, lvl, n => `+${n.pct}%`),
 },
 slSilk: {
 id: 'slSilk', subclassId: 'drow_spiderlord', name: 'Шёлковые нити', type: 'passive',
 iconPng: 'img/skills/subclass/slSilk.webp',
-maxLevel: 5,
-levels: [ { slow: 20 }, { slow: 25 }, { slow: 30 }, { slow: 35 }, { slow: 40 } ],
+maxLevel: 10,
+levels: [
+{ slow: 20 }, { slow: 25 }, { slow: 30 }, { slow: 35 }, { slow: 40 },
+{ slow: 45 }, { slow: 50 },
+{ slow: 55 }, { slow: 60 },
+{ slow: 65 },
+],
 getDesc: (lvl) => { const d = SKILLS.slSilk.levels[lvl-1]; return `Пассивно: паутина пауков замедляет шкалу хода твари на ${scV(d.slow + '%')} (без нити — на 15%).`; },
 getNextDesc: (lvl) => scNext(SKILLS.slSilk, lvl, n => `−${n.slow}%`),
 },
@@ -4187,16 +4593,26 @@ getNextDesc: (lvl) => scNext(SKILLS.swlTemper, lvl, n => `до +${n.max}`),
 swlSteel: {
 id: 'swlSteel', subclassId: 'dwarf_steelwall', name: 'Гномья сталь', type: 'passive',
 iconPng: 'img/skills/subclass/swlSteel.webp',
-maxLevel: 5,
-levels: [ { pct: 10 }, { pct: 12 }, { pct: 15 }, { pct: 17 }, { pct: 20 } ],
+maxLevel: 10,
+levels: [
+{ pct: 10 }, { pct: 12 }, { pct: 15 }, { pct: 17 }, { pct: 20 },
+{ pct: 23 }, { pct: 25 },
+{ pct: 28 }, { pct: 30 },
+{ pct: 33 },
+],
 getDesc: (lvl) => { const d = SKILLS.swlSteel.levels[lvl-1]; return `Пассивно: защита от тяжёлой брони (сеты Оплот и Палач) ${scV('+' + d.pct + '%')}.`; },
 getNextDesc: (lvl) => scNext(SKILLS.swlSteel, lvl, n => `+${n.pct}%`),
 },
 swlUnmoved: {
 id: 'swlUnmoved', subclassId: 'dwarf_steelwall', name: 'Несдвигаемый', type: 'passive',
 iconPng: 'img/skills/subclass/swlUnmoved.webp',
-maxLevel: 5,
-levels: [ { hp: 4 }, { hp: 5 }, { hp: 6 }, { hp: 8 }, { hp: 10 } ],
+maxLevel: 10,
+levels: [
+{ hp: 4 }, { hp: 5 }, { hp: 6 }, { hp: 8 }, { hp: 10 },
+{ hp: 12 }, { hp: 13 },
+{ hp: 15 }, { hp: 16 },
+{ hp: 18 },
+],
 getDesc: (lvl) => { const d = SKILLS.swlUnmoved.levels[lvl-1]; return `Пассивно: вас не оглушить и не сбить вашу шкалу хода; макс. HP ${scV('+' + d.hp + '%')}.`; },
 getNextDesc: (lvl) => scNext(SKILLS.swlUnmoved, lvl, n => `+${n.hp}% HP`),
 },
@@ -4219,16 +4635,26 @@ getNextDesc: (lvl) => scNext(SKILLS.hmCrack, lvl, n => `каждый ${n.every}-
 hmHeavy: {
 id: 'hmHeavy', subclassId: 'dwarf_hammerer', name: 'Тяжёлая рука', type: 'passive',
 iconPng: 'img/skills/subclass/hmHeavy.webp',
-maxLevel: 5,
-levels: [ { pct: 15 }, { pct: 18 }, { pct: 22 }, { pct: 26 }, { pct: 30 } ],
+maxLevel: 10,
+levels: [
+{ pct: 15 }, { pct: 18 }, { pct: 22 }, { pct: 26 }, { pct: 30 },
+{ pct: 34 }, { pct: 38 },
+{ pct: 41 }, { pct: 45 },
+{ pct: 49 },
+],
 getDesc: (lvl) => { const d = SKILLS.hmHeavy.levels[lvl-1]; return `Пассивно, с молотом (дубиной) или топором: урон ${scV('+' + d.pct + '%')}, поглощение тварей (Толстокожий и т. п.) не режет ваш урон.`; },
 getNextDesc: (lvl) => scNext(SKILLS.hmHeavy, lvl, n => `+${n.pct}%`),
 },
 hmIce: {
 id: 'hmIce', subclassId: 'dwarf_hammerer', name: 'Лёд и сталь', type: 'passive',
 iconPng: 'img/skills/subclass/hmIce.webp',
-maxLevel: 5,
-levels: [ { freeze: 10, dmg: 20 }, { freeze: 10, dmg: 22 }, { freeze: 10, dmg: 25 }, { freeze: 12, dmg: 27 }, { freeze: 15, dmg: 30 } ],
+maxLevel: 10,
+levels: [
+{ freeze: 10, dmg: 20 }, { freeze: 10, dmg: 22 }, { freeze: 10, dmg: 25 }, { freeze: 12, dmg: 27 }, { freeze: 15, dmg: 30 },
+{ freeze: 16, dmg: 33 }, { freeze: 18, dmg: 35 },
+{ freeze: 19, dmg: 38 }, { freeze: 20, dmg: 40 },
+{ freeze: 21, dmg: 43 },
+],
 getDesc: (lvl) => { const d = SKILLS.hmIce.levels[lvl-1]; return `Пассивно: заморозка Раскола ${scV('+' + d.freeze + '%')}, урон по замороженным ${scV('+' + d.dmg + '%')}.`; },
 getNextDesc: (lvl) => scNext(SKILLS.hmIce, lvl, n => `+${n.freeze}% заморозки, +${n.dmg}% урона`),
 },
@@ -4251,16 +4677,26 @@ getNextDesc: (lvl) => scNext(SKILLS.prEye, lvl, n => `от ${n.need} меток`
 prLode: {
 id: 'prLode', subclassId: 'dwarf_prospector', name: 'Жила', type: 'passive',
 iconPng: 'img/skills/subclass/prLode.webp',
-maxLevel: 5,
-levels: [ { pct: 10 }, { pct: 12 }, { pct: 15 }, { pct: 17 }, { pct: 20 } ],
+maxLevel: 10,
+levels: [
+{ pct: 10 }, { pct: 12 }, { pct: 15 }, { pct: 17 }, { pct: 20 },
+{ pct: 23 }, { pct: 25 },
+{ pct: 28 }, { pct: 30 },
+{ pct: 33 },
+],
 getDesc: (lvl) => { const d = SKILLS.prLode.levels[lvl-1]; return `Пассивно: ресурсы (материалы) с тварей выпадают на ${scV('+' + d.pct + '%')} чаще.`; },
 getNextDesc: (lvl) => scNext(SKILLS.prLode, lvl, n => `+${n.pct}%`),
 },
 prThrift: {
 id: 'prThrift', subclassId: 'dwarf_prospector', name: 'Скупой расчёт', type: 'passive',
 iconPng: 'img/skills/subclass/prThrift.webp',
-maxLevel: 5,
-levels: [ { pct: 8 }, { pct: 10 }, { pct: 12 }, { pct: 14 }, { pct: 16 } ],
+maxLevel: 10,
+levels: [
+{ pct: 8 }, { pct: 10 }, { pct: 12 }, { pct: 14 }, { pct: 16 },
+{ pct: 18 }, { pct: 20 },
+{ pct: 22 }, { pct: 24 },
+{ pct: 26 },
+],
 getDesc: (lvl) => { const d = SKILLS.prThrift.levels[lvl-1]; return `Пассивно: Оболов с тварей ${scV('+' + d.pct + '%')}.`; },
 getNextDesc: (lvl) => scNext(SKILLS.prThrift, lvl, n => `+${n.pct}%`),
 },
@@ -4283,16 +4719,26 @@ getNextDesc: (lvl) => scNext(SKILLS.fmSparks, lvl, n => `${n.pct}%`),
 fmSmith: {
 id: 'fmSmith', subclassId: 'dwarf_forgemaster', name: 'Рука мастера', type: 'passive',
 iconPng: 'img/skills/subclass/fmSmith.webp',
-maxLevel: 5,
-levels: [ { reroll: 20, save: 10 }, { reroll: 30, save: 12 }, { reroll: 40, save: 15 }, { reroll: 50, save: 17 }, { reroll: 60, save: 20 } ],
-getDesc: (lvl) => { const d = SKILLS.fmSmith.levels[lvl-1]; return `Пассивно, в кузнице: с шансом ${scV(d.reroll + '%')} редкость бросается дважды и берётся лучшая; ${scV(d.save + '%')} шанс не потратить материалы.`; },
-getNextDesc: (lvl) => scNext(SKILLS.fmSmith, lvl, n => `${n.reroll}% двойной бросок, ${n.save}% экономии`),
+maxLevel: 10,
+levels: [
+{ reroll: 20, save: 10 }, { reroll: 30, save: 12 }, { reroll: 40, save: 15 }, { reroll: 50, save: 17 }, { reroll: 60, save: 20 },
+{ reroll: 70, save: 23 }, { reroll: 80, save: 25 },
+{ reroll: 90, save: 28 }, { reroll: 100, save: 30 },
+{ reroll: 100, save: 33, thirdRollChance: 10 },
+],
+getDesc: (lvl) => { const d = SKILLS.fmSmith.levels[lvl-1]; return `Пассивно, в кузнице: с шансом ${scV(d.reroll + '%')} редкость бросается дважды и берётся лучшая.${d.thirdRollChance ? ` С шансом ${scV(d.thirdRollChance + '%')} добавляется третий бросок.` : ''} ${scV(d.save + '%')} шанс не потратить материалы.`; },
+getNextDesc: (lvl) => scNext(SKILLS.fmSmith, lvl, n => `${n.reroll}% двойной бросок${n.thirdRollChance ? `, ${n.thirdRollChance}% третий бросок` : ''}, ${n.save}% экономии`),
 },
 fmSmelt: {
 id: 'fmSmelt', subclassId: 'dwarf_forgemaster', name: 'Переплавка', type: 'passive',
 iconPng: 'img/skills/subclass/fmSmelt.webp',
-maxLevel: 5,
-levels: [ { pct: 30 }, { pct: 35 }, { pct: 40 }, { pct: 45 }, { pct: 50 } ],
+maxLevel: 10,
+levels: [
+{ pct: 30 }, { pct: 35 }, { pct: 40 }, { pct: 45 }, { pct: 50 },
+{ pct: 55 }, { pct: 60 },
+{ pct: 65 }, { pct: 70 },
+{ pct: 75 },
+],
 getDesc: (lvl) => { const d = SKILLS.fmSmelt.levels[lvl-1]; return `Пассивно: в кузнице появляется кнопка «Переплавка» — ненужное снаряжение (не надетое) превращается в ${scV(d.pct + '%')} материалов его рецепта.`; },
 getNextDesc: (lvl) => scNext(SKILLS.fmSmelt, lvl, n => `${n.pct}%`),
 },
@@ -4316,18 +4762,28 @@ getNextDesc: (lvl) => scNext(SKILLS.rmWard, lvl, n => `щит ${n.shield}%`),
 rmSteady: {
 id: 'rmSteady', subclassId: 'dwarf_runemaster', name: 'Твёрдая рука', type: 'passive',
 iconPng: 'img/skills/subclass/rmSteady.webp',
-maxLevel: 5,
-levels: [ { chance: 5 }, { chance: 6 }, { chance: 7 }, { chance: 8 }, { chance: 10 } ],
+maxLevel: 10,
+levels: [
+{ chance: 5 }, { chance: 6 }, { chance: 7 }, { chance: 8 }, { chance: 10 },
+{ chance: 11 }, { chance: 13 },
+{ chance: 14 }, { chance: 15 },
+{ chance: 16 },
+],
 getDesc: (lvl) => { const d = SKILLS.rmSteady.levels[lvl-1]; return `Пассивно, у мастерицы подгонки: шанс подгонки ${scV('+' + d.chance + '%')}, а неудача стоит половину цены.`; },
 getNextDesc: (lvl) => scNext(SKILLS.rmSteady, lvl, n => `+${n.chance}%`),
 },
 rmWeave: {
 id: 'rmWeave', subclassId: 'dwarf_runemaster', name: 'Руническая вязь', type: 'passive',
 iconPng: 'img/skills/subclass/rmWeave.webp',
-maxLevel: 5,
-levels: [ { chance: 40 }, { chance: 55 }, { chance: 70 }, { chance: 85 }, { chance: 100 } ],
-getDesc: (lvl) => { const d = SKILLS.rmWeave.levels[lvl-1]; return `Пассивно: с шансом ${scV(d.chance + '%')} случайный бонус подгонки бросается дважды и берётся лучший (для мага ценнее мана, HP и крит, потом опыт и добыча).`; },
-getNextDesc: (lvl) => scNext(SKILLS.rmWeave, lvl, n => `${n.chance}%`),
+maxLevel: 10,
+levels: [
+{ chance: 40 }, { chance: 55 }, { chance: 70 }, { chance: 85 }, { chance: 100 },
+{ chance: 100, thirdRollChance: 15 }, { chance: 100, thirdRollChance: 30 },
+{ chance: 100, thirdRollChance: 45 }, { chance: 100, thirdRollChance: 60 },
+{ chance: 100, thirdRollChance: 75 },
+],
+getDesc: (lvl) => { const d = SKILLS.rmWeave.levels[lvl-1]; return `Пассивно: с шансом ${scV(d.chance + '%')} случайный бонус подгонки бросается дважды и берётся лучший (для мага ценнее мана, HP и крит, потом опыт и добыча).${d.thirdRollChance ? ` С шансом ${scV(d.thirdRollChance + '%')} добавляется третий бросок.` : ''}`; },
+getNextDesc: (lvl) => scNext(SKILLS.rmWeave, lvl, n => n.thirdRollChance ? `${n.thirdRollChance}% на третий бросок` : `${n.chance}% на два броска`),
 },
 scSummon: {
 id: 'scSummon', subclassId: 'dwarf_stonecaller', name: 'Призвать элементаля', type: 'active', freeTurn: 0.3,
@@ -4350,16 +4806,26 @@ getNextDesc: (lvl) => scNext(SKILLS.scShards, lvl, n => `${n.pct}%`),
 scStoneblood: {
 id: 'scStoneblood', subclassId: 'dwarf_stonecaller', name: 'Каменная кровь', type: 'passive',
 iconPng: 'img/skills/subclass/scStoneblood.webp',
-maxLevel: 5,
-levels: [ { atk: 10 }, { atk: 14 }, { atk: 18 }, { atk: 21 }, { atk: 25 } ],
+maxLevel: 10,
+levels: [
+{ atk: 10 }, { atk: 14 }, { atk: 18 }, { atk: 21 }, { atk: 25 },
+{ atk: 29 }, { atk: 33 },
+{ atk: 36 }, { atk: 40 },
+{ atk: 44 },
+],
 getDesc: (lvl) => { const d = SKILLS.scStoneblood.levels[lvl-1]; return `Пассивно: элементали наследуют ваше поглощение урона и ${scV(d.atk + '%')} маг. атаки к удару.`; },
 getNextDesc: (lvl) => scNext(SKILLS.scStoneblood, lvl, n => `${n.atk}%`),
 },
 scFusion: {
 id: 'scFusion', subclassId: 'dwarf_stonecaller', name: 'Великое слияние', type: 'passive',
 iconPng: 'img/allies/elemental_great.webp',
-maxLevel: 5,
-levels: [ { mult: 1.26 }, { mult: 1.32 }, { mult: 1.38 }, { mult: 1.44 }, { mult: 1.5 } ],
+maxLevel: 10,
+levels: [
+{ mult: 1.26 }, { mult: 1.32 }, { mult: 1.38 }, { mult: 1.44 }, { mult: 1.5 },
+{ mult: 1.56 }, { mult: 1.62 },
+{ mult: 1.68 }, { mult: 1.74 },
+{ mult: 1.8 },
+],
 getDesc: (lvl) => { const d = SKILLS.scFusion.levels[lvl-1]; return `Пассивно: Великий элементаль получает ×${d.mult.toFixed(2)} от суммы трёх (вместо ×1.2).`; },
 getNextDesc: (lvl) => scNext(SKILLS.scFusion, lvl, n => `×${n.mult.toFixed(2)}`),
 },
@@ -4385,7 +4851,7 @@ grace: '+{evasionBonus}% к шансу увернуться.',
 discharge: 'Бьёт молнией и сбивает шкалу хода врагов на {atbReduction}%.',
 stormLegacy: 'Отвечает молнией на удары врага.',
 lightningSpeed: 'Уворот заполняет {value}% шкалы хода и заряжает Разряд.',
-chainMind: 'Атака с шансом {chance}% приближает повторное применение навыка на 1 ход.',
+chainMind: 'Разряд и Цепная молния с шансом {chance}% сокращают свою перезарядку на 1 ход.',
 orcRage: 'Сильный удар. Нужно от 50% здоровья. Если враг выжил, теряете {recoilPercent}% запаса здоровья.',
 spiritWrath: 'Бьёт магией Смерти. Нужно от 50% здоровья. Если враг выжил, теряете {recoilPercent}% запаса здоровья.',
 orcBlood: '+{healthRegen} здоровья в секунду в бою.',
@@ -4697,7 +5163,7 @@ const p = state.player;
 rank = Math.min(rank, skill.maxLevel);
 const data = skill.levels[rank - 1];
 const text = SUBCLASS_SKILL_BRIEFS[subclassId]?.[skill.id] || SKILL_BRIEFS[skill.id] || 'Подробности в Энциклопедии.';
-const effect = text.replace(/\{(\w+)\}/g, (_, field) => {
+let effect = text.replace(/\{(\w+)\}/g, (_, field) => {
 if (field === 'fireDamage') return formatSkillDamageRange(p.mAtk, data.multiplier, getElementDamageBonus('fire'));
 if (field === 'iceDamage') return formatSkillDamageRange(p.mAtk, data.multiplier, getElementDamageBonus('ice'));
 if (field === 'weaponDamage') return formatSkillDamageRange(p.pAtk, data.multiplier);
@@ -4705,6 +5171,9 @@ if (field === 'manaRegen') return SKILL_TEXT_NUMBER.format(skill.getRegen(rank, 
 if (field === 'healthRegen') return SKILL_TEXT_NUMBER.format(skill.getRegen(rank, p.maxHp));
 return SKILL_TEXT_NUMBER.format(data[field]);
 });
+if (skill.id === 'stormLegacy' && data.bonusDamage) effect += ` Урон ответной молнии +${data.bonusDamage}.`;
+if (skill.id === 'chainMind' && data.extraChance) effect += ` Шанс снять ещё 1 ход — ${data.extraChance}%.`;
+if (data.thirdRollChance) effect += ` Шанс третьего броска — ${data.thirdRollChance}%.`;
 if (!withMana) return effect;
 if (skill.id === 'tpRadiance') return `${effect} ${SKILL_TEXT_NUMBER.format(data.mp)} маны за ход.`;
 if (data.mpCost > 0) return `${effect} ${data.mpCost} маны.`;
@@ -4773,6 +5242,16 @@ return steps.length ? { pieces: steps[0], value: set.skillFlatTiers[steps[0]] } 
 function formatSetSkillFlatTiers(set) {
 if (!set || !set.skillFlatTiers) return '';
 return Object.keys(set.skillFlatTiers).map(k => `${k} вещи: +${set.skillFlatTiers[k]}`).join(' · ');
+}
+function getSetPartBonus(set, count) {
+if (count < 2 || !set.partBonuses) return null;
+const index = Math.min(count - 2, set.partBonuses.length - 1);
+return { ...set.partBonuses[index], pieces: index + 2 };
+}
+function getSetRefineBonus(set) {
+if (set.bonus20Text) return { level: 20, text: set.bonus20Text };
+if (set.bonus10Text) return { level: 10, text: set.bonus10Text };
+return null;
 }
 const CRAFT_PRICE_RESOURCE = 100;
 const CRAFT_PRICE_GEAR = 1000;
@@ -5196,6 +5675,141 @@ materials: [{ name: 'Чернёное серебро', qty: big ? 12 : 8 }, { na
 });
 });
 });
+const CRAFT_PRICE_RESOURCE_T5 = 500;
+const CRAFT_PRICE_GEAR_T5 = 18000;
+const T5_MATERIALS = {
+'Шовное полотно': {
+icon: 'img/materials/stitched_cloth.webp', sellPrice: 60,
+from: [{ name: 'Шовная нить', qty: 2 }, { name: 'Саван', qty: 1 }, { name: 'Ткань', qty: 1 }],
+},
+'Выделанная многоликая кожа': {
+icon: 'img/materials/cured_manyfaced_hide.webp', sellPrice: 60,
+from: [{ name: 'Многоликая кожа', qty: 2 }, { name: 'Мёртвая шкура', qty: 1 }, { name: 'Клей', qty: 1 }],
+},
+'Панцирная сталь': {
+icon: 'img/materials/carapace_steel.webp', sellPrice: 60,
+from: [{ name: 'Пластина бурового панциря', qty: 2 }, { name: 'Ржавый доспех', qty: 1 }, { name: 'Уголь', qty: 1 }],
+},
+};
+Object.entries(T5_MATERIALS).forEach(([name, material], index) => {
+RECIPES.resources.push({
+id: 't5Mat' + index, name, icon: material.icon, price: CRAFT_PRICE_RESOURCE_T5, requiresIlgrad: true,
+result: { name, icon: material.icon, type: 'material', sellPrice: material.sellPrice },
+materials: material.from,
+});
+});
+const T5_WEIGHTS = {
+light: { material: 'Шовное полотно', pDef: [23, 23, 18, 18, 17], mDef: [11, 11, 6, 5, 5], hpBonus: [125, 125, 60, 55, 55] },
+medium: { material: 'Выделанная многоликая кожа', pDef: [30, 30, 21, 21, 21], mDef: [8, 8, 4, 3, 3], hpBonus: [155, 155, 74, 68, 68] },
+heavy: { material: 'Панцирная сталь', pDef: [37, 37, 24, 23, 23], mDef: [5, 5, 2, 2, 2], hpBonus: [195, 195, 92, 84, 84] },
+};
+const T5_PIECE_COSTS = [[28, 12, 4], [22, 8, 2], [14, 4, 2], [12, 4, 0], [12, 4, 0]];
+const T5_MANA_SHIELD = { manaShield: 50 };
+const T5_MANA_SHIELD_TEXT = 'Мана-щит поглощает 50% входящего урона за счёт маны.';
+const T5_THORN_MAGIC_REFLECT_PERCENT = 50;
+const T5_SETS = [
+{
+id: 'overload', name: 'Перегруз', weight: 'light', rare: 'Живая страница',
+skillFlatTiers: { 2: 30, 3: 45, 4: 60 },
+partBonuses: [
+{ bonus: { maxMpFlat: 90 }, text: '+90 MP' },
+{ bonus: { maxMpFlat: 180 }, text: '+180 MP' },
+{ bonus: { maxMpFlat: 300 }, text: '+300 MP' },
+],
+bonus: { overload: true },
+bonusText: 'При запасе маны от 50% атакующее заклинание тратит втрое больше маны, его прямой урон ×1,5.',
+bonus20: T5_MANA_SHIELD, bonus20Text: T5_MANA_SHIELD_TEXT,
+},
+{
+id: 'retinue', name: 'Сила свиты', weight: 'light', rare: 'Живая страница',
+partBonuses: [
+{ bonus: { allyHpPct: 15, allyAtkPct: 15 }, text: 'Призывы: +15% HP, +15% атаки' },
+{ bonus: { allyHpPct: 25, allyAtkPct: 25 }, text: 'Призывы: +25% HP, +25% атаки' },
+{ bonus: { allyHpPct: 35, allyAtkPct: 45 }, text: 'Призывы: +35% HP, +45% атаки' },
+],
+bonus: { allyHpPct: 50, allyAtkPct: 80, maxMpFlat: 240 },
+bonusText: 'Призывы получают +50% HP и +80% атаки. Герой получает +240 маны.',
+bonus20: { ...T5_MANA_SHIELD, allySecondLife: 30 },
+bonus20Text: 'Первая смертельная атака оставляет призыву 30% максимального HP. Один раз за бой на отряд. ' + T5_MANA_SHIELD_TEXT,
+},
+{
+id: 'grace', name: 'Благодать', weight: 'medium', rare: 'Живая страница',
+partBonuses: [
+{ bonus: { healPct: 10 }, text: '+10% к лечению навыками' },
+{ bonus: { healPct: 20 }, text: '+20% к лечению навыками' },
+{ bonus: { healPct: 30 }, text: '+30% к лечению навыками' },
+],
+bonus: { combatBuffPct: 20 }, bonusText: '+20% к силе боевых усилений.',
+bonus20: T5_MANA_SHIELD, bonus20Text: T5_MANA_SHIELD_TEXT,
+},
+{
+id: 'thornBulwark', name: 'Терновый оплот', weight: 'heavy', rare: 'Печать присяги',
+partBonuses: [
+{ bonus: { maxHpPercent: 10, flatDamageReduce: 3 }, text: '+10% HP, +3 поглощения' },
+{ bonus: { maxHpPercent: 15, flatDamageReduce: 6 }, text: '+15% HP, +6 поглощения' },
+{ bonus: { maxHpPercent: 20, flatDamageReduce: 10 }, text: '+20% HP, +10 поглощения' },
+],
+bonus: { magicAbsorb: true }, bonusText: 'Плоское поглощение работает против магических ударов.',
+bonus20: { thornReflect: true },
+bonus20Text: `Шипы возвращают 100% плоского поглощения физического удара и ${T5_THORN_MAGIC_REFLECT_PERCENT}% магического. Каждый ответ даёт врагу стак до конца боя, прибавляющий 50% к следующей отдаче.`,
+},
+{
+id: 'raid', name: 'Налёт', weight: 'medium', rare: 'Печать присяги',
+partBonuses: [
+{ bonus: { atbSpeed: 0.06, autoDamage: 20 }, text: '+6% скорости хода, +20 урона обычных физических атак' },
+{ bonus: { atbSpeed: 0.10, autoDamage: 30 }, text: '+10% скорости хода, +30 урона обычных физических атак' },
+{ bonus: { atbSpeed: 0.14, autoDamage: 40 }, text: '+14% скорости хода, +40 урона обычных физических атак' },
+],
+bonus: { raidInterval: 3, directVulnerability: 15 },
+bonusText: 'Каждое третье своё действие с физическим попаданием даёт дополнительный удар по основной цели на 75% обычного урона. Входящий прямой урон +15%.',
+bonus20: { raidInterval: 2 }, bonus20Text: 'Дополнительный удар срабатывает на каждом втором таком действии.',
+},
+{
+id: 'swing', name: 'Замах', weight: 'heavy', rare: 'Печать присяги',
+skillFlatTiers: { 2: 30, 3: 45, 4: 60 },
+partBonuses: [
+{ bonus: { pAtkPercent: 10 }, text: '+10% физической атаки' },
+{ bonus: { pAtkPercent: 20 }, text: '+20% физической атаки' },
+{ bonus: { pAtkPercent: 30 }, text: '+30% физической атаки' },
+],
+bonus: { swingChargePct: 25 },
+bonusText: 'Автоатака даёт заряд, максимум два. Следующее попавшее физическое умение тратит заряды и получает +25% урона за заряд.',
+bonus20: { swingChargePct: 35 }, bonus20Text: '+35% урона за заряд «Замаха», до +70%.',
+},
+{
+id: 'dualTemper', name: 'Двойная закалка', weight: 'medium', rare: 'Печать присяги',
+extraMaterial: 'Сгусток личин',
+bonus: { dualTemperPct: 30 },
+bonusText: 'Один раз за действие прибавляет к прямому урону по основной цели 30% от меньшей из физической и магической атак.',
+bonus20: { dualTemperPct: 50 }, bonus20Text: 'Прибавка к прямому урону составляет 50% от меньшей атаки.',
+},
+{
+id: 'battlePrayer', name: 'Боевая молитва', weight: 'heavy', rare: 'Живая страница',
+bonus: { prayerAtbPct: 30 },
+bonusText: 'Применённое на себя лечение или усиление, которое тратит полный ход, возвращает 30% шкалы хода.',
+bonus20: { prayerAtbPct: 50 }, bonus20Text: 'Лечение или усиление возвращает 50% шкалы хода.',
+},
+];
+T5_SETS.forEach(set => {
+const { material, pDef, mDef, hpBonus } = T5_WEIGHTS[set.weight];
+const pieces = T4_PIECES.map(piece => set.name + ' (' + piece.label + ')');
+SETS[set.id] = { ...set, pieces, tier: 5 };
+T4_PIECES.forEach((piece, index) => {
+const [mainQty, clampQty, rareQty] = T5_PIECE_COSTS[index];
+const materials = [{ name: material, qty: mainQty }, { name: 'Роговая скоба', qty: clampQty }];
+if (rareQty) materials.push({ name: set.rare, qty: rareQty });
+if (set.extraMaterial && (piece.key === 'top' || piece.key === 'bottom')) materials.push({ name: set.extraMaterial, qty: 2 });
+const id = 't5_' + set.id + '_' + piece.key;
+const icon = 'img/armor/' + id + '.webp';
+const name = pieces[index];
+RECIPES.armor.push({
+id, name, icon, setId: set.id, price: CRAFT_PRICE_GEAR_T5, tier: 5, requiresIlgrad: true,
+result: { name, icon, type: piece.type, sellPrice: piece.sellPrice, setId: set.id,
+stats: { pDef: pDef[index], mDef: mDef[index], hpBonus: hpBonus[index] } },
+materials,
+});
+});
+});
 const SHOP_ITEMS = [
 { id: 'healPotion', name: 'Зелье малого лечения', price: 20, icon: 'potionHeal',
 slotType: 'potion',
@@ -5460,6 +6074,20 @@ return Math.min(50, total);
 
 // ==== ФАЙЛ js/data/changelog.js ====
 const CHANGELOG = [
+{
+version: 'v0.44',
+date: '06.12.2026',
+title: 'Чрево зверя',
+changes: [
+{ icon: '🕯', text: 'Из Ильграда открыт путь в Чрево зверя. Переход занимает 90 секунд. В новой локации пять противников, материалы для Т5 и охотничьи экспедиции' },
+{ icon: '🛡', text: 'В кузнице восемь комплектов доспехов Т5 и три новые заготовки. Когда все пять надетых частей комплекта подогнаны до +20, открывается дополнительный эффект сета' },
+{ icon: '🔨', text: 'Подгонка Т5 доступна до +25. Попытка стоит 80 000 Оболов. Базовый шанс каждого шага с +21 по +25 составляет 50%' },
+{ icon: '📖', text: 'Книга кузницы группирует доспехи, оружие и украшения по тирам. В ней видны бонусы комплектов, состав рецептов и источники материалов' },
+{ icon: '✦', text: 'После открытия Ильграда герой может подняться до 40-го уровня. Для прокачки выше 30-го опыт приносят противники 30-го уровня и старше' },
+{ icon: '📚', text: 'У 79 базовых и подклассовых пассивных навыков теперь десять рангов. Новые ранги изучаются у наставника' },
+{ icon: '👑', text: 'Каждая локация с титулом «Великолепный охотник» даёт +5% к шансу выпадения предметов. Бонусы за разные локации складываются' },
+],
+},
 {
 version: 'v0.43',
 date: '01.12.2026',
@@ -8431,6 +9059,7 @@ tavernBuffs: {},
 weaponSkills: {},
 elements: {},
 monsterKills: {},
+encounteredMonsters: {},
 huntRewardChoices: {},
 expedition: null,
 expeditionLoot: [],
@@ -8469,9 +9098,6 @@ regenAccumulator: 0,
 mpRegenAccumulator: 0,
 lastTick: performance.now(),
 cheat: false,
-currentArmorSetTab: 'all',
-currentJewelrySetTab: 'all',
-currentWeaponCategory: 'swords',
 currentInventoryPage: 0,
 activeSlotIndex: null,
 };
@@ -8604,10 +9230,31 @@ LOG_SCROLL.set.forEach(l => { l.scrollTop = l.scrollHeight; });
 LOG_SCROLL.set.clear();
 });
 }
-function logCombat(text, cls = 'log-entry', note, cat) {
+let combatLogBatch = null;
+function logCombat(text, cls = 'log-entry', note, cat, details) {
+if (combatLogBatch) {
+combatLogBatch.push(note ? text + ' · ' + note : text);
+return;
+}
 const log = document.getElementById('battle-log-combat');
 const div = document.createElement('div');
-div.className = cls; div.textContent = text;
+div.className = cls;
+if (details) {
+const disclosure = document.createElement('details');
+const summary = document.createElement('summary');
+summary.textContent = text;
+disclosure.appendChild(summary);
+const list = document.createElement('ul');
+for (const detail of details) {
+const row = document.createElement('li');
+row.textContent = detail;
+list.appendChild(row);
+}
+disclosure.appendChild(list);
+div.appendChild(disclosure);
+} else {
+div.textContent = text;
+}
 div.dataset.cat = cat || (typeof guessCombatCat === 'function' ? guessCombatCat(text, cls) : 'sys');
 if (note) {
 String(note).split(' · ').forEach(part => {
@@ -8722,6 +9369,8 @@ if (typeof getManualTarget === 'function') {
 const mt = getManualTarget();
 if (mt) return mt;
 }
+const frontline = state.battle.monsters.find(m => m.frontline && m.hp > 0);
+if (frontline) return frontline;
 const f = state.battle.focusIdx;
 if (f !== null && f !== undefined) {
 const fm = state.battle.monsters.find(m => m.index === f && m.hp > 0);
@@ -8873,6 +9522,7 @@ if (typeof applySubclassSkills === 'function') applySubclassSkills();
 calculatePlayerStats(state.player);
 }
 function calculatePlayerStats(p) {
+const t5SetEffects = p.t5SetEffects = {};
 if (!p.classId) {
 p.maxHp = 0; p.maxMp = 0; p.pAtk = 0; p.mAtk = 0;
 p.pDef = 0; p.mDef = 0; p.atbSpeed = 0;
@@ -9113,13 +9763,28 @@ if (b.executePercent) p.executeBonus += b.executePercent;
 if (b.buffTurns) p.buffTurnsBonus += b.buffTurns;
 };
 Object.values(SETS).forEach(set => {
-const tier = getSetSkillFlatTier(set, countSetPiecesWorn(set, p.equipment));
+const worn = countSetPiecesWorn(set, p.equipment);
+const part = getSetPartBonus(set, worn);
+if (part) {
+Object.assign(t5SetEffects, part.bonus);
+p.setBonuses.push({ name: `${set.name} (${part.pieces} части)`, text: part.text });
+}
+const tier = getSetSkillFlatTier(set, worn);
 if (tier) {
 p.skillFlatDamage += tier.value;
 p.setBonuses.push({ name: `${set.name} (${tier.pieces} вещи)`, text: `+${tier.value} к урону навыков и ДОТов` });
 }
 let isFull = set.isFullSetEquipped ? set.isFullSetEquipped(p.equipment) :
 set.pieces.filter(name => Object.values(p.equipment).some(eq => eq && eq.name === name)).length >= set.pieces.length;
+if (isFull && set.tier === 5) {
+Object.assign(t5SetEffects, set.bonus);
+p.setBonuses.push({ name: set.name, text: set.bonusText });
+if (set.bonus20 && isSetRefinedTo(set, 20, p.equipment)) {
+Object.assign(t5SetEffects, set.bonus20);
+p.setBonuses.push({ name: set.name + ' +20', text: set.bonus20Text });
+}
+return;
+}
 if (isFull) {
 if (set.bonus.atbSpeed) p.atbSpeed *= (1 + set.bonus.atbSpeed);
 if (set.bonus.mAtkPercent) p.mAtk += Math.floor(p.mAtk * (set.bonus.mAtkPercent / 100));
@@ -9145,6 +9810,12 @@ p.setBonuses.push({ name: set.name + ' +10', text: set.bonus10Text });
 }
 }
 });
+p.maxMp += t5SetEffects.maxMpFlat || 0;
+if (t5SetEffects.maxHpPercent) p.maxHp = Math.floor(p.maxHp * (1 + t5SetEffects.maxHpPercent / 100));
+p.atbSpeed *= 1 + (t5SetEffects.atbSpeed || 0);
+p.flatDamageReduce += t5SetEffects.flatDamageReduce || 0;
+p.manaShield += t5SetEffects.manaShield || 0;
+applySetExtras(t5SetEffects);
 if (passiveMaxHpPercent > 0) p.maxHp = Math.floor(p.maxHp * (1 + passiveMaxHpPercent / 100));
 if (passivePDefPercent > 0) {
 p.pDef = Math.floor(p.pDef * (1 + passivePDefPercent / 100));
@@ -9296,12 +9967,19 @@ syncHuntRewardMotion();
 }
 function updateHuntView() {
 const loc = state.player.currentLocation;
+const scene = document.getElementById('worm-place');
+const wormArea = loc === 'belly' && getMonstersByLocation(loc).length === 0;
+scene.hidden = !wormArea;
+if (wormArea) {
+scene.dataset.loc = loc;
+scene.querySelector('h2').textContent = LOCATION_NAMES[loc];
+}
 const isTown = isTownLoc(loc);
 document.getElementById('city-view').style.display = isTown ? 'block' : 'none';
-document.getElementById('hunt-view').style.display = isTown ? 'none' : 'block';
+document.getElementById('hunt-view').style.display = isTown || wormArea ? 'none' : 'block';
 if (typeof renderCityView === 'function') renderCityView();
 document.getElementById('tab-hunt-label').textContent = isTown ? 'ГОРОД' : 'ОХОТА';
-if (!isTown) {
+if (!isTown && !wormArea) {
 renderMonsters();
 }
 }
@@ -9312,7 +9990,7 @@ updateMapMeta();
 }
 updateHuntView();
 }
-const MAP_TRAVEL_SLOTS = { field: 'map-travel-slot', town: 'map-travel-slot-town', mine: 'map-travel-slot-mine', ilgrad: 'map-travel-slot-ilgrad', outskirts: 'map-travel-slot-outskirts' };
+const MAP_TRAVEL_SLOTS = { field: 'map-travel-slot', town: 'map-travel-slot-town', mine: 'map-travel-slot-mine', ilgrad: 'map-travel-slot-ilgrad', outskirts: 'map-travel-slot-outskirts', belly: 'map-travel-slot-belly' };
 function updateMapTravelButton() {
 const p = state.player;
 Object.keys(MAP_TRAVEL_SLOTS).forEach(loc => {
@@ -9445,7 +10123,7 @@ setTimeout(() => el.classList.remove('flash-gold'), 1000);
 ;
 
 // ==== ФАЙЛ js/systems/save-migrate.js ====
-const SAVE_VERSION = 1;
+const SAVE_VERSION = 2;
 const SAVE_PLAYER_DEFAULTS = {
 name: 'Воич', classId: null, raceId: null, level: 1, xp: 0, xpNext: 100,
 hp: 0, maxHp: 0, mp: 0, maxMp: 0,
@@ -9483,6 +10161,7 @@ tavernBuffs: {},
 weaponSkills: {},
 elements: {},
 monsterKills: {},
+encounteredMonsters: {},
 huntRewardChoices: {},
 expedition: null,
 expeditionLoot: [],
@@ -9517,7 +10196,7 @@ function saveIsPlainObject(v) {
 return !!v && typeof v === 'object' && !Array.isArray(v);
 }
 function saveNormalizePlayer(p) {
-['equipment', 'learnedSkills', 'weaponSkills', 'elements', 'monsterKills', 'huntRewardChoices',
+['equipment', 'learnedSkills', 'weaponSkills', 'elements', 'monsterKills', 'encounteredMonsters', 'huntRewardChoices',
 'guildBuffs', 'tavernBuffs', 'quests', 'expeditionKills', 'expeditionKillRemainders', 'huntPace', 'huntVariant'].forEach(k => {
 if (!saveIsPlainObject(p[k])) p[k] = saveClone(SAVE_PLAYER_DEFAULTS[k]);
 });
@@ -9549,9 +10228,17 @@ p[k] = !!p[k];
 if (typeof p.name !== 'string' || !p.name) p.name = SAVE_PLAYER_DEFAULTS.name;
 if (typeof p.classId !== 'string' || !p.classId) p.classId = null;
 if (typeof p.raceId !== 'string' || !p.raceId) p.raceId = null;
+if (p.currentLocation === 'ravine') p.currentLocation = 'belly';
 if (typeof p.currentLocation !== 'string' || !p.currentLocation) p.currentLocation = 'town';
 }
 const SAVE_MIGRATIONS = {
+1: ({ player }) => {
+if (!saveIsPlainObject(player.huntPace)) return;
+for (const [casterId, summonId] of [['deathKnight', 'undeadMilitia'], ['lich', 'weeper']]) {
+if (!player.encounteredMonsters?.[casterId]) continue;
+for (const variant of ALL_VARIANTS) delete player.huntPace[`${summonId}_${variant}`];
+}
+},
 };
 function migrateSavePayload(payload) {
 if (!saveIsPlainObject(payload)) return payload;
@@ -12595,6 +13282,7 @@ state.player.tavernBuffs = {};
 state.player.weaponSkills = {};
 state.player.elements = {};
 state.player.monsterKills = {};
+state.player.encounteredMonsters = {};
 state.player.huntRewardChoices = {};
 state.player.quests = {};
 state.player.expedition = null;
@@ -13336,9 +14024,10 @@ lines.push(`<div class="tt-line set">${set.name}: ${have}/5<br>Полный се
 } else {
 const eq = set.pieces.filter(name => Object.values(p.equipment).some(ee => ee && ee.name === name)).length;
 let step2 = '';
-if (set.bonus10Text) {
-const ref = Object.values(p.equipment).filter(ee => ee && set.pieces.includes(ee.name) && (ee.refineLevel || 0) >= 10).length;
-step2 = `<br>Все части +10 (${ref}/${set.pieces.length}): ${set.bonus10Text}`;
+const refine = getSetRefineBonus(set);
+if (refine) {
+const ref = Object.values(p.equipment).filter(ee => ee && set.pieces.includes(ee.name) && (ee.refineLevel || 0) >= refine.level).length;
+step2 = `<br>Все части +${refine.level} (${ref}/${set.pieces.length}): ${refine.text}`;
 }
 let tiers = '';
 if (set.skillFlatTiers) {
@@ -13348,7 +14037,12 @@ const on = active && active.pieces === Number(k);
 return `<br><span style="opacity:${on ? 1 : 0.55}">${on ? '✓ ' : ''}${k} вещи: +${set.skillFlatTiers[k]} к урону навыков и ДОТов</span>`;
 }).join('');
 }
-lines.push(`<div class="tt-line set">${set.name}: ${eq}/${set.pieces.length}${tiers}<br>Полный сет: ${set.bonusText}${step2}</div>`);
+const activePart = getSetPartBonus(set, eq);
+const parts = (set.partBonuses || []).map((part, i) => {
+const on = activePart?.pieces === i + 2;
+return `<br><span style="opacity:${on ? 1 : 0.55}">${on ? '✓ ' : ''}${i + 2} части · ${part.text}</span>`;
+}).join('');
+lines.push(`<div class="tt-line set">${set.name}: ${eq}/${set.pieces.length}${tiers}${parts}<br>Полный сет: ${set.bonusText}${step2}</div>`);
 }
 }
 tt.innerHTML = lines.join('');
@@ -13456,6 +14150,33 @@ if (open) box.innerHTML = statInfoHtml(k);
 
 // ==== ФАЙЛ js/systems/debuffs.js ====
 const DEBUFF_DEFS = {
+t5Thorns: {
+icon: '🌵',
+name: 'Застрявшие шипы',
+cssClass: 'debuff-wound',
+untilBattleEnd: true,
+displayCount: d => d.stacks,
+tooltip: d => 'Застрявшие шипы · +' + d.stacks * 50 + '% к следующей отдаче шипов.',
+},
+lichWeakness: {
+icon: '☾',
+name: 'Проклятие слабости',
+cssClass: 'debuff-wound',
+tooltip: (d) => `Проклятие слабости · −${d.cutPct}% наносимого урона · осталось ${d.turnsLeft} ход.`,
+},
+lichBonds: {
+icon: '⛓',
+name: 'Узы смерти',
+cssClass: 'debuff-rune',
+displayCount: (d) => Math.max(...Object.values(d.bonds).map(bond => bond.turnsLeft)),
+tooltip: () => 'Узы смерти · +15% наносимого и −10% получаемого урона.',
+},
+knightChallenge: {
+icon: '⚔',
+name: 'Круговой вызов',
+cssClass: 'debuff-wound',
+tooltip: (d) => `Круговой вызов · +${d.bonusPct}% получаемого урона · осталось ${d.turnsLeft} ход.`,
+},
 burn: {
 icon: '🔥',
 name: 'Горение',
@@ -13592,6 +14313,12 @@ name: 'Руна вьюги',
 cssClass: 'debuff-rune',
 tooltip: () => `Руна вьюги · буран обрушится на следующий ход.`,
 },
+trip: {
+icon: '🦶',
+name: 'Подсечка',
+cssClass: 'debuff-web',
+tooltip: (d) => `Подсечка · −${Math.round((1 - d.atbMult) * 100)}% скорость ATB · осталось ${d.turnsLeft} ход.`,
+},
 web: {
 icon: '🕸',
 name: 'Паутина',
@@ -13607,6 +14334,29 @@ if (index !== undefined && index !== null && index >= 0) return index;
 const cur = (typeof getCurrentMonster === 'function') ? getCurrentMonster() : null;
 return cur ? cur.index : null;
 }
+const T5_BUFF_FIELDS = {
+holdLine: ['cut'], evade: ['atb'], seal: ['pct'], blessing: ['cut', 'regen'], lastStand: ['cut'],
+trance: ['mult', 'heal'], frenzy: ['atb', 'dmg'], ancestor: ['pct'], warpaint: ['dmg', 'cut'],
+bark: ['cut'], lifeEdge: ['pct'], rooting: ['share'], wind: ['atb'], grove: ['regen', 'heal', 'dmg'],
+stormArmor: ['pct', 'cut'], shadowStep: ['dmg'], double: ['pct'], stormFront: ['pct'], haste: ['atb'],
+closeArmor: ['mult'], bellows: ['cut', 'dmg'], runeGuard: ['cut'],
+runeStone: ['pct'], runePower: ['pct'], runeLife: ['regen'],
+};
+function t5PlayerBuff(id, data) {
+const fields = T5_BUFF_FIELDS[id];
+if (!fields) return data;
+const action = state.battle.t5Action;
+if (action?.skill) action.support = true;
+const strength = state.player.t5SetEffects?.combatBuffPct;
+if (!strength) return data;
+const scaled = { ...data };
+for (const key of fields) {
+if (!Number.isFinite(scaled[key])) continue;
+const base = key === 'mult' ? 1 : 0;
+scaled[key] = base + (scaled[key] - base) * (1 + strength / 100);
+}
+return scaled;
+}
 function addDebuff(target, id, index, data) {
 if (typeof index === 'object' && index !== null) {
 data = index;
@@ -13617,7 +14367,7 @@ if (!state.battle.debuffs.monsters) state.battle.debuffs.monsters = {};
 if (!state.battle.debuffs.player) state.battle.debuffs.player = {};
 if (target === 'player') {
 if (id === 'stun' && typeof subclassPlayerUnmovable === 'function' && subclassPlayerUnmovable()) return;
-state.battle.debuffs.player[id] = { ...data };
+state.battle.debuffs.player[id] = { ...t5PlayerBuff(id, data) };
 renderDebuffBar('player');
 return;
 }
@@ -13675,7 +14425,7 @@ if (!state.battle.debuffs.monsters || !state.battle.debuffs.monsters[idx]) retur
 const list = state.battle.debuffs.monsters[idx];
 Object.keys(list).forEach(id => {
 const d = list[id];
-if (!d) return;
+if (!d || DEBUFF_DEFS[id]?.untilBattleEnd) return;
 d.turnsLeft = (d.turnsLeft || 0) - 1;
 if (d.turnsLeft <= 0) delete list[id];
 });
@@ -15469,6 +16219,7 @@ let arr;
 if (loc === 'field') arr = MONSTERS;
 else if (loc === 'mine') arr = MINE_MONSTERS;
 else if (loc === 'outskirts') arr = OUTSKIRTS_MONSTERS;
+else if (loc === 'belly') arr = BELLY_MONSTERS;
 else return null;
 if (!arr || arr.length === 0) return null;
 let min = Infinity, max = -Infinity;
@@ -15480,7 +16231,7 @@ if (baseLvl + 2 > max) max = baseLvl + 2;
 return { min, max };
 }
 function updateMapMeta() {
-['field', 'town', 'mine', 'ilgrad', 'outskirts'].forEach(loc => {
+['field', 'town', 'mine', 'ilgrad', 'outskirts', 'belly'].forEach(loc => {
 const el = document.getElementById('map-meta-' + loc);
 if (!el) return;
 const parts = [];
@@ -15595,12 +16346,17 @@ return icon;
 }
 return '';
 }
+function refreshT5MaterialIcon(item) {
+const icon = item?.type === 'material' ? T5_MATERIALS[item.name]?.icon : null;
+if (icon) item.icon = normalizeIconHtml(icon);
+}
 function addToInventory(drop) {
 const p = state.player;
 const STACKABLE_TYPES = ['material', 'consumable', 'food'];
 const stackable = STACKABLE_TYPES.includes(drop.type);
 const existing = stackable ? p.inventory.find(i => i.name === drop.name) : null;
 if (existing) {
+refreshT5MaterialIcon(existing);
 existing.qty++;
 uiLazy('inventory', renderInventory);
 return true;
@@ -16138,6 +16894,7 @@ item.icon = 'img/armor/patched_bottom.webp';
 item.stats = { pDef: 2, mpBonus: 10 };
 item.setId = 'patched';
 }
+refreshT5MaterialIcon(item);
 if (typeof item.icon === 'string' && item.icon.startsWith('img/')) {
 item.icon = `<img src="${item.icon}" alt="" style="width:100%;height:100%;object-fit:contain;">`;
 }
@@ -16910,9 +17667,6 @@ cancelWaitingForResume('открыта кузница');
 }
 document.getElementById('forge-overlay').classList.add('active');
 if (typeof smeltButtonSync === 'function') smeltButtonSync();
-state.currentArmorSetTab = 'all';
-state.currentJewelrySetTab = 'all';
-state.currentWeaponCategory = 'swords';
 switchForgeTab('resources');
 renderForgeAll();
 updateForgeGold();
@@ -16928,82 +17682,32 @@ function updateForgeGold() {
 const el = document.getElementById('forge-gold');
 if (el) el.textContent = state.player.gold;
 }
+const FORGE_TABS = ['resources', 'armor', 'weapons', 'shields', 'jewelry', 'consumables'];
+const FORGE_BOOK_TABS = ['armor', 'weapons', 'jewelry'];
+const FORGE_WEAPON_GROUPS = {
+swords: { name: 'Мечи', trait: 'Кровотечение и парирование' },
+axes: { name: 'Топоры', trait: 'Зарубка и удар по двум целям' },
+daggers: { name: 'Кинжалы', trait: 'Крит и добивание' },
+spears: { name: 'Копья', trait: 'Стихийный удар и пробой насквозь' },
+bows: { name: 'Луки', trait: 'Точный выстрел и выбор самой раненой цели' },
+crossbows: { name: 'Арбалеты', trait: 'Пробитие брони' },
+maces: { name: 'Дубины', trait: 'Оглушение и усиление массовых навыков' },
+staves: { name: 'Посохи и жезлы', trait: 'Похищение души' },
+};
+const FORGE_ARMOR_SLOTS = { armorTop: 'Нагрудник', armorBottom: 'Поножи', helmet: 'Шлем', boots: 'Сапоги', gloves: 'Перчатки' };
+const FORGE_ARMOR_WEIGHTS = { light: 'Лёгкие доспехи', medium: 'Средние доспехи', heavy: 'Тяжёлые доспехи' };
+const FORGE_JEWELRY_COPIES = { ring: 2, earring: 2, necklace: 1 };
+const FORGE_NUMBER = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
+const forgeBookSelections = {};
 function switchForgeTab(tab) {
-document.querySelectorAll('.window-tab[data-forge]').forEach(t => t.classList.toggle('active', t.dataset.forge === tab));
-['resources','armor','weapons','shields','jewelry','consumables'].forEach(k => {
-const pane = document.getElementById('forge-pane-' + k);
-if (pane) pane.classList.toggle('active', k === tab);
-});
-const subtabs = document.getElementById('forge-subtabs');
-if (tab === 'armor') {
-subtabs.style.display = 'flex';
-renderArmorSubtabs();
-} else if (tab === 'jewelry') {
-subtabs.style.display = 'flex';
-renderJewelrySubtabs();
-} else if (tab === 'weapons') {
-subtabs.style.display = 'flex';
-renderWeaponSubtabs();
-} else {
-subtabs.style.display = 'none';
+const tabs = document.querySelectorAll('.window-tab[data-forge]');
+tabs.forEach(t => t.classList.toggle('active', t.dataset.forge === tab));
+for (const key of FORGE_TABS) {
+document.getElementById('forge-pane-' + key)?.classList.toggle('active', key === tab);
 }
-}
-function renderArmorSubtabs() {
-const cont = document.getElementById('forge-subtabs');
-cont.innerHTML = '';
-const tabs = [
-{ id: 'all', label: 'ВСЕ' },
-{ id: 'gambeson', label: 'ГАМБЕЗОН' },
-{ id: 'robe', label: 'МАНТИЯ УЧЕНИКА' },
-{ id: 'chain', label: 'КОЛЬЧУГА КОПЕЙ' },
-{ id: 'silk', label: 'ШЁЛКОВАЯ МАНТИЯ' },
-];
-if (ilgradOpen()) T4_SETS.forEach(s => tabs.push({ id: s.id, label: s.name.toUpperCase() }));
-tabs.forEach(t => {
-const el = document.createElement('div');
-el.className = 'window-subtab' + (state.currentArmorSetTab === t.id ? ' active' : '');
-el.textContent = t.label;
-el.onclick = () => { state.currentArmorSetTab = t.id; renderArmorSubtabs(); renderForgePane('armor'); };
-cont.appendChild(el);
-});
-}
-function renderJewelrySubtabs() {
-const cont = document.getElementById('forge-subtabs');
-cont.innerHTML = '';
-const tabs = [
-{ id: 'all', label: 'ВСЕ' },
-{ id: 'novice', label: 'СЕТ НОВИЧКА' },
-{ id: 'malachite', label: 'МАЛАХИТ' },
-];
-if (ilgradOpen()) T4_JEWELRY.forEach(j => tabs.push({ id: j.id, label: j.name.toUpperCase() }));
-tabs.forEach(t => {
-const el = document.createElement('div');
-el.className = 'window-subtab' + (state.currentJewelrySetTab === t.id ? ' active' : '');
-el.textContent = t.label;
-el.onclick = () => { state.currentJewelrySetTab = t.id; renderJewelrySubtabs(); renderForgePane('jewelry'); };
-cont.appendChild(el);
-});
-}
-function renderWeaponSubtabs() {
-const cont = document.getElementById('forge-subtabs');
-cont.innerHTML = '';
-const tabs = [
-{ id: 'swords',    label: 'МЕЧИ' },
-{ id: 'axes',      label: 'ТОПОРЫ' },
-{ id: 'daggers',   label: 'КИНЖАЛЫ' },
-{ id: 'spears',    label: 'КОПЬЯ' },
-{ id: 'bows',      label: 'ЛУКИ' },
-{ id: 'crossbows', label: 'АРБАЛЕТЫ' },
-{ id: 'maces',     label: 'ДУБИНЫ' },
-{ id: 'staves',    label: 'ПОСОХИ' },
-];
-tabs.forEach(t => {
-const el = document.createElement('div');
-el.className = 'window-subtab' + (state.currentWeaponCategory === t.id ? ' active' : '');
-el.textContent = t.label;
-el.onclick = () => { state.currentWeaponCategory = t.id; renderWeaponSubtabs(); renderForgePane('weapons'); };
-cont.appendChild(el);
-});
+const forge = document.querySelector('.forge-window');
+forge.classList.toggle('forge-book-open', FORGE_BOOK_TABS.includes(tab));
+forge.querySelector('.window-content').scrollTop = 0;
 }
 function countMaterialInInventory(name) { return state.player.inventory.filter(i => i.name === name).reduce((s, i) => s + i.qty, 0); }
 function countMaterialInStorage(name) {
@@ -17069,8 +17773,9 @@ const pngMap = {
 'Похлёбка из волчатины': 'img/materials/dish_wolf_stew.webp',
 'Грибной отвар':         'img/materials/dish_mushroom_brew.webp',
 };
-if (pngMap[name]) {
-return `<img src="${pngMap[name]}" alt="" style="width:16px;height:16px;object-fit:contain;display:inline-block;vertical-align:middle;">`;
+const icon = pngMap[name] || T5_MATERIALS[name]?.icon || BELLY_MONSTERS.flatMap(m => m.drops).find(d => d.name === name)?.icon;
+if (icon) {
+return `<img src="${icon}" alt="" style="width:16px;height:16px;object-fit:contain;display:inline-block;vertical-align:middle;">`;
 }
 const svgMap = {
 'Нить': SVG.thread, 'Кости': SVG.bone, 'Ткань': SVG.fabric, 'Клей': SVG.glue,
@@ -17080,87 +17785,206 @@ const svgMap = {
 };
 return svgMap[name] || SVG.gold;
 }
+function getForgeJewelryCopies(set, type) {
+return set?.isFullSetEquipped ? (FORGE_JEWELRY_COPIES[type] || 1) : 1;
+}
 function countSetPiecesCrafted(setId) {
 const set = SETS[setId];
 if (!set) return { have: 0, total: 0 };
-if (set.isFullSetEquipped) {
-const p = state.player;
+const equipped = Object.values(state.player.equipment);
+const jewelry = set.isFullSetEquipped ? RECIPES.jewelry.filter(r => r.setId === setId) : [];
 let have = 0;
-const ringsInInv = p.inventory.filter(i => i.name === 'Кольцо Новичка').reduce((s,i) => s+i.qty, 0);
-const ringsEq = (p.equipment.ring1?.name === 'Кольцо Новичка' ? 1 : 0) + (p.equipment.ring2?.name === 'Кольцо Новичка' ? 1 : 0);
-have += Math.min(2, ringsInInv + ringsEq);
-const earsInInv = p.inventory.filter(i => i.name === 'Серьга Новичка').reduce((s,i) => s+i.qty, 0);
-const earsEq = (p.equipment.earring1?.name === 'Серьга Новичка' ? 1 : 0) + (p.equipment.earring2?.name === 'Серьга Новичка' ? 1 : 0);
-have += Math.min(2, earsInInv + earsEq);
-const neckInInv = p.inventory.filter(i => i.name === 'Ожерелье Новичка').reduce((s,i) => s+i.qty, 0);
-const neckEq = (p.equipment.necklace?.name === 'Ожерелье Новичка' ? 1 : 0);
-have += Math.min(1, neckInInv + neckEq);
-return { have, total: 5 };
+let total = 0;
+for (const name of set.pieces) {
+const type = jewelry.find(r => r.result.name === name)?.result.type;
+const copies = getForgeJewelryCopies(set, type);
+const inBag = state.player.inventory.reduce((sum, item) => sum + (item.name === name ? (item.qty ?? 1) : 0), 0);
+const worn = equipped.filter(item => item?.name === name).length;
+have += Math.min(copies, inBag + worn);
+total += copies;
 }
-let have = 0;
-set.pieces.forEach(pieceName => {
-const inInv = state.player.inventory.some(i => i.name === pieceName);
-const inEq = Object.values(state.player.equipment).some(e => e && e.name === pieceName);
-if (inInv || inEq) have++;
-});
-return { have, total: set.pieces.length };
+return { have, total };
 }
-function renderSetHeader(setId) {
-const set = SETS[setId];
-if (!set) return '';
-const { have, total } = countSetPiecesCrafted(setId);
-const tiersHtml = set.skillFlatTiers ? `<div class="set-header-bonus">По частям, к урону навыков и ДОТов: ${formatSetSkillFlatTiers(set)}</div>` : '';
-return `<div class="set-header"><div class="set-header-title">${set.name.toUpperCase()}</div>${tiersHtml}<div class="set-header-bonus">Бонус полного сета: ${set.bonusText}</div>${set.bonus10Text ? `<div class="set-header-bonus">Все части +10 и выше: ${set.bonus10Text}</div>` : ''}<div class="set-header-progress">Собрано частей: ${have} / ${total}</div></div>`;
+function getForgeBookTiers(category, recipes) {
+const tiers = new Map();
+for (const recipe of recipes) {
+const tier = getItemTier(recipe);
+if (!tiers.has(tier)) tiers.set(tier, new Map());
+const entries = tiers.get(tier);
+const key = (category === 'weapons' ? recipe.category : recipe.setId) || recipe.id;
+if (!entries.has(key)) {
+const name = (category === 'weapons' ? FORGE_WEAPON_GROUPS[key]?.name : SETS[key]?.name) || recipe.name;
+entries.set(key, { key, name, recipes: [] });
+}
+entries.get(key).recipes.push(recipe);
+}
+return new Map([...tiers].sort(([a], [b]) => a - b));
+}
+function forgeBookCover(category, entry) {
+const type = category === 'armor' ? 'armorTop' : category === 'jewelry' ? 'ring' : 'weapon';
+return entry.recipes.find(r => r.result.type === type) || entry.recipes[0];
+}
+function renderForgeBookHeader(category, tier, entry) {
+const set = SETS[entry.key];
+const armor = category === 'armor';
+const jewelry = category === 'jewelry';
+const weight = armor ? set?.weight || T4_SETS.find(s => s.id === entry.key)?.weight : '';
+const theme = armor ? (weight || 'medium') : category;
+const subtitle = armor ? FORGE_ARMOR_WEIGHTS[weight] || 'Доспехи' : jewelry ? 'Комплект украшений' : 'Оружие';
+const traits = category === 'weapons' ? FORGE_WEAPON_GROUPS[entry.key]?.trait : '';
+const cover = jewelry ? entry.recipes.find(r => r.result.type === 'necklace') : null;
+const image = armor || jewelry
+? `<div class="forge-book-cover">${getRecipeIconHtml(cover || forgeBookCover(category, entry))}</div>`
+: '';
+if (!set) {
+return `<header class="forge-book-banner" data-theme="${theme}">
+      <div><div class="forge-book-meta">Т${tier} · ${subtitle}</div><h2>${escForge(entry.name)}</h2>${traits ? `<p>${traits}</p>` : ''}</div>
+    </header>`;
+}
+const { have, total } = countSetPiecesCrafted(entry.key);
+const refine = getSetRefineBonus(set);
+const skillTiers = set.skillFlatTiers ? `<p>Урон навыков и периодических эффектов · ${formatSetSkillFlatTiers(set)}</p>` : '';
+const partials = (set.partBonuses || []).map((part, i) => `<p>${i + 2} части · ${escForge(part.text)}</p>`).join('');
+const pieces = jewelry && set.isFullSetEquipped ? '<p class="forge-book-meta">2 кольца · 2 серьги · 1 ожерелье</p>' : '';
+return `<header class="forge-book-banner" data-theme="${theme}">
+    <div>
+      <div class="forge-book-meta">Т${tier} · ${subtitle}</div>
+      <h2>${escForge(set.name)}</h2>
+      <p><strong>Полный комплект</strong> · ${escForge(set.bonusText)}</p>
+      ${pieces}
+      ${refine ? `<p><strong>Все части +${refine.level}</strong> · ${escForge(refine.text)}</p>` : ''}
+      ${skillTiers || partials ? `<details class="forge-book-bonuses"><summary>Бонусы за части</summary>${skillTiers}${partials}</details>` : ''}
+      <p class="forge-book-progress">Собрано ${have} из ${total}</p>
+    </div>
+    ${image}
+  </header>`;
+}
+function renderForgeBookIndex(category, tiers, activeTier, activeKey) {
+return [...tiers].map(([tier, entries]) => {
+const expanded = tier === activeTier;
+const entriesHtml = expanded ? `<div class="forge-book-entries">${[...entries.values()].map(entry =>
+      `<button type="button" class="forge-book-entry" data-book-entry="${escForge(entry.key)}" aria-pressed="${entry.key === activeKey}">
+        <span class="forge-book-thumb" aria-hidden="true">${getRecipeIconHtml(forgeBookCover(category, entry))}</span>
+        <span>${escForge(entry.name)}</span>
+      </button>`).join('')}</div>` : '';
+return `<button type="button" class="forge-book-tier" data-book-tier="${tier}" aria-expanded="${expanded}">
+      <span>Тир ${tier}</span><span class="forge-book-chevron" aria-hidden="true">${expanded ? '⌄' : '›'}</span>
+    </button>${entriesHtml}`;
+}).join('');
+}
+function renderForgeArmorParts(recipes) {
+return `<div class="forge-book-parts-label">Детали комплекта</div>
+    <div class="forge-book-parts">${recipes.map(r => {
+      const stats = r.result.stats || {};
+      const label = FORGE_ARMOR_SLOTS[r.result.type] || r.name;
+      return `<button type="button" class="forge-book-part" data-book-part="${escForge(r.id)}" aria-label="Рецепт · ${escForge(r.name)}">
+        <span class="forge-book-part-art" aria-hidden="true">${getRecipeIconHtml(r)}</span>
+        <span>${escForge(label)}</span>
+        <span class="forge-book-meta">${stats.pDef || 0} защ.${stats.mDef ? `<span> · ${stats.mDef} маг. защ.</span>` : ''}</span>
+      </button>`;
+    }).join('')}</div>`;
+}
+function renderForgeBook(pane, category, recipes) {
+const tiers = getForgeBookTiers(category, recipes);
+const selection = forgeBookSelections[category] ??= { tier: 0, key: '', menuOpen: false };
+if (!tiers.has(selection.tier)) selection.tier = [...tiers.keys()].at(-1);
+const entries = tiers.get(selection.tier);
+if (!entries.has(selection.key)) selection.key = entries.keys().next().value;
+const entry = entries.get(selection.key);
+const previous = pane.querySelector('.forge-book');
+const sameEntry = previous?.dataset.tier === String(selection.tier) && previous.dataset.entry === selection.key;
+const sheetTop = sameEntry ? previous.querySelector('.forge-book-sheet').scrollTop : 0;
+const indexTop = previous?.querySelector('.forge-book-index').scrollTop || 0;
+const book = document.createElement('div');
+book.className = 'forge-book';
+book.dataset.category = category;
+book.dataset.tier = selection.tier;
+book.dataset.entry = selection.key;
+const indexId = 'forge-book-index-' + category;
+book.innerHTML = `<button type="button" class="forge-book-toggle" aria-controls="${indexId}" aria-expanded="${selection.menuOpen}">
+      <span>Т${selection.tier} · ${escForge(entry.name)}</span><span class="forge-book-chevron" aria-hidden="true">⌄</span>
+    </button>
+    <nav id="${indexId}" class="forge-book-index${selection.menuOpen ? ' expanded' : ''}" aria-label="Тиры и рецепты">
+      ${renderForgeBookIndex(category, tiers, selection.tier, selection.key)}
+    </nav>
+    <section class="forge-book-sheet">
+      ${renderForgeBookHeader(category, selection.tier, entry)}
+      ${category === 'armor' ? renderForgeArmorParts(entry.recipes) : ''}
+    </section>`;
+const sheet = book.querySelector('.forge-book-sheet');
+const index = book.querySelector('.forge-book-index');
+const toggle = book.querySelector('.forge-book-toggle');
+sheet.append(buildForgeRecipeList(entry.recipes, category));
+const active = document.activeElement;
+const focusedRecipe = active?.closest('.forge-book-recipe');
+const restoreCraftFocus = sameEntry && previous.contains(focusedRecipe) && active.closest('.recipe-action');
+if (sameEntry) {
+if (previous.querySelector('.forge-book-bonuses[open]')) sheet.querySelector('.forge-book-bonuses').open = true;
+for (const info of previous.querySelectorAll('.forge-book-recipe-info[open]')) {
+const recipeId = info.closest('[data-recipe-id]').dataset.recipeId;
+sheet.querySelector(`[data-recipe-id="${CSS.escape(recipeId)}"] .forge-book-recipe-info`).open = true;
+}
+}
+pane.replaceChildren(book);
+sheet.scrollTop = sheetTop;
+index.scrollTop = indexTop;
+if (restoreCraftFocus) {
+const card = sheet.querySelector(`[data-recipe-id="${CSS.escape(focusedRecipe.dataset.recipeId)}"]`);
+card.tabIndex = -1;
+(card.querySelector('.recipe-action button:not(:disabled)') || card).focus({ preventScroll: true });
+}
+toggle.onclick = () => {
+selection.menuOpen = !selection.menuOpen;
+toggle.setAttribute('aria-expanded', selection.menuOpen);
+index.classList.toggle('expanded', selection.menuOpen);
+};
+index.onclick = event => {
+const button = event.target.closest('button');
+if (!button) return;
+if (button.dataset.bookTier) {
+const tier = Number(button.dataset.bookTier);
+if (tier === selection.tier) return;
+selection.tier = tier;
+renderForgePane(category);
+pane.querySelector(`[data-book-tier="${tier}"]`).focus({ preventScroll: true });
+} else if (button.dataset.bookEntry) {
+selection.key = button.dataset.bookEntry;
+selection.menuOpen = false;
+renderForgePane(category);
+const mobile = pane.querySelector('.forge-book-toggle');
+const focus = mobile.getClientRects().length ? mobile : pane.querySelector('.forge-book-entry[aria-pressed="true"]');
+focus.focus({ preventScroll: true });
+}
+};
+sheet.onclick = event => {
+const shortcut = event.target.closest('[data-book-part]');
+if (!shortcut) return;
+const card = sheet.querySelector(`[data-recipe-id="${CSS.escape(shortcut.dataset.bookPart)}"]`);
+card.tabIndex = -1;
+card.focus({ preventScroll: true });
+card.scrollIntoView({ block: 'nearest' });
+};
 }
 function renderForgeAll() {
-['resources','armor','weapons','shields','jewelry','consumables'].forEach(renderForgePane);
+const unlocked = ilgradOpen();
+FORGE_TABS.forEach(category => renderForgePane(category, unlocked));
 }
-function renderForgePane(category) {
+function buildForgeRecipeList(recipes, category) {
+const list = document.createElement('div');
+list.className = 'recipe-list';
+for (const recipe of recipes) list.appendChild(buildRecipeCard(recipe, category));
+return list;
+}
+function renderForgePane(category, unlocked = ilgradOpen()) {
 const pane = document.getElementById('forge-pane-' + category);
 if (!pane) return;
-pane.innerHTML = '';
-let recipes = (RECIPES[category] || []).filter(r => !r.requiresIlgrad || ilgradOpen());
-if (recipes.length === 0) { pane.innerHTML = `<div class="trader-empty">Рецепты в разработке</div>`; return; }
-if (category === 'armor' && state.currentArmorSetTab !== 'all') recipes = recipes.filter(r => r.setId === state.currentArmorSetTab);
-if (category === 'jewelry' && state.currentJewelrySetTab !== 'all') recipes = recipes.filter(r => r.setId === state.currentJewelrySetTab);
-if (category === 'weapons') {
-recipes = recipes.filter(r => r.category === state.currentWeaponCategory);
+const recipes = (RECIPES[category] || []).filter(r => !r.requiresIlgrad || unlocked);
+if (!recipes.length) {
+pane.innerHTML = '<div class="trader-empty">Рецепты в разработке</div>';
+return;
 }
-let html = '';
-const currentTab = category === 'armor' ? state.currentArmorSetTab : (category === 'jewelry' ? state.currentJewelrySetTab : 'all');
-if ((category === 'armor' || category === 'jewelry') && currentTab === 'all') {
-const groups = {};
-recipes.forEach(r => {
-const sid = r.setId || 'other';
-if (!groups[sid]) groups[sid] = [];
-groups[sid].push(r);
-});
-Object.keys(groups).forEach(sid => {
-if (SETS[sid]) html += renderSetHeader(sid);
-const list = document.createElement('div');
-list.className = 'recipe-list';
-groups[sid].forEach(r => list.appendChild(buildRecipeCard(r, category)));
-const tmp = document.createElement('div');
-tmp.appendChild(list);
-html += tmp.innerHTML;
-});
-} else if ((category === 'armor' || category === 'jewelry') && currentTab !== 'all') {
-html += renderSetHeader(currentTab);
-const list = document.createElement('div');
-list.className = 'recipe-list';
-recipes.forEach(r => list.appendChild(buildRecipeCard(r, category)));
-const tmp = document.createElement('div');
-tmp.appendChild(list);
-html += tmp.innerHTML;
-} else {
-const list = document.createElement('div');
-list.className = 'recipe-list';
-recipes.forEach(r => list.appendChild(buildRecipeCard(r, category)));
-const tmp = document.createElement('div');
-tmp.appendChild(list);
-html += tmp.innerHTML;
-}
-pane.innerHTML = html;
+if (FORGE_BOOK_TABS.includes(category)) renderForgeBook(pane, category, recipes);
+else pane.replaceChildren(buildForgeRecipeList(recipes, category));
 }
 function getRecipeIconHtml(recipe) {
 if (recipe.result && recipe.result.icon && typeof recipe.result.icon === 'string' && recipe.result.icon.startsWith('img/')) {
@@ -17243,11 +18067,34 @@ const req = reqLevel
 : '';
 const minor = getForgeMinorStats(res, main.key);
 const infoBtn = details.length ? `<span class="recipe-info" onclick="this.closest('.recipe-card').classList.toggle('open')">ⓘ подробнее</span>` : '';
-return `<div class="recipe-result">${getRecipeIconHtml(r)}</div><div class="recipe-body">
+const book = FORGE_BOOK_TABS.includes(category);
+const stats = `<div class="recipe-main"><b title="Диапазон качества крафта без надбавки редкости">${FORGE_NUMBER.format(value)}${max > value ? '–' + FORGE_NUMBER.format(max) : ''}${unit}</b><span>${main.label}</span>${cmpHtml}${book ? '' : infoBtn}</div>`;
+const minorHtml = minor.length ? `<div class="recipe-minor">${minor.join(' · ')}</div>` : '';
+const detailsHtml = details.map(d => `<div>${d}</div>`).join('');
+const art = `<div class="recipe-result">${getRecipeIconHtml(r)}</div>`;
+if (book) {
+const copies = getForgeJewelryCopies(SETS[r.setId], res.type);
+const kind = category === 'weapons' ? (res.twoHanded ? 'Двуручное' : 'Одноручное')
+: category === 'jewelry' && SETS[r.setId]?.isFullSetEquipped ? `В комплекте ×${copies}` : '';
+const info = details.length
+? `<details class="forge-book-recipe-info"><summary>Подробнее</summary><div>${detailsHtml}</div></details>` : '';
+return `<div class="forge-book-recipe-top">
+      <div class="forge-book-recipe-summary">
+        ${kind ? `<div class="forge-book-meta">${kind}</div>` : ''}
+        <div class="recipe-name">${escForge(r.name)}</div>
+        ${stats}${minorHtml}${req}
+      </div>
+      ${art}
+    </div>
+    ${info}
+    <div class="recipe-materials">${matsHtml}</div>
+    <div class="recipe-action">${actionHtml}</div>`;
+}
+return `${art}<div class="recipe-body">
     <div class="recipe-head"><div class="recipe-name">${r.name}${hand}</div>${req}${tier}</div>
-    <div class="recipe-main"><b title="Диапазон качества крафта без надбавки редкости">${value}${max > value ? '–' + max : ''}${unit}</b><span>${main.label}</span>${cmpHtml}${infoBtn}</div>
-    ${minor.length ? `<div class="recipe-minor">${minor.join(' · ')}</div>` : ''}
-    ${details.length ? `<div class="recipe-details">${details.map(d => `<div>${d}</div>`).join('')}</div>` : ''}
+    ${stats}
+    ${minorHtml}
+    ${detailsHtml ? `<div class="recipe-details">${detailsHtml}</div>` : ''}
     <div class="recipe-materials">${matsHtml}</div>
     <div class="recipe-action">${actionHtml}</div></div>`;
 }
@@ -17373,7 +18220,7 @@ lines.push(`<div class="recipe-bonus food-duration">${buffShopDur(getFoodDuratio
 }
 }
 const priceColor = canAfford ? '' : ' style="color:#e08080;"';
-const priceHtml = `<div class="recipe-price"${priceColor}>🪙 ${price}</div>`;
+const priceHtml = `<div class="recipe-price"${priceColor}>🪙 ${FORGE_BOOK_TABS.includes(category) ? FORGE_NUMBER.format(price) : price}</div>`;
 let btnHtml;
 if (!can) {
 btnHtml = `<button class="btn" disabled>Не хватает материалов</button>`;
@@ -17392,6 +18239,7 @@ btnHtml = `<button class="btn success" onclick="craftItem('${category}', '${r.id
 }
 if (FORGE_GEAR_TYPES.includes(r.result.type)) {
 card.classList.add('gear');
+if (FORGE_BOOK_TABS.includes(category)) card.classList.add('forge-book-recipe');
 card.innerHTML = buildGearRecipeCard(r, category, matsHtml, priceHtml + btnHtml);
 return card;
 }
@@ -17615,6 +18463,7 @@ if (typeof migrateDustScale === 'function' && migrateDustScale(arr) > 0) {
 storageDustRescaled = true;
 try { localStorage.setItem(storageKey(), JSON.stringify(arr)); } catch (e) {}
 }
+arr.forEach(refreshT5MaterialIcon);
 return typeof isRetiredGem === 'function' ? arr.filter(i => !isRetiredGem(i)) : arr;
 } catch (e) {
 console.error('Склад: не удалось прочитать', e);
@@ -20910,6 +21759,7 @@ return { stamp: 'Пал', desc: 'Там теперь хозяйничают мё
 return null;
 }
 function renderMapLocks() {
+document.getElementById('map-card-belly').style.display = ilgradOpen() ? '' : 'none';
 const outskirts = document.getElementById('map-card-outskirts');
 if (outskirts) outskirts.style.display = (ilgradOpen() || state.player.currentLocation === 'outskirts') ? '' : 'none';
 ['ilgrad', 'town'].forEach(loc => {
@@ -21492,6 +22342,7 @@ const HUNT_TITLE_MONSTERS = {
 field: MONSTERS,
 mine: MINE_MONSTERS,
 outskirts: OUTSKIRTS_MONSTERS,
+belly: BELLY_MONSTERS,
 };
 function getMonsterLocation(monsterId) {
 for (const [loc, monsters] of Object.entries(HUNT_TITLE_MONSTERS)) {
@@ -21511,7 +22362,7 @@ default:        return variantId;
 }
 }
 const ALL_VARIANTS = ['normal', 'ancient', 'bloody'];
-const MAGNIFICENT_AWAY_DROP_BONUS = 5;
+const HUNT_LOCATION_DROP_BONUS = 5;
 function hasMagnificentHuntTitle(monsters) {
 return monsters.length > 0 && monsters.every(m =>
 ALL_VARIANTS.every(v => getMonsterKills(m.id, v) >= KILL_THRESHOLDS.title)
@@ -21535,10 +22386,10 @@ const TITLE_DROP_MULT = { none: 1.0, hunter: 1.5, glorious: 2.0, magnificent: 3.
 function getTitleDropMultiplier(monsterId, variantId) {
 return TITLE_DROP_MULT[getMonsterTitle(monsterId, variantId)] || 1.0;
 }
-function getAwayTitleDropMultiplier(localTitleMult) {
-if (localTitleMult === TITLE_DROP_MULT.magnificent) return 1;
-const hasMagnificentTitle = Object.values(HUNT_TITLE_MONSTERS).some(hasMagnificentHuntTitle);
-return hasMagnificentTitle ? 1 + MAGNIFICENT_AWAY_DROP_BONUS / 100 : 1;
+function getHuntDropBonus() {
+const locations = Object.keys(HUNT_TITLE_MONSTERS)
+.filter(loc => hasMagnificentHuntTitle(HUNT_TITLE_MONSTERS[loc]));
+return { locations, multiplier: 1 + locations.length * HUNT_LOCATION_DROP_BONUS / 100 };
 }
 function getTitleProgress(monsterId, variantId) {
 const loc = getMonsterLocation(monsterId);
@@ -23650,10 +24501,7 @@ grid.innerHTML = '';
 grid.scrollLeft = 0;
 const loc = state.player.currentLocation;
 if (typeof renderSoulHuntBar === 'function') renderSoulHuntBar();
-let list = [];
-if (loc === 'field') list = MONSTERS;
-else if (loc === 'mine') list = MINE_MONSTERS;
-else if (loc === 'outskirts') list = OUTSKIRTS_MONSTERS;
+const list = getMonstersByLocation(loc);
 const layout = getHuntLayout();
 grid.className = 'monsters-grid ' + HUNT_LAYOUT_CLASS[layout] + (loc !== 'field' ? ' mine-grid' : '');
 renderHuntLayout(grid, list, loc !== 'field', layout);
@@ -23999,20 +24847,17 @@ const unlockedMDef   = unlockedDrop;
 const unlockedEvasion = unlockedGold;
 const goldStr = unlockedGold ? `${monster.goldMin}–${monster.goldMax}` : '???';
 const titleMult = getTitleDropMultiplier(template.id, variantId);
-const awayTitleMult = getAwayTitleDropMultiplier(titleMult);
+const huntDropMult = getHuntDropBonus().multiplier;
 const chanceHtml = (base, open, mult) => {
 if (!open) return `<span class="chance chance-hidden">???%</span>`;
 if (mult <= 1) return `<span class="chance">${base}%</span>`;
 return `<span class="chance titled" title="Базовый шанс ${base}%, с бонусами титулов ${titlePct(base * mult)}%"><s>${base}%</s> ${titlePct(base * mult)}%</span>`;
 };
 let dropRows = `<div class="row">${SVG.gold}<span>Оболы: ${goldStr}</span>${chanceHtml(monster.goldChance, unlockedGold, titleMult)}</div>`;
-if (awayTitleMult > 1 && monster.drops.length > 0) {
-dropRows += `<div><b>Бонус охотника +${MAGNIFICENT_AWAY_DROP_BONUS}% к дропу</b></div>`;
-}
 monster.drops.forEach(d => {
 const iconHtml = getDropIconHtml(d);
 const rowClass = d.name === highlightDrop ? 'row drop-highlight' : 'row';
-dropRows += `<div class="${rowClass}">${iconHtml}<span>${d.name}</span>${chanceHtml(d.chance, unlockedDrop, titleMult * awayTitleMult)}</div>`;
+dropRows += `<div class="${rowClass}">${iconHtml}<span>${d.name}</span>${chanceHtml(d.chance, unlockedDrop, titleMult * huntDropMult)}</div>`;
 });
 const statHtml = (key, open, val, dataStat) => {
 const def = MONSTER_STAT_ICONS[key];
@@ -24044,6 +24889,15 @@ const toReward = !preview && nextGoal === HUNT_REWARD_KILLS;
 const killsHint = toTitle ? `До титула «Охотник» — ${KILL_THRESHOLDS.title} убийств`
 : toReward ? 'До награды за охоту — 10 000 убийств' : 'Убито. Следующая цифра — порог награды';
 const killsHtml = `<div class="monster-kills${toTitle || toReward ? ' to-title' : ''}"${toTitle || toReward ? ' data-title-info' : ''} title="${killsHint}"><img class="kills-ico" src="img/tags/kills.webp" alt=""><span>${killsText}</span>${toTitle ? '<img class="kills-title-ico" src="img/tags/hunter.webp" alt="">' : ''}</div>`;
+const showTitleButton = !preview && huntDropMult > 1 && monster.drops.length > 0;
+const footerHtml = showTitleButton ? `
+    <div class="monster-title-footer">
+      <button type="button" class="monster-title-button" data-title-info>
+        <span class="monster-title-art"><img class="monster-title-portrait" src="${monster.art}" alt="">${titleIcon}</span>
+        <span class="monster-title-label">Титулы</span>
+      </button>
+      ${killsHtml}
+    </div>` : `${titleHtml}${killsHtml}`;
 const rewardArt = huntRewardPortrait(template.id, variantId);
 const rewardData = rewardArt ? ` data-hunt-reward-art="${rewardArt}" data-hunt-reward-id="${template.id}" data-hunt-reward-variant="${variantId}"` : '';
 card.innerHTML = `
@@ -24056,8 +24910,7 @@ card.innerHTML = `
     ${monsterKitLineHtml(monster)}
     ${statsHtml}
     <div class="drop-list">${dropRows}</div>
-    ${titleHtml}
-    ${killsHtml}
+    ${footerHtml}
   `;
 card.querySelectorAll('[data-title-info]').forEach(el => {
 el.onclick = (e) => { e.stopPropagation(); openTitleInfo(template.id, variantId); };
@@ -24073,17 +24926,21 @@ const t = getMonstersByLocation(getMonsterLocation(id)).find(m => m.id === id);
 if (!t) return id;
 try { return buildMonsterInstance(t, v).name; } catch (e) { return t.name; }
 }
-function titleExampleHtml(monsterId, variantId, mult) {
+function titleExampleHtml(monsterId, variantId, mult, { currentItems = false } = {}) {
 const t = getMonstersByLocation(getMonsterLocation(monsterId)).find(m => m.id === monsterId);
 if (!t) return '';
 const inst = buildMonsterInstance(t, variantId);
-const itemMult = mult * getAwayTitleDropMultiplier(mult);
-const rows = [{ name: 'Оболы', chance: inst.goldChance, total: inst.goldChance * mult }]
-.concat((inst.drops || []).slice(0, 2).map(d => ({ name: d.name, chance: d.chance, total: d.chance * itemMult })));
-const over = rows.some(r => r.total > 100)
+const itemMult = mult * getHuntDropBonus().multiplier;
+const itemRows = inst.drops.slice(0, 2).map(d => ({ name: d.name, chance: d.chance, total: d.chance * itemMult }));
+const rows = currentItems ? itemRows : [{ name: 'Оболы', chance: inst.goldChance, total: inst.goldChance * mult }, ...itemRows];
+if (!rows.length) return '';
+const showChance = !currentItems || isStatUnlocked(monsterId, variantId, 'drop');
+const over = showChance && rows.some(r => r.total > 100)
 ? '<div class="title-example-note">Больше 100% — значит, иногда выпадает сразу две штуки.</div>' : '';
-return `<div class="title-example">${rows.map(r =>
-    `<div><span>${r.name}</span><b><s>${titlePct(r.chance)}%</s> → ${titlePct(r.total)}%</b></div>`).join('')}${over}</div>`;
+return `<div class="title-example">${rows.map(r => {
+    const chance = showChance ? `<b><s>${titlePct(r.chance)}%</s> → ${titlePct(r.total)}%</b>` : '<i>???%</i>';
+    return `<div><span>${r.name}</span>${chance}</div>`;
+  }).join('')}${over}</div>`;
 }
 function titleTierInfo(tier, pr, monsterId, variantId) {
 const T = KILL_THRESHOLDS.title;
@@ -24116,6 +24973,12 @@ function closeTitleInfo() {
 const el = document.getElementById('title-overlay');
 if (el) el.remove();
 }
+function titleLootBonusHtml(label, value, note) {
+return `<div class="title-loot-bonus">
+    <div class="title-loot-bonus-head"><span>${label}</span><b>${value}</b></div>
+    <div class="title-step-text">${note}</div>
+  </div>`;
+}
 function titleLadderHtml(monsterId, variantId) {
 const pr = getTitleProgress(monsterId, variantId);
 return TITLE_LADDER.map(tier => {
@@ -24125,12 +24988,15 @@ const cur = pr.title === tier;
 const miss = !info.done && info.missing.length
 ? `<div class="title-miss">Ещё нужно: ${info.missing.slice(0, 4).join(' · ')}${info.missing.length > 4 ? ` и ещё ${info.missing.length - 4}` : ''}</div>`
 : '';
+const huntReward = tier === 'magnificent'
+? titleLootBonusHtml('Общий бонус добычи', `+${HUNT_LOCATION_DROP_BONUS}%`, 'За закрытие этой локации.')
+: '';
 return `<div class="title-step ${def.css}${info.done ? ' done' : ''}${cur ? ' cur' : ''}">
       <img src="img/tags/${def.img}.webp" alt="">
       <div class="title-step-body">
         <div class="title-step-head"><b>${def.name}</b><span>×${TITLE_DROP_MULT[tier]}</span><em>${info.done ? '✓' : info.count}</em></div>
         <div class="title-step-text">${info.text}</div>
-        ${tier === 'magnificent' ? `<div class="title-step-text">Даёт постоянные +${MAGNIFICENT_AWAY_DROP_BONUS}% к шансу дропа предметов в остальных локациях до получения там «Великолепного охотника».</div>` : ''}
+        ${huntReward}
         ${miss}
       </div>
     </div>`;
@@ -24141,22 +25007,36 @@ const title = getMonsterTitle(monsterId, variantId);
 const def = MONSTER_TITLE_ICONS[title];
 const mult = TITLE_DROP_MULT[title] || 1;
 const name = titleMonsterName(monsterId, variantId);
-let now;
+const { locations, multiplier } = getHuntDropBonus();
+const hasHuntBonus = locations.length > 0;
+let now = '';
 if (def) {
-now = `<div class="title-now">У вас титул <b>«${def.name}»</b>: шанс добычи и Оболов с этой твари <b>×${mult}</b>.</div>${titleExampleHtml(monsterId, variantId, mult)}`;
-} else {
-now = `<div class="title-now">Убейте эту тварь ${KILL_THRESHOLDS.title} раз — получите титул <b>«Охотник»</b>: шанс добычи и Оболов с неё <b>×${TITLE_DROP_MULT.hunter}</b>.</div>${titleExampleHtml(monsterId, variantId, TITLE_DROP_MULT.hunter)}`;
+now = `<div class="title-now">У вас титул <b>«${def.name}»</b>. Шанс выпадения предметов и Оболов с этой твари <b>×${mult}</b>.</div>`;
+} else if (!hasHuntBonus) {
+now = `<div class="title-now">Убейте эту тварь ${KILL_THRESHOLDS.title} раз, чтобы получить титул <b>«Охотник»</b> и увеличить шанс выпадения предметов и Оболов в <b>${TITLE_DROP_MULT.hunter.toLocaleString('ru-RU')}</b> раза.</div>`;
 }
+let activeBonus = '';
+if (hasHuntBonus) {
+const sources = locations.map(loc => `${LOCATION_NAMES[loc]} +${HUNT_LOCATION_DROP_BONUS}%`);
+const value = `×${multiplier.toLocaleString('ru-RU', { minimumFractionDigits: 2 })}`;
+activeBonus = `<div class="title-bonus-active">
+      <img src="img/tags/magnificent.webp" alt="">
+      ${titleLootBonusHtml('Общий бонус добычи', value, sources.join(' · '))}
+    </div>`;
+}
+const exampleMult = def || hasHuntBonus ? mult : TITLE_DROP_MULT.hunter;
+const example = titleExampleHtml(monsterId, variantId, exampleMult, { currentItems: hasHuntBonus && !def });
 titleOverlay(`
     <div class="title-head"><span>${def ? `<img src="img/tags/${def.img}.webp" alt="">` : '👑'} Титул: ${name}</span><button type="button" class="title-x" onclick="closeTitleInfo()" aria-label="Закрыть">×</button></div>
     ${now}
-    ${getAwayTitleDropMultiplier(mult) > 1 ? `<div class="title-note">Здесь действует бонус охотника +${MAGNIFICENT_AWAY_DROP_BONUS}% к шансу дропа предметов.</div>` : ''}
+    ${activeBonus}
+    ${example}
     <div class="title-sub">Лестница титулов</div>
     ${titleLadderHtml(monsterId, variantId)}
     <div class="title-sub">Награды за охоту</div>
     <div class="title-note">${HUNT_REWARD_PORTRAITS.has(monsterId) ? 'Живой портрет — за 10 000 убийств этого подтипа. ' : ''}+1 к характеристике на выбор — за 10 000 убийств каждого из трёх подтипов.</div>
     <div class="title-note">${ALL_VARIANTS.map(v => `${HUNT_TAB_NAMES[v]}: ${Math.min(getMonsterKills(monsterId, v), HUNT_REWARD_KILLS).toLocaleString('ru-RU')} / 10 000`).join(' · ')}</div>
-    <div class="title-note">Множители не складываются — действует лучший титул. Работают и в экспедициях.</div>
+    <div class="title-note">Для этой твари действует лучший местный титул. Общий бонус добычи применяется вместе с ним в боях и экспедициях.</div>
     <div class="title-actions"><button type="button" class="title-btn" onclick="closeTitleInfo()">Понятно</button></div>
   `);
 }
@@ -24187,7 +25067,7 @@ if (typeof logCombat === 'function') logCombat(`👑 Новый титул: ${de
 let what;
 if (newTitle === 'hunter') what = `${KILL_THRESHOLDS.title} убийств — твари «${m.name}» узнают вас издалека. Шанс добычи и Оболов с неё <b>×${mult}</b>.`;
 else if (newTitle === 'glorious') what = `«Охотник» у всех ${titleVariantGen(m.variantId)} тварей — ${locName}. Шанс добычи и Оболов с каждой из них <b>×${mult}</b>.`;
-else what = `«Охотник» у всех тварей всех подтипов — ${locName}. Шанс добычи и Оболов со всей локации <b>×${mult}</b>. В других локациях без «Великолепного охотника» действует <b>+${MAGNIFICENT_AWAY_DROP_BONUS}% к шансу дропа предметов</b>.`;
+else what = `«Охотник» у всех тварей всех подтипов — ${locName}. Шанс добычи и Оболов со всей локации <b>×${mult}</b>. За закрытие этой локации начислено <b>+${HUNT_LOCATION_DROP_BONUS}% к общему бонусу добычи</b>.`;
 const next = TITLE_LADDER[TITLE_LADDER.indexOf(newTitle) + 1];
 let nextHtml = '';
 if (next) {
@@ -24220,7 +25100,9 @@ titleOverlay(`
 function updateBattleKillsCounter(m) {
 const el = document.getElementById('battle-kills');
 if (!el || !m) return;
-const kills = getMonsterKills(m.id, m.variantId);
+const target = m.summoned ? getPackMonsters()[0] : m;
+if (!target) return;
+const kills = getMonsterKills(target.id, target.variantId);
 el.textContent = `💀 Убито: ${kills}`;
 }
 
@@ -24560,6 +25442,81 @@ return true;
 }
 return false;
 }
+function t5OverloadsSkill(skill, data) {
+const p = state.player;
+if (!p.t5SetEffects?.overload || !p.maxMp || p.mp < p.maxMp * 0.5 || !data.mpCost || skill.isHeal) return false;
+const isSpell = skill.classId === 'mage' || ((skill.id === 'discharge' || skill.subclassId) && isMage());
+const kind = skill.aoe?.kind;
+return isSpell && kind !== 'pestilence' && (data.multiplier > 0 || data.mult > 0 || kind === 'volley');
+}
+function battleSkillManaCost(skill, data, preview = false) {
+const overload = t5OverloadsSkill(skill, data);
+if (preview && !overload) return data.mpCost;
+const cost = typeof subclassMpCost === 'function' ? subclassMpCost(skill, data.mpCost, preview) : data.mpCost;
+return cost * (overload ? 3 : 1);
+}
+function beginT5Action(target, skill, data) {
+const e = state.player.t5SetEffects;
+if (!e || !(e.overload || e.autoDamage || e.raidInterval || e.swingChargePct || e.dualTemperPct || e.prayerAtbPct)) return;
+const b = state.battle;
+b.t5Action = { target, skill, effects: e, overload: skill ? t5OverloadsSkill(skill, data) : false };
+if (!skill && e.swingChargePct) b.t5SwingCharges = Math.min(2, (b.t5SwingCharges || 0) + 1);
+}
+function applyT5HitDamage(target, damage, magic) {
+const b = state.battle;
+const action = b.t5Action;
+if (!action || damage <= 0 || target.hp <= 0) return damage;
+const p = state.player;
+const e = action.effects;
+if (magic) {
+action.magicHit = true;
+if (action.overload) damage = Math.floor(damage * 1.5);
+} else {
+action.physicalHit = true;
+if (action.skill && e.swingChargePct) {
+if (action.swingPct === undefined) {
+action.swingPct = (b.t5SwingCharges || 0) * e.swingChargePct;
+b.t5SwingCharges = 0;
+}
+damage = Math.floor(damage * (1 + action.swingPct / 100));
+} else if (!action.skill) {
+damage += e.autoDamage || 0;
+}
+}
+if (e.dualTemperPct && target === action.target && !action.dualUsed) {
+action.dualUsed = true;
+damage += Math.floor(Math.min(p.pAtk || 0, p.mAtk || 0) * e.dualTemperPct / 100);
+}
+return damage;
+}
+function finishT5Action() {
+const b = state.battle;
+const action = b.t5Action;
+b.t5Action = null;
+const p = state.player;
+if (!action || !b.active || p.hp <= 0) return;
+const e = action.effects;
+if (e.prayerAtbPct && action.support && !action.physicalHit && !action.magicHit && !action.skill?.freeTurn) {
+b.playerATB = Math.min(1, (b.playerATB || 0) + e.prayerAtbPct / 100);
+logCombat('✦ Боевая молитва восстанавливает ' + e.prayerAtbPct + '% шкалы хода.', 'log-entry player-skill');
+updateBattleUI();
+}
+if (!e.raidInterval || !action.physicalHit) return;
+b.t5RaidHits = (b.t5RaidHits || 0) + 1;
+if (b.t5RaidHits < e.raidInterval) return;
+b.t5RaidHits = 0;
+const target = action.target;
+if (!target || target.hp <= 0) return;
+const weapon = p.equipment.weapon;
+const category = weapon ? getWeaponCategory(weapon.name) : null;
+const weaponMult = 1 + (category ? getWeaponDamageBonus(category) : 0) / 100;
+const raw = Math.max(1, p.pAtk + (p.offhandPAtk || 0) - (target.pDef || 0));
+const ordinary = raw * weaponMult * getMixtureAtkMult() + (e.autoDamage || 0);
+const damage = Math.max(1, Math.floor(monsterTagDmg(target, Math.floor(ordinary), heroPhysKinds(category)) * 0.75));
+const hit = aoeApply([{ m: target, miss: false, dmg: damage, type: 'dmg', fx: 'slash' }]);
+logCombat('⚔ Быстрый натиск наносит ' + hit.total + ' урона.', 'log-entry player-skill');
+updateBattleUI();
+}
 function tryUseActiveSkill() {
 if (typeof manualPickedSkill === 'function') {
 const picked = manualPickedSkill();
@@ -24582,7 +25539,7 @@ if (!enabled || cd > 0) continue;
 const data = getSkillData(skillId);
 if (!data) continue;
 const freeCast = (skillId === 'fireball' || skillId === 'iceArrow') && getDebuff('player', 'resonance');
-if (p.mp < data.mpCost && !freeCast) continue;
+if (p.mp < battleSkillManaCost(skill, data, true) && !freeCast) continue;
 if (skill.aoe && typeof canUseAoeNow === 'function' && !canUseAoeNow(skill)) continue;
 if (skill.minHpPercent && p.maxHp > 0 && (p.hp / p.maxHp) * 100 < skill.minHpPercent) continue;
 if (skill.isHeal) {
@@ -24751,6 +25708,19 @@ return;
 ;
 
 // ==== ФАЙЛ js/systems/battle-player-attack.js ====
+function applyChainMind(skillId, notes) {
+const data = getSkillData('chainMind');
+if (!data) return;
+const bonus = typeof subclassChainMindBonus === 'function' ? subclassChainMindBonus() : 0;
+const chance = data.chance + (data.extraChance || 0) + bonus;
+const roll = Math.random() * 100;
+if (roll >= chance) return;
+const cut = roll < chance - 100 ? 2 : 1;
+const cooldowns = state.battle.skillCooldowns;
+cooldowns[skillId] = Math.max(0, (cooldowns[skillId] || 0) - cut);
+notes.push(`🧠 Цепной разум: КД −${cut}`);
+if (typeof subclassOnChainMind === 'function') subclassOnChainMind();
+}
 function getLifeXpMultiplier() {
 const p = state.player;
 let bonus = 0;
@@ -24780,6 +25750,13 @@ if (mix > 1.0) heal = Math.floor(heal * mix);
 return Math.max(1, heal);
 }
 function playerAttack() {
+try {
+performPlayerAttack();
+} finally {
+finishT5Action();
+}
+}
+function performPlayerAttack() {
 if (typeof tickBlizzardRune === 'function') tickBlizzardRune();
 if (typeof updateBowFocus === 'function') updateBowFocus();
 const p = state.player;
@@ -24803,13 +25780,14 @@ monsterEva = monsterEva * (1 - confused.evasionReduction / 100);
 const playerHit = rollHit(playerAcc, monsterEva) && !monsterTrueDodge(m);
 const skill = tryUseActiveSkill();
 if (typeof subclassOnHeroAction === 'function') subclassOnHeroAction(skill ? 'skill' : 'weapon', skill);
+const data = skill ? getSkillData(skill.id) : null;
+beginT5Action(m, skill, data);
 if (skill) {
-const data = getSkillData(skill.id);
 if ((skill.id === 'fireball' || skill.id === 'iceArrow') && getDebuff('player', 'resonance')) {
 removeDebuff('player', 'resonance');
 logCombat(`✦ Стихийный резонанс: ${skill.name} без маны!`, 'log-entry player-skill');
 } else {
-p.mp -= typeof subclassMpCost === 'function' ? subclassMpCost(skill, data.mpCost) : data.mpCost;
+p.mp -= battleSkillManaCost(skill, data);
 }
 state.battle.skillCooldowns[skill.id] = skill.cooldown;
 if (skill.subclassId && typeof performSubclassActive === 'function' && performSubclassActive(skill, data)) return;
@@ -24882,7 +25860,7 @@ dmg = withSkillFlat(Math.max(1, dmg));
 if (typeof subclassStrikeFlat === 'function') dmg += subclassStrikeFlat(skill, m);
 if (typeof subclassOnWeaponHit === 'function') dmg += subclassOnWeaponHit(m);
 dmg = applyWoundMult(m, dmg);
-dmg = monsterTagDmg(m, dmg, heroPhysKinds(weaponCategory).concat(skill.id === 'orcRage' ? ['death'] : []));
+dmg = monsterTagDmg(m, applyT5HitDamage(m, dmg, false), heroPhysKinds(weaponCategory).concat(skill.id === 'orcRage' ? ['death'] : []));
 m.hp -= dmg; totalDamage += dmg;
 thornsTaken += monsterThorns(m, weaponCategory);
 spawnFloatDamage('fighter-monster', dmg, isCrit ? 'crit' : 'dmg');
@@ -24922,7 +25900,7 @@ if (!playerHit) {
 spawnFloatDamage('fighter-monster', 0, 'miss');
 logCombat(`🌿 ${skill.name} — промах.`, 'log-entry');
 } else {
-const dmg = monsterTagDmg(m, rollHealAmount(data.multiplier), ['magic', 'life']);
+const dmg = monsterTagDmg(m, applyT5HitDamage(m, rollHealAmount(data.multiplier), true), ['magic', 'life']);
 m.hp -= dmg;
 spawnFloatDamage('fighter-monster', dmg, 'magic');
 logCombat(`🌿 ${skill.name} обжигает мёртвого: ${dmg}`, 'log-entry player-magic');
@@ -24959,7 +25937,7 @@ if (elemBonus > 0) dmg = Math.floor(dmg * (1 + elemBonus / 100));
 const gripB = getTwoHandGripBonus();
 if (gripB > 0) dmg = Math.floor(dmg * (1 + gripB / 100));
 if (mixtureAtkMult > 1.0) dmg = Math.floor(dmg * mixtureAtkMult);
-dmg = monsterTagDmg(m, withSkillFlat(Math.max(1, dmg)), ['magic', 'lightning']);
+dmg = monsterTagDmg(m, applyT5HitDamage(m, withSkillFlat(Math.max(1, dmg)), true), ['magic', 'lightning']);
 m.hp -= dmg;
 const mixtureData = getActiveMixtureData();
 if (mixtureData && mixtureData.chargeType === 'playerAttacks') tickMixtureCharge();
@@ -24971,17 +25949,7 @@ cutMonstersATB(atbReduction);
 if (zeroed && typeof onDischargeZeroed === 'function') onDischargeZeroed(m);
 spawnFloatDamage('fighter-monster', dmg, 'magic');
 const notes = [`ATB −${data.atbReduction}%`];
-const chainLvl = p.learnedSkills['chainMind'] || 0;
-if (chainLvl > 0 && SKILLS['chainMind']) {
-const chainData = SKILLS['chainMind'].levels[chainLvl - 1];
-if (chainData && chainData.chance) {
-if (Math.random() * 100 < chainData.chance + (typeof subclassChainMindBonus === 'function' ? subclassChainMindBonus() : 0)) {
-state.battle.skillCooldowns[skill.id] = Math.max(0, (state.battle.skillCooldowns[skill.id] || 0) - 1);
-notes.push('🧠 Цепной разум: КД −1');
-if (typeof subclassOnChainMind === 'function') subclassOnChainMind();
-}
-}
-}
+applyChainMind(skill.id, notes);
 if (typeof subclassAfterDischarge === 'function') notes.push(subclassAfterDischarge(m, dmg));
 logCombat(`⚡ ${skill.name}: ${dmg}`, 'log-entry player-magic', notes.filter(Boolean).join(' · '));
 }
@@ -25011,7 +25979,7 @@ if (mixtureAtkMult > 1.0) dmg = Math.floor(dmg * mixtureAtkMult);
 dmg = withSkillFlat(Math.max(1, dmg));
 if (skill.id === 'spiritWrath') dmg += deathMagicMaxHpBonus(m, 1);
 if (typeof subclassSpellDmg === 'function') dmg = subclassSpellDmg(skill, m, dmg);
-dmg = monsterTagDmg(m, dmg, ['magic', elemId]);
+dmg = monsterTagDmg(m, applyT5HitDamage(m, dmg, true), ['magic', elemId]);
 m.hp -= dmg;
 const mixtureData = getActiveMixtureData();
 if (mixtureData && mixtureData.chargeType === 'playerAttacks') tickMixtureCharge();
@@ -25110,7 +26078,7 @@ const cleave = (!isMage() && typeof planWeaponCleave === 'function') ? planWeapo
 const fullDmg = dmg;
 if (cleave && cleave.mainMult < 1) dmg = Math.max(1, Math.floor(dmg * cleave.mainMult));
 dmg = applyWoundMult(m, dmg);
-dmg = monsterTagDmg(m, dmg, isMage() ? ['magic'] : heroPhysKinds(weaponCategory));
+dmg = monsterTagDmg(m, applyT5HitDamage(m, dmg, isMage()), isMage() ? ['magic'] : heroPhysKinds(weaponCategory));
 m.hp -= dmg;
 const thorns = monsterThorns(m, weaponCategory);
 if (thorns > 0) notes.push(`🌵 шипы −${thorns} HP`);
@@ -25174,7 +26142,8 @@ const crit = Math.random() * 100 < getCritChance(cat);
 if (crit) dmg = Math.floor(dmg * getCritMultiplier(cat));
 if (crit && typeof subclassOnCrit === 'function') subclassOnCrit(m);
 const light = typeof subclassOnWeaponHit === 'function' ? subclassOnWeaponHit(m) : 0;
-return { miss: false, dmg: monsterTagDmg(m, applyWoundMult(m, withSkillFlat(Math.max(1, dmg)) + light), heroPhysKinds(cat)), crit };
+const hit = applyT5HitDamage(m, applyWoundMult(m, withSkillFlat(Math.max(1, dmg)) + light), false);
+return { miss: false, dmg: monsterTagDmg(m, hit, heroPhysKinds(cat)), crit };
 }
 function aoeMagHit(m, mult, elemId) {
 const p = state.player;
@@ -25190,7 +26159,8 @@ const eb = elemId ? getElementDamageBonus(elemId) : 0;
 if (eb > 0) dmg = Math.floor(dmg * (1 + eb / 100));
 const mix = getMixtureAtkMult();
 if (mix > 1) dmg = Math.floor(dmg * mix);
-return { miss: false, dmg: monsterTagDmg(m, withSkillFlat(Math.max(1, dmg)), ['magic', elemId]) };
+const hit = applyT5HitDamage(m, withSkillFlat(Math.max(1, dmg)), true);
+return { miss: false, dmg: monsterTagDmg(m, hit, ['magic', elemId]) };
 }
 function aoeApply(hits) {
 let total = 0;
@@ -25238,8 +26208,10 @@ if (tryBonusProficiencyXP()) { addElementXP(e); logCombat(`🍺 Бонусный
 }
 function aoeHeal(amount, opts) {
 const p = state.player;
-const want = Math.max(0, Math.floor(amount));
+const want = Math.max(0, Math.floor(amount * (1 + (p.t5SetEffects?.healPct || 0) / 100)));
 const heal = Math.min(want, p.maxHp - p.hp);
+const action = state.battle.t5Action;
+if (heal > 0 && action?.skill && !opts?.sourceAlly) action.support = true;
 if (heal > 0) { p.hp += heal; spawnFloatDamage('fighter-player', heal, 'heal', opts); }
 if (typeof subclassOnHeroHeal === 'function') subclassOnHeroHeal(Math.max(0, heal), want - Math.max(0, heal));
 if (p.hp > p.maxHp) p.hp = p.maxHp;
@@ -25391,15 +26363,7 @@ return { m, ...aoeMagHit(m, data.multiplier * k, 'lightning'), type: 'magic', fx
 const r = aoeApply(hits);
 aoeGiveXp(skill);
 if (conductor) notes.push('проводник: молния не слабеет');
-const chainLvl = p.learnedSkills['chainMind'] || 0;
-if (chainLvl > 0 && SKILLS['chainMind']) {
-const cd = SKILLS['chainMind'].levels[chainLvl - 1];
-if (cd && cd.chance && Math.random() * 100 < cd.chance + (typeof subclassChainMindBonus === 'function' ? subclassChainMindBonus() : 0)) {
-state.battle.skillCooldowns[skill.id] = Math.max(0, (state.battle.skillCooldowns[skill.id] || 0) - 1);
-notes.push('🧠 Цепной разум: КД −1');
-if (typeof subclassOnChainMind === 'function') subclassOnChainMind();
-}
-}
+applyChainMind(skill.id, notes);
 line = `⚡ ${skill.name}: ${r.total} (прыжков: ${hits.length})`;
 if (typeof subclassAfterChain === 'function') notes.push(subclassAfterChain(hits));
 break;
@@ -25434,6 +26398,7 @@ spawnFloatDamage('fighter-monster', 0, 'magic', { mon: m, fx: 'rune', text: '✶
 state.battle.blizzardRune = {
 group: state.battle.monsters,
 multiplier: data.multiplier, targets: data.targets, atbCut: data.atbCut, lvl,
+t5Action: state.battle.t5Action,
 };
 aoeGiveXp(skill);
 line = `✶ Руна вьюги начерчена`;
@@ -25459,7 +26424,14 @@ const rest = alive.filter(m => !marked.includes(m));
 const targets = [...marked, ...rest].slice(0, rune.targets);
 alive.forEach(m => { if (getDebuff('monster', 'rune', m.index)) removeDebuff('monster', 'rune', m.index); });
 if (!targets.length) return;
-const hits = targets.map(m => ({ m, ...aoeMagHit(m, rune.multiplier * (typeof subclassRuneMult === 'function' ? subclassRuneMult(m) : 1), 'ice'), type: 'magic', fx: 'blizzard' }));
+const previousAction = state.battle.t5Action;
+state.battle.t5Action = rune.t5Action;
+let hits;
+try {
+hits = targets.map(m => ({ m, ...aoeMagHit(m, rune.multiplier * (typeof subclassRuneMult === 'function' ? subclassRuneMult(m) : 1), 'ice'), type: 'magic', fx: 'blizzard' }));
+} finally {
+state.battle.t5Action = previousAction;
+}
 if (typeof copyGreedMarks === 'function') copyGreedMarks(hits.filter(h => !h.miss).map(h => h.m), 'mage');
 const r = aoeApply(hits);
 cutMonstersATB(rune.atbCut / 100);
@@ -25676,7 +26648,7 @@ if (cd <= 0) return '';
 state.battle.skillCooldowns[to] = cd - 1;
 return `🔁 Цикл мастера: КД «${SKILLS[to].name}» −1`;
 }
-function tryWeaponParry(attacker) {
+function tryWeaponParry(attacker, hideFloat = false) {
 if (!attacker || attacker.attackType === 'magic') return false;
 const cat = getWarriorWeaponCategory();
 const t = cat ? getEquippedWeaponTraits() : {};
@@ -25687,7 +26659,7 @@ const offT = off ? getWeaponTraits(off.name) : {};
 if (offT.parryChance) chance += getTraitChance(offT.parryChance, offCat) * DUAL_WIELD_TRAIT_MULT;
 if (!chance) return false;
 if (Math.random() * 100 >= chance) return false;
-spawnFloatDamage('fighter-player', 0, 'block', { text: 'ПАРИР' });
+if (!hideFloat) spawnFloatDamage('fighter-player', 0, 'block', { text: 'ПАРИР' });
 logCombat(`⚔ Парирование! ${state.player.name} отбивает удар ${attacker.name}.`, 'log-entry block');
 return true;
 }
@@ -25706,13 +26678,18 @@ return (state.battle.allies || []).filter(a => a.hp > 0);
 function alliesHasRoom() {
 return alliesList().length < ALLY_MAX;
 }
-function alliesAdd(a) {
+function alliesAdd(a, { applySetBonus = true } = {}) {
 if (!state.battle.allies) state.battle.allies = [];
 if (!alliesHasRoom()) return null;
 a.uid = ++ALLY_UID;
-a.hp = Math.max(1, Math.floor(a.hp));
-a.maxHp = Math.max(1, Math.floor(a.maxHp || a.hp));
-a.atk = a.atk > 0 ? Math.max(1, Math.floor(a.atk)) : 0;
+const gear = applySetBonus ? state.player.t5SetEffects : null;
+const hpMult = 1 + (gear?.allyHpPct || 0) / 100;
+const atkMult = 1 + (gear?.allyAtkPct || 0) / 100;
+a.maxHp = Math.max(1, Math.floor((a.maxHp || a.hp) * hpMult));
+a.hp = Math.max(1, Math.floor(a.hp * hpMult));
+a.atk = a.atk > 0 ? Math.max(1, Math.floor(a.atk * atkMult)) : 0;
+if (a.baseHp !== undefined) a.baseHp *= hpMult;
+if (a.baseAtk !== undefined) a.baseAtk *= atkMult;
 state.battle.allies.push(a);
 alliesRender(true);
 bxShowAllyArrival(a);
@@ -25763,7 +26740,7 @@ const m = getCurrentMonster();
 if (!m || m.hp <= 0) return;
 const variance = Math.floor(a.atk * 0.2);
 const raw = a.atk + Math.floor(Math.random() * variance * 2) - variance;
-const dmg = monsterTagDmg(m, Math.max(1, Math.floor(raw - (m.pDef || 0) * ALLY_PDEF_FACTOR)), ['physical']);
+const dmg = monsterTagDmg(m, Math.max(1, Math.floor(raw - (m.pDef || 0) * ALLY_PDEF_FACTOR)), ['physical'], a);
 const rage = a.totem && a.kind === 'rage';
 hits.push({ m, miss: false, dmg, type: 'dmg', fx: rage ? 'proj:fire' : 'slash', sourceAlly: rage ? a.uid : null });
 parts.push(dmg);
@@ -25789,14 +26766,27 @@ return true;
 allyTakeHit(a, m, skill);
 return true;
 }
+function allyLoseHp(ally, damage) {
+ally.hp -= damage;
+const b = state.battle;
+const revive = state.player.t5SetEffects?.allySecondLife;
+if (ally.hp > 0 || !revive || b.t5SecondLifeSpent) return;
+b.t5SecondLifeSpent = true;
+ally.hp = Math.max(1, Math.floor(ally.maxHp * revive / 100));
+logCombat('✦ Вторая жизнь сохраняет ' + ally.name + ' ' + ally.hp + ' HP.', 'log-entry player-skill');
+}
 function allyTakeHit(a, m, skill) {
 const base = m.mpDry ? Math.floor(m.atk * MONSTER_DRY_ATK_MULT) : m.atk;
 const variance = Math.floor(base * 0.3);
 let raw = base + Math.floor(Math.random() * variance * 2) - variance;
 if (typeof monsterKitRaw === 'function') raw = monsterKitRaw(m, skill, raw);
 const mult = typeof subclassMonsterWeakMult === 'function' ? subclassMonsterWeakMult(m) : 1;
-const dmg = Math.max(1, Math.floor(raw * mult) - (a.absorb || 0));
-a.hp -= dmg;
+const absorbed = Math.max(1, Math.floor(raw * mult) - (a.absorb || 0));
+const dmg = Math.floor(absorbed * (1 + (a.knightChallenge?.bonusPct || 0) / 100));
+if (skill?.challengePct) {
+a.knightChallenge = { turnsLeft: skill.challengeTurns, bonusPct: skill.challengePct };
+}
+allyLoseHp(a, dmg);
 bxNoteAllyHit(a.uid, m, dmg);
 logCombat(`🩸 ${m.name} бьёт ${a.name}: ${dmg}`, 'log-entry monster', a.hp > 0 ? `осталось ${Math.max(0, Math.floor(a.hp))}/${a.maxHp}` : '');
 alliesReap();
@@ -25806,7 +26796,7 @@ function allyTakeDamageFor(dmg) {
 const list = alliesList();
 if (!list.length) return null;
 const a = list.reduce((best, x) => (x.hp > best.hp ? x : best), list[0]);
-a.hp -= dmg;
+allyLoseHp(a, dmg);
 alliesReap();
 alliesRender();
 return a;
@@ -26676,17 +27666,17 @@ if (p.subclass === 'human_priest') return 'life';
 if (p.subclass === 'human_necromancer') return 'death';
 return elemId;
 }
-function subclassMpCost(skill, cost) {
+function subclassMpCost(skill, cost, preview = false) {
 if (scIsDwarf()) return dwarfMpCost(skill, cost);
 if (scIsDrow()) return drowMpCost(skill, cost);
-if (scIsOrc()) return orcMpCost(skill, cost);
+if (scIsOrc()) return orcMpCost(skill, cost, preview);
 const p = state.player;
 if (p.subclass !== 'human_elementalist' || !cost) return cost;
 const elem = SC_SPELL_ELEM[skill.id];
 if (!elem) return cost;
 const b = state.battle;
 const prev = b.elLastElem;
-b.elLastElem = elem;
+if (!preview) b.elLastElem = elem;
 const d = scSkillData('elShift');
 if (d && prev && prev !== elem) return Math.max(1, Math.ceil(cost * (1 - d.pct / 100)));
 return cost;
@@ -27216,10 +28206,10 @@ return `☠ гниение: ${alive.length}`;
 }
 return '';
 }
-function orcMpCost(skill, cost) {
+function orcMpCost(skill, cost, preview) {
 const p = state.player;
 if (p.subclass !== 'orc_berserker' || skill.id === 'bkFrenzy') return cost;
-if (scHpPct() <= BERSERK_FREE_BELOW) return 0;
+if (preview || scHpPct() <= BERSERK_FREE_BELOW) return 0;
 const hp = Math.min(Math.floor(p.maxHp * BERSERK_HP_COST / 100), Math.max(0, p.hp - 1));
 if (hp > 0) {
 p.hp -= hp;
@@ -27945,6 +28935,8 @@ if (hits.some(h => h.reflect)) logCombat(`✨ Отражённый свет: ${h
 }
 function grovekeeperAddHot(total, turns, src) {
 const b = state.battle;
+const action = b.t5Action;
+if (total > 0 && action?.skill) action.support = true;
 if (!b.gkHots) b.gkHots = [];
 b.gkHots.push({ per: total / turns, turns, src });
 grovekeeperHotBadge();
@@ -29039,7 +30031,7 @@ const portraits = bxCaptureElementalFusion(list);
 list.forEach(e => { e.hp = 0; e.fused = true; });
 b.allies = (b.allies || []).filter(a => !a.fused);
 const g = alliesAdd({ kind: 'great', elemental: true, name: 'Великий элементаль', img: 'img/allies/elemental_great.webp', hp, maxHp: hp, atk,
-taunt: true, burn: true, vein: true, absorb: list[0].absorb || 0, dodge: 0, slow: false });
+taunt: true, burn: true, vein: true, absorb: list[0].absorb || 0, dodge: 0, slow: false }, { applySetBonus: false });
 if (g) {
 bxPlayElementalFusion(g.uid, portraits);
 logCombat(`🗿 Слияние! Великий элементаль: ${g.hp} HP, удар ${g.atk}.`, 'log-entry player-skill');
@@ -29177,8 +30169,13 @@ function subclassForgeRarity() {
 const r1 = rollRarity(CRAFT_RARITY_OVERRIDES);
 const d = hasSubclass('dwarf_forgemaster') ? scSkillData('fmSmith') : null;
 if (!d || Math.random() * 100 >= d.reroll) return r1;
-const r2 = rollRarity(CRAFT_RARITY_OVERRIDES);
-return RARITY_ORDER.indexOf(r2) > RARITY_ORDER.indexOf(r1) ? r2 : r1;
+const rolls = d.thirdRollChance && Math.random() * 100 < d.thirdRollChance ? 3 : 2;
+let best = r1;
+for (let i = 1; i < rolls; i++) {
+const rarity = rollRarity(CRAFT_RARITY_OVERRIDES);
+if (RARITY_ORDER.indexOf(rarity) > RARITY_ORDER.indexOf(best)) best = rarity;
+}
+return best;
 }
 function subclassForgeSaveMaterials() {
 const d = hasSubclass('dwarf_forgemaster') ? scSkillData('fmSmith') : null;
@@ -29197,9 +30194,17 @@ function subclassRefinePick(pool) {
 const first = pool[Math.floor(Math.random() * pool.length)];
 const d = hasSubclass('dwarf_runemaster') ? scSkillData('rmWeave') : null;
 if (!d || Math.random() * 100 >= d.chance) return first;
-const second = pool[Math.floor(Math.random() * pool.length)];
-const rank = b => { const i = RUNE_WEAVE_RANK.indexOf(b.key); return i < 0 ? 99 : i; };
-return rank(second) < rank(first) ? second : first;
+const rank = bonus => {
+const index = RUNE_WEAVE_RANK.indexOf(bonus.key);
+return index < 0 ? Infinity : index;
+};
+const rolls = d.thirdRollChance && Math.random() * 100 < d.thirdRollChance ? 3 : 2;
+let best = first;
+for (let i = 1; i < rolls; i++) {
+const candidate = pool[Math.floor(Math.random() * pool.length)];
+if (rank(candidate) < rank(best)) best = candidate;
+}
+return best;
 }
 function smeltAvailable() {
 return hasSubclass('dwarf_forgemaster') && !!scSkillData('fmSmelt');
@@ -29316,6 +30321,16 @@ const p = state.player;
 b.manualWait = null;
 b.playerATB = b.atbCarry || 0;
 b.atbCarry = 0;
+for (const id of ['trip', 'knightChallenge']) {
+const debuff = getDebuff('player', id);
+if (!debuff) continue;
+debuff.turnsLeft--;
+if (debuff.turnsLeft <= 0) removeDebuff('player', id);
+else renderDebuffBar('player');
+}
+for (const ally of alliesList()) {
+if (ally.knightChallenge && --ally.knightChallenge.turnsLeft <= 0) delete ally.knightChallenge;
+}
 const lsCd = getDebuff('player', 'lsCooldown');
 if (lsCd) {
 lsCd.turnsLeft = (lsCd.turnsLeft || 1) - 1;
@@ -29354,6 +30369,11 @@ b.manualAction = action || null;
 try { playerAttack(); } finally { b.manualAction = null; }
 }
 if (b.active && getDebuff('player', 'poison') && p.hp > 0) applyPoisonTick();
+const weakness = getDebuff('player', 'lichWeakness');
+if (weakness) {
+if (--weakness.turnsLeft <= 0) removeDebuff('player', 'lichWeakness');
+else renderDebuffBar('player');
+}
 updateBattleUI();
 }
 function startManualWait() {
@@ -29395,7 +30415,7 @@ if (cd > 0) return { ok: false, why: `перезарядка ${Math.ceil(cd)}`, 
 const data = getSkillData(id);
 if (!data) return { ok: false, why: 'нет данных' };
 const freeCast = (id === 'fireball' || id === 'iceArrow') && getDebuff('player', 'resonance');
-if (p.mp < data.mpCost && !freeCast) return { ok: false, why: 'мало маны' };
+if (p.mp < battleSkillManaCost(skill, data, true) && !freeCast) return { ok: false, why: 'мало маны' };
 if (skill.aoe && typeof canUseAoeNow === 'function' && !canUseAoeNow(skill)) {
 return { ok: false, why: skill.aoe.kind === 'rune' ? 'руна уже стоит' : 'мало врагов' };
 }
@@ -29490,7 +30510,8 @@ checks.forEach(([id, c]) => {
 const s = SKILLS[id];
 const data = getSkillData(id);
 const cd = c.cd ? `<span class="bxm-cd">${Math.ceil(c.cd)}</span>` : '';
-const mp = data && data.mpCost ? `<span class="bxm-mp">${data.mpCost}</span>` : '';
+const cost = data ? battleSkillManaCost(s, data, true) : 0;
+const mp = cost ? `<span class="bxm-mp">${cost}</span>` : '';
 const showReason = id === 'scSummon' && c.blockedBySkill;
 const label = showReason ? `<span class="bxm-nm">${c.why}</span>` : `<span class="bxm-nm">${s.name}</span>${cd}${mp}`;
 const btn = mk('bxm-skill' + (c.ok ? '' : ' bxm-off') + (showReason ? ' bxm-summon-blocked' : ''), `<span class="bxm-ic">${s.icon || '✦'}</span>${label}`,
@@ -29510,6 +30531,20 @@ if (hint) hint.textContent = alive > 1 ? 'Тапни по врагу, чтобы
 
 // ==== ФАЙЛ js/systems/battle-monster-kit.js ====
 const MONSTER_SKILLS = {
+knightSummon: { name: 'Призыв скелетов', icon: '☠', summon: 2, summonId: 'undeadMilitia', summonAtHp: 0.6 },
+lichSummon: { name: 'Призыв Плакальщиц', icon: '☠', summon: 2, summonId: 'weeper', summonFrontline: true, repeatFrom: 3 },
+lichWeakness: { name: 'Проклятие слабости', icon: '☾', weakPct: 20, weakTurns: 2 },
+lichBonds: { name: 'Узы смерти', icon: '⛓', bondTurns: 3, attackPct: 15, defensePct: 10 },
+knightChallenge: { name: 'Круговой вызов', icon: '⚔', area: true, attackType: 'physical', mult: 0.9, every: 4, challengePct: 15, challengeTurns: 3 },
+knightWave: { name: 'Волна смерти', icon: '✦', area: true, attackType: 'magic', mult: 1.2, every: 4, noWeapon: true },
+weaverBackstab: { name: 'Удар в спину', icon: '🗡', mult: 2, backAtb: 0.5, backMult: 1.5 },
+weaverFlurry:   { name: 'Шквал', icon: '⚔', hits: 3, mult: 0.6 },
+weaverBreath:   { name: 'Дыхание природы', icon: '🌿', healAtHp: 0.35, healPct: 0.1 },
+crewRaid: {
+name: 'Налёт артели', every: 1, mult: 0.36,
+weapons: ['axes', 'spears', 'swords', 'maces', 'daggers'],
+},
+trip:         { name: 'Подсечка', icon: '🦶', every: 3, mult: 1, slowMult: 0.7, slowTurns: 2 },
 doubleStrike: { name: 'Двойной удар',     icon: '⚔', every: 4, hits: 2, mult: 0.9 },
 orcRage:      { name: 'Ярость',           icon: '🌑', every: 5, mult: 1.5, recoilPercent: 4, minHpPercent: 50 },
 lifeDrain:    { name: 'Похищение жизни',  icon: '🩸', every: 4, mult: 1.1, drain: true },
@@ -29544,7 +30579,13 @@ if (seen.has(id)) return;
 seen.add(id);
 logCombat(pct > 0 ? `🎯 ${m.name}: уязвимость, +${pct}% урона.` : `🛡 ${m.name}: стойкость, ${pct}% урона.`, 'log-entry');
 }
-function monsterTagDmg(m, dmg, kinds) {
+function monsterTagDmg(m, dmg, kinds, sourceAlly) {
+const weakness = getDebuff('player', 'lichWeakness');
+if (weakness && (!sourceAlly || weakness.allyIds.includes(sourceAlly.uid))) {
+dmg = Math.max(1, Math.floor(dmg * (100 - weakness.cutPct) / 100));
+}
+const bond = m && monsterKitActiveBond(m);
+if (bond) dmg = Math.max(1, Math.floor(dmg * (100 - bond.defensePct) / 100));
 if (m && typeof subclassHeroDmgMult === 'function') {
 const cm = subclassHeroDmgMult(m);
 if (cm > 1) dmg = Math.max(1, Math.floor(dmg * cm));
@@ -29718,41 +30759,177 @@ if (cat === 'spears')  return { elementChance: MONSTER_WEAPON_TRAIT_CHANCES.elem
 if (cat === 'daggers') return { critChance: 10 + t.critBonus, critMult: 2.2 };
 return null;
 }
+const SHAPESHIFTER_LOCATIONS = ['field', 'mine', 'outskirts', 'belly'];
+function rememberMonsterEncounter(id) {
+(state.player.encounteredMonsters ||= {})[id] = true;
+}
+function shapeshifterHeroForm(p) {
+const name = p.name;
+const art = vipHeroPortrait(p);
+const attackType = p.classId === 'mage' ? 'magic' : 'physical';
+const weapon = getWeaponCategory(p.equipment.weapon?.name);
+const mods = SUBCLASSES[p.subclass]?.mods;
+let skillId = null;
+for (const id of p.skillSlots || []) {
+const skill = SKILLS[id];
+if (skill?.type !== 'active' || skill.semiPassive || !p.learnedSkills[id] || !isSkillAvailableForPlayer(skill, p)) continue;
+const skillName = mods?.[id]?.name || skill.name;
+skillId = Object.keys(MONSTER_SKILLS).find(key => MONSTER_SKILLS[key].name === skillName);
+if (skillId) break;
+}
+if (!skillId) return { name, art, attackType, weapon };
+return MONSTER_SKILLS[skillId].healPct
+? { name, art, attackType, weapon, skill: skillId }
+: { name, art, attackType, weapon, skillRotation: [null, null, null, skillId] };
+}
+function shapeshifterTransform(m) {
+if (m.id !== 'shapeshifter' || m.form) return false;
+const p = state.player;
+const forms = SHAPESHIFTER_LOCATIONS.flatMap(getMonstersByLocation).filter(template =>
+template.id !== m.id && (p.encounteredMonsters?.[template.id] ||
+Object.keys(MONSTER_VARIANTS).some(variant => getMonsterKills(template.id, variant) > 0))
+);
+const source = forms[Math.floor(Math.random() * (forms.length + 1))] || shapeshifterHeroForm(p);
+m.form = { name: source.name, art: source.art };
+m.attackType = source.attackType;
+m.weapon = source.weapon || null;
+m.skill = source.skill || null;
+m.basicSkill = source.basicSkill || null;
+m.skillRotation = source.skillRotation || null;
+m.traits = { ...source.traits, ...(monsterWeaponTraits(m.weapon) || {}) };
+m.poison = !!source.poison || !!monsterTagStats(source).poison;
+logCombat(`◈ ${m.name} принимает облик: ${m.form.name}.`, 'log-entry monster');
+if (state.battle.monster === m) switchMonsterUI(m);
+updateBattleUI();
+return true;
+}
 function monsterKitLineHtml(monster) {
 const parts = [];
 if (monster.weapon && MONSTER_WEAPON_LABELS[monster.weapon]) parts.push(MONSTER_WEAPON_LABELS[monster.weapon]);
-if (monster.skill && MONSTER_SKILLS[monster.skill]) parts.push(MONSTER_SKILLS[monster.skill].name);
+for (const id of new Set([monster.basicSkill, ...(monster.skillRotation || []), monster.skill])) {
+if (MONSTER_SKILLS[id]) parts.push(MONSTER_SKILLS[id].name);
+}
 return parts.length ? `<div class="monster-kit">${parts.join(' · ')}</div>` : '';
 }
 function monsterKitPickSkill(m) {
-const s = m.skill && MONSTER_SKILLS[m.skill];
-if (!s || m.mpDry) return null;
-if (m.kitTurn === undefined) m.kitTurn = Math.floor(Math.random() * s.every);
+if (m.mpDry) return null;
+const basic = MONSTER_SKILLS[m.basicSkill] || null;
+const s = MONSTER_SKILLS[m.skill];
+if (s?.summonFrontline && !m.kitSummonUsed) return s;
+if (s?.summonAtHp) return monsterKitPickKnightSkill(m, s);
+if (s?.healPct && !m.kitHealUsed && m.hp > 0 && m.hp <= m.maxHp * s.healAtHp) return s;
+if (m.skillRotation) {
+const turn = m.kitTurn || 0;
+m.kitTurn = turn + 1 < m.skillRotation.length ? turn + 1 : (s?.repeatFrom || 0);
+const attack = MONSTER_SKILLS[m.skillRotation[turn]];
+if (attack?.bondTurns && !state.battle.monsters.some(ally => ally !== m && ally.hp > 0)) return null;
+return attack ? monsterKitAnnounceSkill(m, attack) : null;
+}
+if (!s || s.healPct) return basic;
+if (s.weapons) return s;
+if (m.kitTurn === undefined) m.kitTurn = basic ? 0 : Math.floor(Math.random() * s.every);
 m.kitTurn++;
-if (m.kitTurn < s.every) return null;
+if (m.kitTurn < s.every) return basic;
 m.kitTurn = 0;
-if (s.minHpPercent && (m.hp / m.maxHp) * 100 < s.minHpPercent) return null;
+if (s.minHpPercent && (m.hp / m.maxHp) * 100 < s.minHpPercent) return basic;
+return monsterKitAnnounceSkill(m, s);
+}
+function monsterKitPickKnightSkill(m, summon) {
+const turn = m.kitTurn = (m.kitTurn || 0) + 1;
+const [challengeId, waveId] = m.skillRotation;
+const wave = MONSTER_SKILLS[waveId];
+const challenge = MONSTER_SKILLS[challengeId];
+const waveReady = turn >= (m.kitWaveReadyAt || 1);
+if (waveReady && alliesList().length) {
+m.kitWaveReadyAt = turn + wave.every;
+return monsterKitAnnounceSkill(m, wave);
+}
+if (!m.kitSummonUsed && m.hp <= m.maxHp * summon.summonAtHp) return summon;
+if (turn >= (m.kitChallengeReadyAt || 2)) {
+m.kitChallengeReadyAt = turn + challenge.every;
+return monsterKitAnnounceSkill(m, challenge);
+}
+if (waveReady && turn >= wave.every) {
+m.kitWaveReadyAt = turn + wave.every;
+return monsterKitAnnounceSkill(m, wave);
+}
+return null;
+}
+function monsterKitAnnounceSkill(m, s) {
 spawnFloatDamage('fighter-monster', 0, 'block', { mon: m, text: s.name.toUpperCase() });
 logCombat(`${s.icon} ${m.name} применяет «${s.name}»!`, 'log-entry monster');
 return s;
 }
+function monsterKitCastLichSupport(m, skill) {
+if (skill.weakPct) {
+addDebuff('player', 'lichWeakness', {
+turnsLeft: skill.weakTurns, cutPct: skill.weakPct, allyIds: alliesList().map(ally => ally.uid),
+});
+} else {
+for (const ally of state.battle.monsters) {
+if (ally === m || ally.hp <= 0) continue;
+const bonds = { ...getDebuff('monster', 'lichBonds', ally.index)?.bonds };
+bonds[m.index] = { turnsLeft: skill.bondTurns, attackPct: skill.attackPct, defensePct: skill.defensePct };
+addDebuff('monster', 'lichBonds', ally.index, { bonds });
+}
+}
+updateBattleUI();
+}
+function monsterKitActiveBond(m) {
+const bonds = getDebuff('monster', 'lichBonds', m.index)?.bonds;
+if (!bonds) return null;
+let active;
+for (const caster of state.battle.monsters) {
+const bond = bonds[caster.index];
+if (caster.hp > 0 && bond && (!active || bond.turnsLeft > active.turnsLeft)) active = bond;
+}
+return active || null;
+}
+function monsterKitTickBonds(m) {
+const bonds = getDebuff('monster', 'lichBonds', m.index)?.bonds;
+if (!bonds) return;
+for (const [index, bond] of Object.entries(bonds)) {
+if (--bond.turnsLeft <= 0) delete bonds[index];
+}
+if (!Object.keys(bonds).length) removeDebuff('monster', 'lichBonds', m.index);
+}
+function monsterKitBreakBonds(caster) {
+if (caster.skill !== 'lichSummon') return;
+for (const ally of state.battle.monsters) {
+const bonds = getDebuff('monster', 'lichBonds', ally.index)?.bonds;
+if (!bonds?.[caster.index]) continue;
+delete bonds[caster.index];
+if (!Object.keys(bonds).length) removeDebuff('monster', 'lichBonds', ally.index);
+}
+}
 function monsterKitRaw(m, skill, raw) {
 const p = state.player;
 let mult = skill ? skill.mult : 1;
+if (skill?.backMult && state.battle.playerATB < skill.backAtb) mult *= skill.backMult;
 const wound = getDebuff('player', 'wound');
 if (wound) mult *= 1 + (wound.stacks || 0) * 0.05;
-if (m.weapon === 'daggers' && p.maxHp > 0) {
+if (!skill?.noWeapon && (skill?.weapon || m.weapon) === 'daggers' && p.maxHp > 0) {
 const t = WEAPON_CATEGORY_TRAITS.daggers;
 if ((p.hp / p.maxHp) * 100 < t.executeHpPercent) {
 mult *= 1 + t.executeBonus / 100;
 logCombat(`🗡 ${m.name} добивает раненого!`, 'log-entry monster');
 }
 }
+const bond = monsterKitActiveBond(m);
+if (bond) return Math.max(1, Math.floor(raw * mult * (100 + bond.attackPct) / 100));
 return mult === 1 ? raw : Math.max(1, Math.floor(raw * mult));
 }
-function monsterKitOnHit(m, skill, dmg, chanceMult) {
+function monsterKitOnHit(m, skill, dmg, chanceMult, effects) {
 m.kitLastHit = dmg;
-if (m.weapon === 'axes' && state.player.hp > 0) {
+if (skill?.challengePct && state.player.hp > 0) {
+addDebuff('player', 'knightChallenge', { turnsLeft: skill.challengeTurns, bonusPct: skill.challengePct });
+}
+if (skill?.slowMult && state.player.hp > 0) {
+addDebuff('player', 'trip', { turnsLeft: skill.slowTurns, atbMult: skill.slowMult });
+const slowPct = Math.round((1 - skill.slowMult) * 100);
+logCombat(`🦶 Подсечка: шкала хода заполняется на ${slowPct}% медленнее (${skill.slowTurns} хода).`, 'log-entry monster');
+}
+if ((skill?.weapon || m.weapon) === 'axes' && state.player.hp > 0) {
 const chance = MONSTER_WEAPON_TRAIT_CHANCES.woundChance * chanceMult;
 if (Math.random() * 100 < chance) {
 const w = getDebuff('player', 'wound');
@@ -29764,21 +30941,27 @@ renderDebuffBar('player');
 addDebuff('player', 'wound', { turnsLeft: 4, stacks: 1 });
 }
 const n = getDebuff('player', 'wound').stacks;
+effects?.add('зарубка');
 logCombat(`🪓 ${m.name} оставил зарубку! ×${n} (+${n * 5}% входящего урона, 4 хода)`, 'log-entry loss');
 }
 }
-monsterKitHitAllies(m, skill, dmg);
+if (!skill?.area) monsterKitHitAllies(m, skill, dmg);
 }
 function monsterKitHitAllies(m, skill, dmg) {
 const allies = (state.battle.allies || []).filter(a => a.hp > 0);
 if (!allies.length) return;
 if (skill && skill.sweep) {
-allies.forEach(a => { a.hp -= dmg; });
+allies.forEach(a => allyLoseHp(a, dmg));
 return;
 }
-const t = WEAPON_CATEGORY_TRAITS[m.weapon] || {};
-const mult = m.weapon === 'axes' ? t.cleaveMult : m.weapon === 'spears' ? t.pierceSecondMult : 0;
-if (mult) allies[0].hp -= Math.max(1, Math.floor(dmg * mult));
+const weapon = skill?.weapon || m.weapon;
+const t = WEAPON_CATEGORY_TRAITS[weapon] || {};
+const mult = weapon === 'axes' ? t.cleaveMult : weapon === 'spears' ? t.pierceSecondMult : 0;
+if (mult) {
+const splash = Math.max(1, Math.floor(dmg * mult));
+allyLoseHp(allies[0], splash);
+if (skill?.weapon) logCombat(`Урон по помощнику: ${allies[0].name} — ${splash}.`, 'log-entry monster');
+}
 }
 function tryUseSteadfastSeal(message) {
 const b = state.battle;
@@ -29813,7 +30996,7 @@ logCombat(`⚡ ${m.name} сбивает вашу шкалу хода на ${Math
 }
 }
 function tryMonsterParry(m) {
-if (m.weapon !== 'swords') return false;
+if (m.weapon !== 'swords' && !MONSTER_SKILLS[m.basicSkill || m.skill]?.weapons?.includes('swords')) return false;
 const chance = WEAPON_CATEGORY_TRAITS.swords.parryChance * (m.traitChanceMult || 1);
 if (Math.random() * 100 >= chance) return false;
 spawnFloatDamage('fighter-monster', 0, 'block', { mon: m, text: 'ПАРИРОВАЛ' });
@@ -29839,8 +31022,33 @@ function monsterAttack(attacker) {
 if (!attacker) return;
 if (monsterTagsOnTurn(attacker)) return;
 if (typeof subclassOnMonsterAct === 'function') { subclassOnMonsterAct(attacker); if (attacker.hp <= 0 || !state.battle.active) return; }
+if (shapeshifterTransform(attacker)) return;
 monsterManaTurn(attacker);
 const skill = monsterKitPickSkill(attacker);
+if (skill?.summon) {
+packSummonMonsters(attacker, skill);
+return;
+}
+if (skill?.weakPct || skill?.bondTurns) {
+monsterKitCastLichSupport(attacker, skill);
+return;
+}
+if (skill?.area) {
+for (const ally of alliesList()) allyTakeHit(ally, attacker, skill);
+}
+if (skill?.healPct) {
+const heal = Math.floor(attacker.maxHp * skill.healPct);
+attacker.kitHealUsed = true;
+attacker.hp += heal;
+spawnFloatDamage('fighter-monster', heal, 'heal', { mon: attacker });
+logCombat(`${skill.icon} ${attacker.name} применяет «${skill.name}» и восстанавливает ${heal} HP.`, 'log-entry monster');
+updateBattleUI();
+return;
+}
+if (skill?.weapons) {
+monsterWeaponRaid(attacker, skill);
+return;
+}
 const hits = (skill && skill.hits) || 1;
 let landed = 0;
 for (let i = 0; i < hits; i++) {
@@ -29851,15 +31059,66 @@ landed += attacker.kitLastHit || 0;
 }
 if (skill) monsterKitAfterSkill(attacker, skill, landed);
 }
-function monsterStrike(attacker, skill) {
+const CREW_RAID_WEAPON_NAMES = {
+axes: 'Топор', spears: 'Копьё', swords: 'Меч', maces: 'Дубина', daggers: 'Кинжал',
+};
+function monsterWeaponRaid(attacker, skill) {
+const details = [];
+const effects = new Set();
+const defenseShare = 1 / skill.weapons.length;
+let damage = 0;
+let landed = 0;
+let blocked = 0;
+let thornAbsorbed = 0;
+const previousBatch = combatLogBatch;
+try {
+for (const weapon of skill.weapons) {
+if (attacker.hp <= 0 || state.player.hp <= 0 || !state.battle.active) break;
+const lines = combatLogBatch = [];
+const result = { damage: 0, landed: false, blocked: false, effects, defenseShare };
+attacker.kitLastHit = 0;
+monsterStrike(attacker, { weapon, mult: skill.mult }, result);
+damage += result.damage;
+landed += Number(result.landed);
+blocked += Number(result.blocked);
+thornAbsorbed += result.thornAbsorbed || 0;
+const label = CREW_RAID_WEAPON_NAMES[weapon];
+details.push(`${label}: ${lines.join(' · ') || (result.landed ? result.damage + ' урона' : 'удар отражён')}`);
+}
+} finally {
+combatLogBatch = previousBatch;
+}
+if (!details.length) return;
+const notes = [...effects];
+if (blocked) notes.push(`блоков: ${blocked}`);
+const suffix = notes.length ? ' · ' + notes.join(', ') : '';
+logCombat(`⚔ ${attacker.name} · ${skill.name} — ${damage} урона · ${landed} из ${skill.weapons.length} попали${suffix}`,
+'log-entry monster', null, null, details);
+if (damage > 0) spawnFloatDamage('fighter-player', damage, 'dmg');
+if (reflectT5Thorns(attacker, thornAbsorbed)) updateBattleUI();
+}
+function reflectT5Thorns(monster, absorbed) {
+const b = state.battle;
+const p = state.player;
+if (!p.t5SetEffects?.thornReflect || !b.active || p.hp <= 0 || monster.hp <= 0 || absorbed <= 0) return false;
+const stacks = getDebuff('monster', 't5Thorns', monster.index)?.stacks || 0;
+addDebuff('monster', 't5Thorns', monster.index, { stacks: stacks + 1 });
+const damage = Math.floor(absorbed * (1 + stacks * 0.5));
+if (damage <= 0) return false;
+const hit = aoeApply([{ m: monster, dmg: damage, miss: false, type: 'dmg', fx: 'slash-green' }]);
+logCombat('🌵 Застрявшие шипы наносят ' + hit.total + ' урона. Стаки ×' + (stacks + 1) + '.', 'log-entry player-skill');
+return monster.hp <= 0;
+}
+function monsterStrike(attacker, skill, raidHit) {
 const p = state.player;
 const m = attacker;
 if (!m || m.hp <= 0 || p.hp <= 0) return;
 if (typeof subclassTryEvade === 'function' && subclassTryEvade(m)) return;
-if (typeof alliesTryIntercept === 'function' && alliesTryIntercept(m, skill)) { updateBattleUI(); return; }
+if (!skill?.area && typeof alliesTryIntercept === 'function' && alliesTryIntercept(m, skill)) { updateBattleUI(); return; }
 const blockChance = p.blockChance + (typeof subclassBlockBonus === 'function' ? subclassBlockBonus() : 0);
 if (blockChance > 0 && Math.random() * 100 < blockChance) {
-spawnFloatDamage('fighter-player', 0, 'block');
+if (raidHit) raidHit.blocked = true;
+else spawnFloatDamage('fighter-player', 0, 'block');
 logCombat(`🛡 Блок! Удар поглощён.`, 'log-entry block');
 if (typeof wallguardRetort === 'function') wallguardRetort(m, 'block');
 updateBattleUI();
@@ -29871,11 +31130,11 @@ const playerEva = getPlayerEvasion(m);
 const monsterHit = rollHit(monsterAcc, playerEva, MONSTER_MIN_HIT_CHANCE);
 if (entangleMult < 1 && typeof tickEntangle === 'function') tickEntangle(m);
 if (!monsterHit) {
-spawnFloatDamage('fighter-player', 0, 'dodge');
+if (!raidHit) spawnFloatDamage('fighter-player', 0, 'dodge');
 logCombat(`💨 ${p.name} уворачивается от ${m.name}.`, 'log-entry');
 const speedLvl = p.learnedSkills['lightningSpeed'] || 0;
 if (speedLvl > 0 && SKILLS['lightningSpeed'] && !getDebuff('player', 'lsCooldown')) {
-const lsData = SKILLS.lightningSpeed.levels[Math.min(speedLvl, 5) - 1];
+const lsData = SKILLS.lightningSpeed.levels[Math.min(speedLvl, SKILLS.lightningSpeed.maxLevel) - 1];
 const bonus = (lsData.value || 0) / 100;
 const b = state.battle;
 const total = (b.playerATB || 0) + bonus;
@@ -29898,8 +31157,9 @@ updateTopStatus();
 updateBattleUI();
 return;
 }
-const hitIsMagic = !m.mpDry && (m.attackType === 'magic' || (m.attackType === 'hybrid' && Math.random() < 0.5));
-if (!hitIsMagic && typeof tryWeaponParry === 'function' && tryWeaponParry(m)) {
+const attackType = skill?.attackType || m.attackType;
+const hitIsMagic = !m.mpDry && (attackType === 'magic' || (attackType === 'hybrid' && Math.random() < 0.5));
+if (!hitIsMagic && typeof tryWeaponParry === 'function' && tryWeaponParry(m, !!raidHit)) {
 updateTopStatus();
 updateBattleUI();
 return;
@@ -29911,6 +31171,7 @@ raw = monsterKitRaw(m, skill, raw);
 raw = monsterTagRaw(m, raw);
 const armorLeft = 1 - (m.armorIgnore || 0);
 let dmg;
+if (raidHit) raidHit.landed = true;
 const mixtureDefMult = getMixtureDefMult(hitIsMagic);
 const mixtureInfo = mixtureDefMult < 1
 ? ` (${hitIsMagic ? 'оберег' : 'крепость'} −${Math.round((1 - mixtureDefMult) * 100)}%)`
@@ -29922,37 +31183,48 @@ const scMult = typeof subclassDamageTakenMult === 'function' ? subclassDamageTak
 const scInfo = scMult < 1 ? ` (оборона −${Math.round((1 - scMult) * 100)}%)` : '';
 let msAbsorbed = 0;
 let rawHit = 0;
+let thornAbsorbed = 0;
+const gear = p.t5SetEffects;
+const vulnerability = 1 + (gear?.directVulnerability || 0) / 100;
+const challengeMult = 1 + (getDebuff('player', 'knightChallenge')?.bonusPct || 0) / 100;
+const flatReduce = !hitIsMagic || gear?.magicAbsorb
+? Math.ceil(typeof subclassFlatReduce === 'function' ? subclassFlatReduce(p.flatDamageReduce || 0) : (p.flatDamageReduce || 0))
+: 0;
 if (hitIsMagic) {
-dmg = Math.max(1, raw - Math.floor(p.mDef * 0.5 * armorLeft));
+const afterArmor = Math.max(1, raw - Math.floor(p.mDef * 0.5 * armorLeft));
+dmg = Math.max(1, afterArmor - flatReduce);
+if (gear?.thornReflect) thornAbsorbed = (afterArmor - dmg) * T5_THORN_MAGIC_REFLECT_PERCENT / 100;
 if (mixtureDefMult < 1) dmg = Math.max(1, Math.floor(dmg * mixtureDefMult));
 if (stanceMult < 1) dmg = Math.max(1, Math.floor(dmg * stanceMult));
 if (guardMult < 1) dmg = Math.max(1, Math.floor(dmg * guardMult));
 if (scMult < 1) dmg = Math.max(1, Math.floor(dmg * scMult));
-rawHit = dmg;
-{ const sh = manaShieldAbsorb(dmg); dmg = sh.hp; msAbsorbed += sh.mp; }
+rawHit = Math.floor(dmg * challengeMult * vulnerability);
+{ const sh = manaShieldAbsorb(rawHit); dmg = sh.hp; msAbsorbed += sh.mp; }
 p.hp -= dmg;
 spawnFloatDamage('fighter-player', dmg, 'magic');
 logCombat(`✦ ${m.name} бьёт магией на ${dmg} урона.${mixtureInfo}${guardInfo}${scInfo}`, 'log-entry magic');
 } else {
-const flatReduce = Math.ceil(typeof subclassFlatReduce === 'function' ? subclassFlatReduce(p.flatDamageReduce || 0) : (p.flatDamageReduce || 0));
-dmg = Math.max(1, raw - Math.floor(p.pDef * 0.3 * armorLeft) - flatReduce);
+const armor = Math.floor(p.pDef * 0.3 * armorLeft);
+const share = raidHit ? raidHit.defenseShare : 1;
+dmg = Math.floor(Math.max(1, raw - (armor + flatReduce) * share));
+if (gear?.thornReflect) thornAbsorbed = Math.floor(Math.max(1, raw - armor * share)) - dmg;
 if (mixtureDefMult < 1.0) dmg = Math.max(1, Math.floor(dmg * mixtureDefMult));
 if (stanceMult < 1) dmg = Math.max(1, Math.floor(dmg * stanceMult));
 if (guardMult < 1) dmg = Math.max(1, Math.floor(dmg * guardMult));
 if (scMult < 1) dmg = Math.max(1, Math.floor(dmg * scMult));
-rawHit = dmg;
-{ const sh = manaShieldAbsorb(dmg); dmg = sh.hp; msAbsorbed += sh.mp; }
+rawHit = Math.floor(dmg * challengeMult * vulnerability);
+{ const sh = manaShieldAbsorb(rawHit); dmg = sh.hp; msAbsorbed += sh.mp; }
 p.hp -= dmg;
-spawnFloatDamage('fighter-player', dmg, 'dmg');
+if (!raidHit) spawnFloatDamage('fighter-player', dmg, 'dmg');
 const reduceInfo = (flatReduce > 0 ? ` (щит/шкура -${flatReduce})` : '') + (stanceMult < 1 ? ` (стойка −${SHIELD_STANCE_DAMAGE_CUT}%)` : '');
 logCombat(`🩸 ${m.name} наносит ${dmg} урона.${reduceInfo}${mixtureInfo}${guardInfo}${scInfo}`, 'log-entry monster');
 }
 const chargeType = hitIsMagic ? 'enemyMagicAttacks' : 'enemyAttacks';
 if (getActiveMixtureData()?.chargeType === chargeType) tickMixtureCharge();
-const traits = m.traits;
+const traits = skill?.noWeapon ? null : skill?.weapon ? monsterWeaponTraits(skill.weapon) : m.traits;
 const chanceMult = m.traitChanceMult || 1.0;
 let hitDamageForBleed = dmg;
-monsterKitOnHit(m, skill, dmg, chanceMult);
+monsterKitOnHit(m, skill, dmg, chanceMult, raidHit?.effects);
 monsterTagOnHit(m);
 let monsterCrit = false;
 if (traits && traits.critChance) {
@@ -29962,7 +31234,8 @@ const critMult = traits.critMult || 2.0;
 const sh = manaShieldAbsorb(Math.floor(rawHit * (critMult - 1)));
 const bonus = sh.hp; msAbsorbed += sh.mp;
 p.hp -= bonus; hitDamageForBleed += bonus;
-spawnFloatDamage('fighter-player', bonus, 'crit');
+if (raidHit) raidHit.effects.add('крит');
+else spawnFloatDamage('fighter-player', bonus, 'crit');
 logCombat(`⚔ КРИТ! ${m.name} наносит дополнительно ${bonus} урона!`, 'log-entry monster');
 monsterCrit = true;
 }
@@ -29973,19 +31246,21 @@ if (Math.random() * 100 < elementChance) {
 const elements = ['fire', 'ice', 'lightning'];
 const elemId = elements[Math.floor(Math.random() * elements.length)];
 const bonusPercent = traits.elementBonusPercent || 30;
-const sh = manaShieldAbsorb(Math.max(1, Math.floor(m.atk * (bonusPercent / 100) * guardMult * stanceMult * scMult)));
+const sh = manaShieldAbsorb(Math.max(1, Math.floor(m.atk * (raidHit ? skill.mult : 1) * (bonusPercent / 100) * guardMult * stanceMult * scMult * vulnerability)));
 const elemDmg = sh.hp; msAbsorbed += sh.mp;
 p.hp -= elemDmg; hitDamageForBleed += elemDmg;
 const icon = elemId === 'fire' ? '🔥' : elemId === 'ice' ? '❄' : '⚡';
 const elemName = (typeof ELEMENTS !== 'undefined' && ELEMENTS[elemId]) ? ELEMENTS[elemId].name : elemId;
 const dmgType = elemId === 'fire' ? 'fire' : (elemId === 'ice' ? 'magic' : 'magic');
-spawnFloatDamage('fighter-player', elemDmg, dmgType);
+if (raidHit) raidHit.effects.add(elemName.toLowerCase());
+else spawnFloatDamage('fighter-player', elemDmg, dmgType);
 logCombat(`${icon} ${m.name}: стихия «${elemName}» — +${elemDmg} урона!`, 'log-entry monster');
 }
 }
 if (traits && traits.bleedChance) {
 const bleedChance = traits.bleedChance * chanceMult;
 if (Math.random() * 100 < bleedChance) {
+raidHit?.effects.add('кровотечение');
 const divisor = traits.bleedDamageDivisor || 6;
 const bleedDmg = Math.max(1, Math.floor(hitDamageForBleed / divisor));
 const turns = traits.bleedTurns || 3;
@@ -30003,6 +31278,7 @@ if (traits && traits.stunChance) {
 const stunChance = traits.stunChance * chanceMult;
 const unmovable = typeof subclassPlayerUnmovable === 'function' && subclassPlayerUnmovable();
 if (Math.random() * 100 < stunChance && !unmovable && !tryUseSteadfastSeal('отменила оглушение')) {
+raidHit?.effects.add('оглушение');
 const turns = traits.stunTurns || 1;
 const existing = getDebuff('player', 'stun');
 if (existing) { existing.turnsLeft = Math.max(existing.turnsLeft || 0, turns); }
@@ -30023,7 +31299,13 @@ logCombat(`🕸 ${m.name} оплёл вас паутиной! −${pct}% ATB н�
 }
 }
 if (msAbsorbed > 0) logCombat(`🔷 Мана-щит: ${msAbsorbed} урона ушло в MP.`, 'log-entry magic');
-if (m.poison && p.hp > 0) {
+if (raidHit) {
+raidHit.damage = hitDamageForBleed;
+raidHit.thornAbsorbed = thornAbsorbed;
+} else if (reflectT5Thorns(m, thornAbsorbed)) {
+updateTopStatus(); updateBattleUI(); return;
+}
+if (!skill?.noWeapon && m.poison && p.hp > 0) {
 tryApplyPoison(m);
 }
 if (p.hp > 0 && p.raceId === 'drow') {
@@ -30036,7 +31318,7 @@ state.battle.drowHitCounter++;
 if (state.battle.drowHitCounter >= (typeof subclassStormLegacyFreq === 'function' ? subclassStormLegacyFreq(stormData.frequency) : stormData.frequency)) {
 state.battle.drowHitCounter = 0;
 const lightningLvl = getElementLevel('lightning');
-const stormDmg = monsterTagDmg(m, 5 + lightningLvl + (typeof subclassStormLegacyBonus === 'function' ? subclassStormLegacyBonus() : 0), ['magic', 'lightning']);
+const stormDmg = monsterTagDmg(m, 5 + lightningLvl + (stormData.bonusDamage || 0) + (typeof subclassStormLegacyBonus === 'function' ? subclassStormLegacyBonus() : 0), ['magic', 'lightning']);
 m.hp -= stormDmg;
 spawnFloatDamage('fighter-monster', stormDmg, 'magic');
 logCombat(`⚡ Наследие Грозы! Ответный удар Молнией на ${stormDmg} урона!`, 'log-entry player-magic');
@@ -30104,14 +31386,8 @@ showToast('💜', `Похищение души: +${actual} MP`);
 updateTopStatus();
 updateBattleUI();
 }
-function onMonsterDeath(deadMonster) {
-const m = deadMonster || state.battle.monster;
+function awardMonsterDeath(m) {
 const p = state.player;
-if (!m) return;
-if (m._deathProcessed) return;
-m._deathProcessed = true;
-m.hp = 0;
-if (typeof subclassOnMonsterDeath === 'function') subclassOnMonsterDeath(m);
 const mult_ = mult();
 const greedMark = getDebuff('monster', 'greedMark', m.index);
 const greedN = greedMark ? ((Array.isArray(greedMark.marks) && greedMark.marks.length) || 1) : 0;
@@ -30122,7 +31398,7 @@ const greedXpMult = 1 + greedN * GREED_XP_PER_MARK / 100;
 const titleMult = getTitleDropMultiplier(m.id, m.variantId);
 const luckMult = getMixtureLuckMult();
 const refineDropMult = 1 + (p.dropBonusFromRefine || 0) / 100;
-const totalDropMult = (titleMult + (luckMult - 1) + (refineDropMult - 1)) * getAwayTitleDropMultiplier(titleMult);
+const totalDropMult = (titleMult + (luckMult - 1) + (refineDropMult - 1)) * getHuntDropBonus().multiplier;
 const refineGoldMult = 1 + (p.goldBonusFromRefine || 0) / 100;
 const packBonus = getPackRewardBonus();
 const packDropMult = 1 + packBonus.drop / 100;
@@ -30133,8 +31409,9 @@ const xpBonusTotal = Math.round(((p.xpBonus || 0) + (p.xpBonusFromRefine || 0)) 
 const skillXpMult = 1 + xpBonusTotal / 100;
 const baseXpGain = m.xpReward * XP_MONSTER_MULTIPLIER * mult_;
 const xpRaw = baseXpGain * tavernXpMult * skillXpMult * greedXpMult;
-const xpGain = Math.floor(xpRaw) + (Math.random() < xpRaw % 1 ? 1 : 0);
-if (!m.fled) logCombat(`💀 ${m.name} убит! +${xpGain} опыта`, 'log-entry kill', greedN > 0 ? `💰 жадность ×${greedN}: +${greedN * GREED_XP_PER_MARK}%` : '');
+const roundedXp = Math.floor(xpRaw) + (Math.random() < xpRaw % 1 ? 1 : 0);
+const xpGain = getHuntXpAward(roundedXp, m.level);
+if (!m.fled) logCombat(`💀 ${m.name} убит! +${xpGain} опыта`, 'log-entry kill', xpGain > 0 && greedN > 0 ? `💰 жадность ×${greedN}: +${greedN * GREED_XP_PER_MARK}%` : '');
 p.xp += xpGain;
 const goldChance = m.goldChance * mult_ * titleMult;
 const goldCount = rollDropCount(goldChance);
@@ -30234,12 +31511,26 @@ if (newTitle !== oldTitle && newTitle !== 'none') {
 if (typeof titleCelebrate === 'function') titleCelebrate(newTitle, m);
 else showToast('👑', `${m.name}: новый титул!`);
 }
+return firstLootEarned;
+}
+function onMonsterDeath(deadMonster) {
+const m = deadMonster || state.battle.monster;
+const p = state.player;
+if (!m) return;
+if (m._deathProcessed) return;
+m._deathProcessed = true;
+m.hp = 0;
+monsterKitBreakBonds(m);
+if (typeof subclassOnMonsterDeath === 'function') subclassOnMonsterDeath(m);
+let firstLootEarned = false;
+if (m.summoned) logCombat(`☠ ${m.name} рассыпается.`, 'log-entry kill');
+else firstLootEarned = awardMonsterDeath(m);
 updateBattleKillsCounter(m);
 updateTopStatus();
 uiLazy('charPanel', updateCharacterPanel);
 updateInventoryFooter();
 updateSkillPointsBadge();
-if (countsAsKill) trySoulSiphon(m);
+if (!m.fled && !m.summoned) trySoulSiphon(m);
 if (typeof trySpreadRot === 'function') {
 trySpreadRot(m);
 }
@@ -30259,11 +31550,12 @@ updateBattleUI();
 return;
 }
 if (state.battle.breakthrough && breakthroughOnClear()) return;
-if (countsAsKill) vipPlayVictoryEffect();
+const ordinaryMonsters = getPackMonsters();
+if (!m.fled) vipPlayVictoryEffect();
 fallOmenOnClear();
-const deadMonsterId = m.id;
-const deadVariantId = m.variantId;
-const deadTemplateId = m.templateId || m.id;
+const huntTarget = m.summoned ? ordinaryMonsters[0] || m : m;
+const deadVariantId = huntTarget.variantId;
+const deadTemplateId = huntTarget.templateId || huntTarget.id;
 state.battle.active = false;
 state.battle.monsters = [];
 state.battle.monstersATB = 0;
@@ -30348,13 +31640,13 @@ const monsterName = document.getElementById('monster-fighter-name');
 const monsterHpBar = document.getElementById('monster-hp-bar');
 if (monsterSlot) {
 monsterSlot.classList.remove('fade-in-monster', 'fade-out-monster');
-monsterSlot.innerHTML = `<img src="${m.art}" alt="">`;
+monsterSlot.innerHTML = `<img src="${m.form?.art || m.art}" alt="">`;
 void monsterSlot.offsetWidth;
 monsterSlot.classList.add('fade-in-monster');
 }
 if (monsterName) {
 monsterName.classList.remove('dead', 'fade-in-monster');
-monsterName.textContent = m.name;
+monsterName.textContent = m.form ? `${m.name} · ${m.form.name}` : m.name;
 void monsterName.offsetWidth;
 monsterName.classList.add('fade-in-monster');
 }
@@ -30675,6 +31967,7 @@ const count = state.battle.breakthrough ? 1 : rollPackSize(template);
 const monsters = createMonsterGroup(template, variantId, count);
 if (typeof soulsOnBattleStart === 'function' && !state.battle.breakthrough) soulsOnBattleStart(monsters);
 const firstMonster = monsters[0];
+rememberMonsterEncounter(firstMonster.id);
 state.battle.active = true;
 state.battle.monsters = monsters;
 state.battle.monstersATB = 0;
@@ -30692,6 +31985,10 @@ if (wCat === 'bows')        startATB = 0.75;
 else if (wCat === 'crossbows') startATB = 1.0;
 state.battle.playerATB = startATB;
 state.battle.atbCarry = 0;
+state.battle.t5Action = null;
+state.battle.t5SwingCharges = 0;
+state.battle.t5RaidHits = 0;
+state.battle.t5SecondLifeSpent = false;
 state.battle.activeEffects.healPotionUsed = false;
 state.battle.activeEffects.steadfastSealUsed = false;
 state.battle.skillCooldowns = {};
@@ -31006,9 +32303,8 @@ return;
 }
 const p = state.player;
 const locMult = (LOCATION_PLAYER_ATB_MULT && LOCATION_PLAYER_ATB_MULT[p.currentLocation]) || 1.0;
-const webDebuff = getDebuff('player', 'web');
-const webMult = (webDebuff && webDebuff.atbMult) ? webDebuff.atbMult : 1.0;
-const playerSpeed = p.atbSpeed * 0.5 * locMult * webMult * (typeof subclassAtbMult === 'function' ? subclassAtbMult() : 1);
+const slowMult = Math.min(getDebuff('player', 'web')?.atbMult || 1, getDebuff('player', 'trip')?.atbMult || 1);
+const playerSpeed = p.atbSpeed * 0.5 * locMult * slowMult * (typeof subclassAtbMult === 'function' ? subclassAtbMult() : 1);
 const monsterSpeed = 0.7 * 0.5;
 if (!state.battle.autoBattle && state.battle.manualWait) {
 setText(document.getElementById('battle-status'), 'Ваш ход');
@@ -31031,6 +32327,7 @@ for (const attacker of readyMonsters) {
 if (!state.battle.active) break;
 if (state.player.hp <= 0) break;
 if (attacker.hp <= 0) continue;
+try {
 if (getDebuff('monster', 'paralysis', attacker.index)) {
 removeDebuff('monster', 'paralysis', attacker.index);
 addDebuff('monster', 'paraImmune', attacker.index, { turnsLeft: 2 });
@@ -31059,6 +32356,9 @@ spawnFloatDamage('fighter-monster', 0, 'block');
 continue;
 }
 monsterAttack(attacker);
+} finally {
+monsterKitTickBonds(attacker);
+}
 }
 if (state.battle.monstersATB >= 1) {
 state.battle.monstersATB = 0;
@@ -31222,6 +32522,12 @@ showToast('🧪', `Восстановлено ${shownAmount} ${resource}`);
 
 // ==== ФАЙЛ js/systems/battle-pack.js ====
 const PACK_NATURES = {
+crew: {
+id: 'crew', name: 'Стайка', paws: 1,
+weights: [100, 0, 0, 0],
+reinforceMult: 0, maxAlive: 1,
+hint: 'Вся стайка сражается как один противник.',
+},
 solo: {
 id: 'solo', name: 'Одиночка', paws: 1,
 weights: [65, 30, 5, 0],
@@ -31296,14 +32602,17 @@ function getPackTemplate() {
 const t = state.battle.packTemplate;
 return t ? ALL_HUNT_MONSTERS.find(mm => mm.id === t.id) : null;
 }
+function getPackMonsters() {
+return state.battle.monsters.filter(m => !m.summoned);
+}
 function getPackReinforceChance() {
-const b = state.battle;
 const template = getPackTemplate();
 if (!template) return 0;
 const nature = getPackNature(template);
-const alive = getAliveMonstersCount();
+const pack = getPackMonsters();
+const alive = pack.filter(m => m.hp > 0).length;
 if (alive <= 0 || alive >= nature.maxAlive) return 0;
-if ((b.monsters || []).length >= getPackMaxTotal()) return 0;
+if (pack.length >= getPackMaxTotal()) return 0;
 const mod = PACK_BUFF_MODS[getPackBuffMode()];
 const base = PACK_REINFORCE_CHANCE[alive] || 0;
 return base * nature.reinforceMult * (mod ? mod.reinforceMult : 1);
@@ -31335,7 +32644,9 @@ const b = state.battle;
 const template = getPackTemplate();
 if (!template) return;
 const nature = getPackNature(template);
-const room = Math.min(nature.maxAlive - getAliveMonstersCount(), getPackMaxTotal() - b.monsters.length);
+const pack = getPackMonsters();
+const alive = pack.filter(m => m.hp > 0).length;
+const room = Math.min(nature.maxAlive - alive, getPackMaxTotal() - pack.length);
 n = Math.min(n, room);
 if (n <= 0) {
 logCombat('🌿 Шорох стих — подмога не пришла.', 'log-entry separator');
@@ -31353,20 +32664,46 @@ b.monsters.push(m);
 added.push(m);
 }
 const name = added[0].name;
-logCombat(`🐾 Подмога: ${name}${n > 1 ? ' ×' + n : ''} вступает в бой! (стая ×${b.monsters.length})`, 'log-entry kill');
+logCombat(`🐾 Подмога: ${name}${n > 1 ? ' ×' + n : ''} вступает в бой! (стая ×${pack.length + added.length})`, 'log-entry kill');
 if (typeof soulsFlushLog === 'function') soulsFlushLog();
 packUpdateTitle();
 }
-function packUpdateTitle() {
+function packSummonMonsters(caster, skill) {
 const b = state.battle;
+const template = OUTSKIRTS_MONSTERS.find(m => m.id === skill.summonId);
+caster.kitSummonUsed = true;
+const summoned = [];
+for (let i = 0; i < skill.summon; i++) {
+const monster = buildMonsterInstance(template, caster.variantId);
+monster.index = b.monsters.length + i;
+monster.templateId = template.id;
+monster.atb = 0;
+monster.reinforcement = true;
+monster.summoned = true;
+monster.frontline = !!skill.summonFrontline;
+summoned.push(monster);
+}
+if (skill.summonFrontline) {
+b.monsters.splice(b.monsters.indexOf(caster), 0, ...summoned);
+switchMonsterUI(getCurrentMonster());
+} else {
+b.monsters.push(...summoned);
+}
+spawnFloatDamage('fighter-monster', 0, 'block', { mon: caster, text: skill.name.toUpperCase() });
+const units = skill.summonFrontline ? 'двух Плакальщиц' : 'двух скелетов-ополченцев';
+logCombat(`${skill.icon} ${caster.name} применяет «${skill.name}» и призывает ${units}.`, 'log-entry monster');
+updateBattleUI();
+}
+function packUpdateTitle() {
 const el = document.getElementById('battle-title-text');
-const first = (b.monsters || [])[0];
+const pack = getPackMonsters();
+const first = pack[0];
 if (!el || !first) return;
-const n = b.monsters.length;
+const n = pack.length;
 el.textContent = `${state.player.name} vs ${first.name}${n > 1 ? ' ×' + n : ''}`;
 }
 function getPackRewardBonus() {
-const size = (state.battle.monsters || []).length;
+const size = getPackMonsters().length;
 const extra = Math.max(0, size - 1);
 return {
 size,
@@ -31722,6 +33059,7 @@ m.templateId = t.id;
 m.atb = 0;
 m.reinforcement = true;
 b.monsters.push(m);
+rememberMonsterEncounter(m.id);
 alive++;
 }
 }
@@ -32157,6 +33495,7 @@ wolf: { size: '125%', pos: '30% 80%' },
 frog: { size: '118%', pos: '50% 100%' },
 };
 const BX_LOCATION_BG = {
+belly: 'img/locations/bone-ford.webp',
 field: 'img/locations/field.webp',
 mine:  'img/monsters/ore.webp',
 outskirts: 'img/locations/outskirts.webp',
@@ -32417,22 +33756,23 @@ BX.lurkers.push(lurk);
 changed = true;
 }
 let k = 0;
-group.forEach(m => {
+group.forEach((m, index) => {
 if (BX.cards.has(m)) return;
-bxAddEnemyCard(row, m, k++ * 0.12);
+const next = m.frontline && group.slice(index + 1).find(unit => BX.cards.get(unit)?.unit.parentNode === row);
+bxAddEnemyCard(row, m, k++ * 0.12, next ? BX.cards.get(next).unit : null);
 changed = true;
 });
 if (changed) { bxUpdateRowSize(); bxUpdatePackLabel(); }
 }
-function bxAddEnemyCard(row, m, delaySec) {
+function bxAddEnemyCard(row, m, delaySec, before = null) {
 const unit = document.createElement('div');
 unit.className = `bx-unit bx-enemy variant-${m.variantId || 'normal'} bx-spawn` + (m.reinforcement ? ' bx-reinforce' : '') +
 (m.soul ? ` bx-has-soul soul-${m.soul}` : '');
 unit.style.animationDelay = delaySec + 's';
 const id = m.templateId || m.id;
-const rewardArt = huntRewardPortrait(id, m.variantId);
-const crop = rewardArt ? null : BX_ART_CROP[id];
-const picStyle = `background-image:url('${rewardArt || m.art || ''}');` + (crop ? `background-size:${crop.size};background-position:${crop.pos};` : '');
+const rewardArt = m.form ? null : huntRewardPortrait(id, m.variantId);
+const crop = m.form || rewardArt ? null : BX_ART_CROP[id];
+const picStyle = `background-image:url('${m.form?.art || rewardArt || m.art || ''}');` + (crop ? `background-size:${crop.size};background-position:${crop.pos};` : '');
 const rewardData = rewardArt ? ` data-hunt-reward-art="${rewardArt}" data-hunt-reward-id="${id}" data-hunt-reward-variant="${m.variantId}"` : '';
 unit.innerHTML = `
     <div class="bx-card">
@@ -32442,7 +33782,7 @@ unit.innerHTML = `
       <div class="bx-atb bx-atb-mob" data-icon="☠"></div>
       <div class="debuff-bar bx-status"></div>
     </div>
-    <div class="fighter-name">${m.name}<span class="bx-lvl">ур. ${m.level || 1}</span></div>
+    <div class="fighter-name">${escapeHtml(m.form ? `${m.name} · ${m.form.name}` : m.name)}<span class="bx-lvl">ур. ${m.level || 1}</span></div>
     <div class="bx-bars">
       <div class="bar bx-bar hp">
         <div class="bx-ghost"></div>
@@ -32453,12 +33793,13 @@ unit.innerHTML = `
     </div>`;
 unit.addEventListener('click', () => { if (typeof manualSelectTarget === 'function') manualSelectTarget(m.index); });
 const deck = BX.deck;
-row.insertBefore(unit, deck && deck.parentNode === row ? deck : null);
+row.insertBefore(unit, before || (deck && deck.parentNode === row ? deck : null));
 setTimeout(() => unit.classList.remove('bx-spawn', 'bx-reinforce'), 500 + delaySec * 1000 + (m.reinforcement ? 700 : 0));
 BX.cards.set(m, {
 unit,
 card: unit.querySelector('.bx-card'),
 pic: unit.querySelector('.bx-pic'),
+form: m.form,
 fill: unit.querySelector('.bar-fill'),
 ghost: unit.querySelector('.bx-ghost'),
 text: unit.querySelector('.bar-text'),
@@ -32555,6 +33896,16 @@ if (group.length) bxSyncPack(group);
 else if (BX.lurkers && BX.lurkers.length) { BX.lurkers.forEach(l => l.remove()); BX.lurkers = []; }
 const cur = (typeof getCurrentMonster === 'function') ? getCurrentMonster() : null;
 BX.cards.forEach((c, m) => {
+if (m.form && c.form !== m.form) {
+c.form = m.form;
+delete c.pic.dataset.huntRewardArt;
+delete c.pic.dataset.huntRewardId;
+delete c.pic.dataset.huntRewardVariant;
+c.pic.style.backgroundImage = `url('${m.form.art}')`;
+c.pic.style.backgroundSize = '';
+c.pic.style.backgroundPosition = '';
+c.unit.querySelector('.fighter-name').firstChild.textContent = `${m.name} · ${m.form.name}`;
+}
 const pct = m.maxHp > 0 ? Math.max(0, m.hp / m.maxHp * 100) : 0;
 setBarWidth(c.fill, pct);
 setBarWidth(c.ghost, pct);
@@ -33491,7 +34842,7 @@ function updatePeekBar() {
     try { return origDeath.apply(this, arguments); }
     finally {
       BSESS.collecting = wasCollecting;
-      BSESS.kills++;
+      if (!m.summoned) BSESS.kills++;
       BSESS.xp   += Math.max(0, bsessTotalXp() - xpBefore);
       BSESS.gold += Math.max(0, state.player.gold - goldBefore);
       bsessUpdateBag();
@@ -33848,7 +35199,7 @@ __expPace.store = store;
 __expPace.t = now;
 }
 function expPaceKill(m) {
-if (!m || m.fled || !state.player.classId || !expCurrentHuntKey()) return;
+if (!m || m.fled || m.summoned || !state.player.classId || !expCurrentHuntKey()) return;
 expPaceStamp();
 const key = expPaceKey(m.templateId || m.id, m.variantId);
 expPaceEntry(key, __expPace.effects).k += 1;
@@ -33905,7 +35256,8 @@ function expEstimate(template, variantId, kills) {
 const p = state.player;
 const inst = buildMonsterInstance(template, variantId);
 const xpBonus = (p.xpBonus || 0) + (p.xpBonusFromRefine || 0);
-const xp = kills * inst.xpReward * XP_MONSTER_MULTIPLIER * mult() * (1 + xpBonus / 100);
+const xpRaw = kills * inst.xpReward * XP_MONSTER_MULTIPLIER * mult() * (1 + xpBonus / 100);
+const xp = getHuntXpAward(xpRaw, inst.level);
 const titleMult = getTitleDropMultiplier(template.id, variantId);
 const goldAvg = (inst.goldMin + inst.goldMax) / 2 * (1 + (p.goldBonusFromRefine || 0) / 100) * mult();
 const gold = kills * inst.goldChance * mult() * titleMult / 100 * goldAvg;
@@ -34126,7 +35478,7 @@ const inst = buildMonsterInstance(template, variantId);
 const m = mult();
 const titleMult = getTitleDropMultiplier(template.id, variantId);
 const dropMult = 1 + (titleMult - 1) + (p.dropBonusFromRefine || 0) / 100;
-const awayTitleMult = getAwayTitleDropMultiplier(titleMult);
+const huntDropMult = getHuntDropBonus().multiplier;
 const goldMult = m * (1 + (p.goldBonusFromRefine || 0) / 100);
 const xpBonus = (p.xpBonus || 0) + (p.xpBonusFromRefine || 0);
 const xpRaw = kills * inst.xpReward * XP_MONSTER_MULTIPLIER * m * (1 + xpBonus / 100);
@@ -34149,7 +35501,7 @@ gold += g;
 const dm = (luck && k < luck.kills) ? dropMult + luck.value / 100 : dropMult;
 inst.drops.forEach(d => {
 if (d.soulGem) return;
-const n = rollDropCount(d.chance * m * dm * awayTitleMult);
+const n = rollDropCount(d.chance * m * dm * huntDropMult);
 for (let i = 0; i < n; i++) {
 if (EXP_RARITY_TYPES.includes(d.type)) {
 if (cap > 0 && copies(d.name) >= cap) continue;
@@ -34163,7 +35515,7 @@ expPoolAdd(items, { ...d }, 1);
 }
 });
 }
-return { xp: Math.floor(xpRaw), gold, items };
+return { xp: getHuntXpAward(Math.floor(xpRaw), inst.level), gold, items };
 }
 function expIsAway() { return !!(state.player && state.player.expedition); }
 function openExpeditionDialog(loc) {
@@ -34419,9 +35771,9 @@ expOverlay(`
       <button type="button" class="exp-btn" onclick="expResolve(true)">Не ждать</button>
     </div>
   `, 'exp-away');
-expTickAway();
 clearInterval(__expAwayTimer);
 __expAwayTimer = setInterval(expTickAway, 1000);
+expTickAway();
 }
 function expTickAway() {
 const exp = state.player.expedition;
@@ -34431,7 +35783,7 @@ const el = document.getElementById('exp-away-left');
 const fill = document.getElementById('exp-away-fill');
 if (el) el.textContent = left > 0 ? `Вернётся через ${expFormatLeft(left)}` : 'Возвращается…';
 if (fill) fill.style.width = (100 - left / Math.max(1, expReturnMs(exp)) * 100).toFixed(2) + '%';
-if (left <= 0) { clearInterval(__expAwayTimer); __expAwayTimer = null; expResolve(false); }
+if (left <= 0 && !__expResolving) { clearInterval(__expAwayTimer); __expAwayTimer = null; expResolve(false); }
 }
 function expToCharacterSelect() {
 saveCurrentSlot();
@@ -34485,10 +35837,12 @@ async function expResolve(early) {
 const p = state.player;
 const exp = p.expedition;
 if (!exp || __expResolving) return;
+const slot = state.activeSlotIndex;
 __expResolving = true;
 try {
 clearInterval(__expAwayTimer); __expAwayTimer = null;
 const srv = await expServerNow();
+if (slot !== state.activeSlotIndex || p.expedition !== exp) return;
 const elapsed = expElapsedMs(exp, srv);
 const duration = expDurationMs(exp);
 const returnMs = expReturnMs(exp);
@@ -34632,6 +35986,7 @@ const firstOk = opts.find(o => o.ok);
 const prev = __expDialog;
 __expDialog = {
 loc,
+slot: state.activeSlotIndex,
 key: (prev && opts.some(o => o.ok && o.key === prev.key)) ? prev.key : (firstOk ? firstOk.key : null),
 hours: prev ? prev.hours : 4,
 take: {}, buy: prev ? prev.buy !== false : true,
@@ -34694,7 +36049,7 @@ showToast('🏦', left ? `На склад: ${moved}, не влезло: ${left}`
 if (pool.length) expShowReport(__expLastReport); else expCloseReport();
 }
 function expRenderMapButtons() {
-['field', 'mine', 'outskirts'].forEach(loc => {
+['field', 'mine', 'outskirts', 'belly'].forEach(loc => {
 const card = document.querySelector(`.map-card[data-loc="${loc}"]`);
 if (!card) return;
 let box = card.querySelector('.map-exp');
@@ -34952,8 +36307,9 @@ switchTab('hunt');
 renderMonsters();
 window.scrollTo(0, 0);
 saveCurrentSlot();
-logCombat('🏰 Ильград открыт. Максимальный уровень теперь 30.', 'log-entry levelup');
-showToast('🏰', 'Ильград открыт · уровень до 30');
+const maxLevel = getMaxPlayerLevel();
+logCombat(`🏰 Ильград открыт. Максимальный уровень теперь ${maxLevel}.`, 'log-entry levelup');
+showToast('🏰', `Ильград открыт · уровень до ${maxLevel}`);
 }
 function fallResume() {
 if (state.player.fallStage) fallRun();

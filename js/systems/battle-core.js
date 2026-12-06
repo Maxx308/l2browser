@@ -64,6 +64,7 @@ function startBattle(template, variantId) {
   const monsters = createMonsterGroup(template, variantId, count);
   if (typeof soulsOnBattleStart === 'function' && !state.battle.breakthrough) soulsOnBattleStart(monsters);   // v0.33: душа самоцвета
   const firstMonster = monsters[0];
+  rememberMonsterEncounter(firstMonster.id);
 
   state.battle.active = true;
   state.battle.monsters = monsters;      // ← массив
@@ -85,6 +86,10 @@ function startBattle(template, variantId) {
 
   state.battle.playerATB = startATB;
   state.battle.atbCarry = 0;             // v0.23: перебор шкалы от Скорости молнии
+  state.battle.t5Action = null;
+  state.battle.t5SwingCharges = 0;
+  state.battle.t5RaidHits = 0;
+  state.battle.t5SecondLifeSpent = false;
 
   state.battle.activeEffects.healPotionUsed = false;
   state.battle.activeEffects.steadfastSealUsed = false;

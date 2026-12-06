@@ -23,6 +23,17 @@ function doPlayerTurn(action) {
   b.playerATB = b.atbCarry || 0;
   b.atbCarry = 0;
 
+  for (const id of ['trip', 'knightChallenge']) {
+    const debuff = getDebuff('player', id);
+    if (!debuff) continue;
+    debuff.turnsLeft--;
+    if (debuff.turnsLeft <= 0) removeDebuff('player', id);
+    else renderDebuffBar('player');
+  }
+  for (const ally of alliesList()) {
+    if (ally.knightChallenge && --ally.knightChallenge.turnsLeft <= 0) delete ally.knightChallenge;
+  }
+
   // v0.23: перезарядка Скорости молнии — считается ходами героя
   const lsCd = getDebuff('player', 'lsCooldown');
   if (lsCd) {
@@ -70,6 +81,11 @@ function doPlayerTurn(action) {
   }
 
   if (b.active && getDebuff('player', 'poison') && p.hp > 0) applyPoisonTick();
+  const weakness = getDebuff('player', 'lichWeakness');
+  if (weakness) {
+    if (--weakness.turnsLeft <= 0) removeDebuff('player', 'lichWeakness');
+    else renderDebuffBar('player');
+  }
   updateBattleUI();
 }
 
@@ -120,7 +136,7 @@ function manualSkillCheck(id) {
   const data = getSkillData(id);
   if (!data) return { ok: false, why: 'нет данных' };
   const freeCast = (id === 'fireball' || id === 'iceArrow') && getDebuff('player', 'resonance');
-  if (p.mp < data.mpCost && !freeCast) return { ok: false, why: 'мало маны' };
+  if (p.mp < battleSkillManaCost(skill, data, true) && !freeCast) return { ok: false, why: 'мало маны' };
   if (skill.aoe && typeof canUseAoeNow === 'function' && !canUseAoeNow(skill)) {
     return { ok: false, why: skill.aoe.kind === 'rune' ? 'руна уже стоит' : 'мало врагов' };
   }
@@ -231,7 +247,8 @@ function renderManualPanel(force) {
     const s = SKILLS[id];
     const data = getSkillData(id);
     const cd = c.cd ? `<span class="bxm-cd">${Math.ceil(c.cd)}</span>` : '';
-    const mp = data && data.mpCost ? `<span class="bxm-mp">${data.mpCost}</span>` : '';
+    const cost = data ? battleSkillManaCost(s, data, true) : 0;
+    const mp = cost ? `<span class="bxm-mp">${cost}</span>` : '';
     const showReason = id === 'scSummon' && c.blockedBySkill;
     const label = showReason ? `<span class="bxm-nm">${c.why}</span>` : `<span class="bxm-nm">${s.name}</span>${cd}${mp}`;
     const btn = mk('bxm-skill' + (c.ok ? '' : ' bxm-off') + (showReason ? ' bxm-summon-blocked' : ''), `<span class="bxm-ic">${s.icon || '✦'}</span>${label}`,

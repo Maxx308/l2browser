@@ -14,7 +14,7 @@ const SKILL_BRIEFS = {
   discharge: 'Бьёт молнией и сбивает шкалу хода врагов на {atbReduction}%.',
   stormLegacy: 'Отвечает молнией на удары врага.',
   lightningSpeed: 'Уворот заполняет {value}% шкалы хода и заряжает Разряд.',
-  chainMind: 'Атака с шансом {chance}% приближает повторное применение навыка на 1 ход.',
+  chainMind: 'Разряд и Цепная молния с шансом {chance}% сокращают свою перезарядку на 1 ход.',
   orcRage: 'Сильный удар. Нужно от 50% здоровья. Если враг выжил, теряете {recoilPercent}% запаса здоровья.',
   spiritWrath: 'Бьёт магией Смерти. Нужно от 50% здоровья. Если враг выжил, теряете {recoilPercent}% запаса здоровья.',
   orcBlood: '+{healthRegen} здоровья в секунду в бою.',
@@ -332,7 +332,7 @@ function getSkillBrief(skill, rank, withMana = true, subclassId = state.player.s
   rank = Math.min(rank, skill.maxLevel);
   const data = skill.levels[rank - 1];
   const text = SUBCLASS_SKILL_BRIEFS[subclassId]?.[skill.id] || SKILL_BRIEFS[skill.id] || 'Подробности в Энциклопедии.';
-  const effect = text.replace(/\{(\w+)\}/g, (_, field) => {
+  let effect = text.replace(/\{(\w+)\}/g, (_, field) => {
     if (field === 'fireDamage') return formatSkillDamageRange(p.mAtk, data.multiplier, getElementDamageBonus('fire'));
     if (field === 'iceDamage') return formatSkillDamageRange(p.mAtk, data.multiplier, getElementDamageBonus('ice'));
     if (field === 'weaponDamage') return formatSkillDamageRange(p.pAtk, data.multiplier);
@@ -340,6 +340,9 @@ function getSkillBrief(skill, rank, withMana = true, subclassId = state.player.s
     if (field === 'healthRegen') return SKILL_TEXT_NUMBER.format(skill.getRegen(rank, p.maxHp));
     return SKILL_TEXT_NUMBER.format(data[field]);
   });
+  if (skill.id === 'stormLegacy' && data.bonusDamage) effect += ` Урон ответной молнии +${data.bonusDamage}.`;
+  if (skill.id === 'chainMind' && data.extraChance) effect += ` Шанс снять ещё 1 ход — ${data.extraChance}%.`;
+  if (data.thirdRollChance) effect += ` Шанс третьего броска — ${data.thirdRollChance}%.`;
   if (!withMana) return effect;
   if (skill.id === 'tpRadiance') return `${effect} ${SKILL_TEXT_NUMBER.format(data.mp)} маны за ход.`;
   if (data.mpCost > 0) return `${effect} ${data.mpCost} маны.`;

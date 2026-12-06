@@ -180,6 +180,7 @@ function getMonsterLevelRange(loc) {
   if (loc === 'field') arr = MONSTERS;
   else if (loc === 'mine') arr = MINE_MONSTERS;
   else if (loc === 'outskirts') arr = OUTSKIRTS_MONSTERS;
+  else if (loc === 'belly') arr = BELLY_MONSTERS;
   else return null;
 
   if (!arr || arr.length === 0) return null;
@@ -197,7 +198,7 @@ function getMonsterLevelRange(loc) {
 // Обновляет блоки .map-meta на всех карточках.
 // v0.31: время пешком переехало на кнопку «🚶 Пешком» (updateMapTravelButton в tabs.js).
 function updateMapMeta() {
-  ['field', 'town', 'mine', 'ilgrad', 'outskirts'].forEach(loc => {
+  ['field', 'town', 'mine', 'ilgrad', 'outskirts', 'belly'].forEach(loc => {
     const el = document.getElementById('map-meta-' + loc);
     if (!el) return;
 

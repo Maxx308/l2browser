@@ -116,7 +116,7 @@ function humanCycleOnKill(fromId) {
 
 // ---- МЕЧИ: парирование физического удара ----
 // Возвращает true, если удар отбит.
-function tryWeaponParry(attacker) {
+function tryWeaponParry(attacker, hideFloat = false) {
   if (!attacker || attacker.attackType === 'magic') return false;
   const cat = getWarriorWeaponCategory();
   const t = cat ? getEquippedWeaponTraits() : {};   // v0.24: с бонусом тира 3
@@ -128,7 +128,7 @@ function tryWeaponParry(attacker) {
   if (offT.parryChance) chance += getTraitChance(offT.parryChance, offCat) * DUAL_WIELD_TRAIT_MULT;
   if (!chance) return false;
   if (Math.random() * 100 >= chance) return false;
-  spawnFloatDamage('fighter-player', 0, 'block', { text: 'ПАРИР' });
+  if (!hideFloat) spawnFloatDamage('fighter-player', 0, 'block', { text: 'ПАРИР' });
   logCombat(`⚔ Парирование! ${state.player.name} отбивает удар ${attacker.name}.`, 'log-entry block');
   return true;
 }

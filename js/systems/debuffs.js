@@ -32,6 +32,33 @@
 
 // Описание всех типов дебаффов.
 const DEBUFF_DEFS = {
+  t5Thorns: {
+    icon: '🌵',
+    name: 'Застрявшие шипы',
+    cssClass: 'debuff-wound',
+    untilBattleEnd: true,
+    displayCount: d => d.stacks,
+    tooltip: d => 'Застрявшие шипы · +' + d.stacks * 50 + '% к следующей отдаче шипов.',
+  },
+  lichWeakness: {
+    icon: '☾',
+    name: 'Проклятие слабости',
+    cssClass: 'debuff-wound',
+    tooltip: (d) => `Проклятие слабости · −${d.cutPct}% наносимого урона · осталось ${d.turnsLeft} ход.`,
+  },
+  lichBonds: {
+    icon: '⛓',
+    name: 'Узы смерти',
+    cssClass: 'debuff-rune',
+    displayCount: (d) => Math.max(...Object.values(d.bonds).map(bond => bond.turnsLeft)),
+    tooltip: () => 'Узы смерти · +15% наносимого и −10% получаемого урона.',
+  },
+  knightChallenge: {
+    icon: '⚔',
+    name: 'Круговой вызов',
+    cssClass: 'debuff-wound',
+    tooltip: (d) => `Круговой вызов · +${d.bonusPct}% получаемого урона · осталось ${d.turnsLeft} ход.`,
+  },
   burn: {
     icon: '🔥',
     name: 'Горение',
@@ -178,6 +205,12 @@ const DEBUFF_DEFS = {
   },
 
   // ---- v0.12: ПАУТИНА (Шелкопряд) ----
+  trip: {
+    icon: '🦶',
+    name: 'Подсечка',
+    cssClass: 'debuff-web',
+    tooltip: (d) => `Подсечка · −${Math.round((1 - d.atbMult) * 100)}% скорость ATB · осталось ${d.turnsLeft} ход.`,
+  },
   web: {
     icon: '🕸',
     name: 'Паутина',
@@ -208,6 +241,33 @@ function resolveMonsterIndex(index) {
 //          если не передан — берётся текущий.
 //  data:   { turnsLeft, stacks?, damage?, level?, evasionReduction?, type?, atbMult? }
 // --------------------------------------------------------
+
+// Числовая сила боевых усилений, которые получает герой. Длительность и количество зарядов сохраняются.
+const T5_BUFF_FIELDS = {
+  holdLine: ['cut'], evade: ['atb'], seal: ['pct'], blessing: ['cut', 'regen'], lastStand: ['cut'],
+  trance: ['mult', 'heal'], frenzy: ['atb', 'dmg'], ancestor: ['pct'], warpaint: ['dmg', 'cut'],
+  bark: ['cut'], lifeEdge: ['pct'], rooting: ['share'], wind: ['atb'], grove: ['regen', 'heal', 'dmg'],
+  stormArmor: ['pct', 'cut'], shadowStep: ['dmg'], double: ['pct'], stormFront: ['pct'], haste: ['atb'],
+  closeArmor: ['mult'], bellows: ['cut', 'dmg'], runeGuard: ['cut'],
+  runeStone: ['pct'], runePower: ['pct'], runeLife: ['regen'],
+};
+
+function t5PlayerBuff(id, data) {
+  const fields = T5_BUFF_FIELDS[id];
+  if (!fields) return data;
+  const action = state.battle.t5Action;
+  if (action?.skill) action.support = true;
+  const strength = state.player.t5SetEffects?.combatBuffPct;
+  if (!strength) return data;
+  const scaled = { ...data };
+  for (const key of fields) {
+    if (!Number.isFinite(scaled[key])) continue;
+    const base = key === 'mult' ? 1 : 0;
+    scaled[key] = base + (scaled[key] - base) * (1 + strength / 100);
+  }
+  return scaled;
+}
+
 function addDebuff(target, id, index, data) {
   // Обратная совместимость: если 3-й аргумент — объект,
   // значит index не передан. Сдвигаем.
@@ -222,7 +282,7 @@ function addDebuff(target, id, index, data) {
 
   if (target === 'player') {
     if (id === 'stun' && typeof subclassPlayerUnmovable === 'function' && subclassPlayerUnmovable()) return;   // v0.38: Несдвигаемый (Стальная стена)
-    state.battle.debuffs.player[id] = { ...data };
+    state.battle.debuffs.player[id] = { ...t5PlayerBuff(id, data) };
     renderDebuffBar('player');
     return;
   }
@@ -305,7 +365,7 @@ function tickDebuffs(target, index) {
   const list = state.battle.debuffs.monsters[idx];
   Object.keys(list).forEach(id => {
     const d = list[id];
-    if (!d) return;
+    if (!d || DEBUFF_DEFS[id]?.untilBattleEnd) return;
     d.turnsLeft = (d.turnsLeft || 0) - 1;
     if (d.turnsLeft <= 0) delete list[id];
   });

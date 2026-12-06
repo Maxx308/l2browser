@@ -50,6 +50,87 @@ function applySkillRecoil(skill, killed) {
   return false;
 }
 
+
+function t5OverloadsSkill(skill, data) {
+  const p = state.player;
+  if (!p.t5SetEffects?.overload || !p.maxMp || p.mp < p.maxMp * 0.5 || !data.mpCost || skill.isHeal) return false;
+  const isSpell = skill.classId === 'mage' || ((skill.id === 'discharge' || skill.subclassId) && isMage());
+  const kind = skill.aoe?.kind;
+  return isSpell && kind !== 'pestilence' && (data.multiplier > 0 || data.mult > 0 || kind === 'volley');
+}
+
+function battleSkillManaCost(skill, data, preview = false) {
+  const overload = t5OverloadsSkill(skill, data);
+  if (preview && !overload) return data.mpCost;
+  const cost = typeof subclassMpCost === 'function' ? subclassMpCost(skill, data.mpCost, preview) : data.mpCost;
+  return cost * (overload ? 3 : 1);
+}
+
+function beginT5Action(target, skill, data) {
+  const e = state.player.t5SetEffects;
+  if (!e || !(e.overload || e.autoDamage || e.raidInterval || e.swingChargePct || e.dualTemperPct || e.prayerAtbPct)) return;
+  const b = state.battle;
+  b.t5Action = { target, skill, effects: e, overload: skill ? t5OverloadsSkill(skill, data) : false };
+  if (!skill && e.swingChargePct) b.t5SwingCharges = Math.min(2, (b.t5SwingCharges || 0) + 1);
+}
+
+function applyT5HitDamage(target, damage, magic) {
+  const b = state.battle;
+  const action = b.t5Action;
+  if (!action || damage <= 0 || target.hp <= 0) return damage;
+  const p = state.player;
+  const e = action.effects;
+  if (magic) {
+    action.magicHit = true;
+    if (action.overload) damage = Math.floor(damage * 1.5);
+  } else {
+    action.physicalHit = true;
+    if (action.skill && e.swingChargePct) {
+      if (action.swingPct === undefined) {
+        action.swingPct = (b.t5SwingCharges || 0) * e.swingChargePct;
+        b.t5SwingCharges = 0;
+      }
+      damage = Math.floor(damage * (1 + action.swingPct / 100));
+    } else if (!action.skill) {
+      damage += e.autoDamage || 0;
+    }
+  }
+  if (e.dualTemperPct && target === action.target && !action.dualUsed) {
+    action.dualUsed = true;
+    damage += Math.floor(Math.min(p.pAtk || 0, p.mAtk || 0) * e.dualTemperPct / 100);
+  }
+  return damage;
+}
+
+function finishT5Action() {
+  const b = state.battle;
+  const action = b.t5Action;
+  b.t5Action = null;
+  const p = state.player;
+  if (!action || !b.active || p.hp <= 0) return;
+  const e = action.effects;
+  if (e.prayerAtbPct && action.support && !action.physicalHit && !action.magicHit && !action.skill?.freeTurn) {
+    b.playerATB = Math.min(1, (b.playerATB || 0) + e.prayerAtbPct / 100);
+    logCombat('✦ Боевая молитва восстанавливает ' + e.prayerAtbPct + '% шкалы хода.', 'log-entry player-skill');
+    updateBattleUI();
+  }
+  if (!e.raidInterval || !action.physicalHit) return;
+  b.t5RaidHits = (b.t5RaidHits || 0) + 1;
+  if (b.t5RaidHits < e.raidInterval) return;
+  b.t5RaidHits = 0;
+  const target = action.target;
+  if (!target || target.hp <= 0) return;
+  const weapon = p.equipment.weapon;
+  const category = weapon ? getWeaponCategory(weapon.name) : null;
+  const weaponMult = 1 + (category ? getWeaponDamageBonus(category) : 0) / 100;
+  const raw = Math.max(1, p.pAtk + (p.offhandPAtk || 0) - (target.pDef || 0));
+  const ordinary = raw * weaponMult * getMixtureAtkMult() + (e.autoDamage || 0);
+  const damage = Math.max(1, Math.floor(monsterTagDmg(target, Math.floor(ordinary), heroPhysKinds(category)) * 0.75));
+  const hit = aoeApply([{ m: target, miss: false, dmg: damage, type: 'dmg', fx: 'slash' }]);
+  logCombat('⚔ Быстрый натиск наносит ' + hit.total + ' урона.', 'log-entry player-skill');
+  updateBattleUI();
+}
+
 function tryUseActiveSkill() {
   // v0.20: в ручном режиме навык выбирает игрок (null — «просто атака»)
   if (typeof manualPickedSkill === 'function') {
@@ -78,7 +159,7 @@ function tryUseActiveSkill() {
     if (!data) continue;
     // v0.19.1: Стихийный резонанс — Шар / Ледяная стрела без маны
     const freeCast = (skillId === 'fireball' || skillId === 'iceArrow') && getDebuff('player', 'resonance');
-    if (p.mp < data.mpCost && !freeCast) continue;
+    if (p.mp < battleSkillManaCost(skill, data, true) && !freeCast) continue;
 
     // ---- v0.19: массовые — только если врагов хватает (и руна ещё не висит) ----
     if (skill.aoe && typeof canUseAoeNow === 'function' && !canUseAoeNow(skill)) continue;
