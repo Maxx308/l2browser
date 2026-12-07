@@ -265,6 +265,10 @@
 }
 .refine-stats-row .label { color: var(--text-dim); }
 .refine-stats-row .value { color: var(--gold-bright); font-weight: 700; }
+.refine-jewelry-skills { display: grid; gap: calc(6 * var(--u)); }
+.refine-jewelry-skill { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: calc(6 * var(--u)); }
+.refine-jewelry-skill .label { color: var(--text-dim); }
+.refine-jewelry-skill .value { color: var(--gold-bright); }
 
 .refine-bonus-title {
   font-family: 'Cinzel', serif;

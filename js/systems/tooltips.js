@@ -255,6 +255,11 @@ function showItemTooltip(e, item) {
       `<br><span style="opacity:.75;">2 / 3 / 4 / 5 вещей: +${steps[2]} / +${steps[3]} / +${steps[4]} / +${steps[5]}</span></div>`);
   }
 
+  for (const level of Object.values(T5_JEWELRY_SKILL_MILESTONES)) {
+    const bonus = getJewelrySkillMilestone(item, level);
+    if (bonus) lines.push(`<div class="tt-line stat">${(item.refineLevel || 0) >= level ? '✓ ' : ''}+${level} · ${bonus.label}</div>`);
+  }
+
   // ---- СЕТЫ ----
   if (item.setId && SETS[item.setId]) {
     const set = SETS[item.setId];
@@ -300,9 +305,11 @@ function showItemTooltip(e, item) {
 // ---------- ТУЛТИП НАВЫКА ----------
 function showSkillTooltip(e, skill) {
   const tt = document.getElementById('item-tooltip');
-  const lvl = Math.max(1, getSkillLevel(skill.id));
+  const learned = getSkillLevel(skill.id);
+  const lvl = Math.max(1, getEffectiveSkillLevel(skill.id));
+  const rank = learned && lvl > learned ? `${learned}/${skill.maxLevel} → ${lvl} с бижутерией` : `${lvl}/${skill.maxLevel}`;
   let lines = `<div class="tt-name">${skill.name}</div>`;
-  lines += `<div class="tt-line stat">${getSkillTypeLabel(skill)} · Ур. ${lvl}/${skill.maxLevel}</div>`;
+  lines += `<div class="tt-line stat">${getSkillTypeLabel(skill)} · Ур. ${rank}</div>`;
   lines += `<div class="tt-line effect">${getSkillBrief(skill, lvl)}</div>`;
   tt.innerHTML = lines;
   tt.style.display = 'block';

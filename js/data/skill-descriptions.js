@@ -329,8 +329,7 @@ function formatSkillDamageRange(attack, multiplier, elementBonus = 0) {
 
 function getSkillBrief(skill, rank, withMana = true, subclassId = state.player.subclass) {
   const p = state.player;
-  rank = Math.min(rank, skill.maxLevel);
-  const data = skill.levels[rank - 1];
+  const data = getSkillRankData(skill, rank) || skill.levels[skill.maxLevel - 1];
   const text = SUBCLASS_SKILL_BRIEFS[subclassId]?.[skill.id] || SKILL_BRIEFS[skill.id] || 'Подробности в Энциклопедии.';
   let effect = text.replace(/\{(\w+)\}/g, (_, field) => {
     if (field === 'fireDamage') return formatSkillDamageRange(p.mAtk, data.multiplier, getElementDamageBonus('fire'));

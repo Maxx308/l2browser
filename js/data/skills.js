@@ -105,7 +105,7 @@ const SKILLS = {
       { mpRegenInBattle: 1.38 }, { mpRegenInBattle: 1.5 },
       { mpRegenInBattle: 1.63 },
     ],
-    getRegen: (lvl, maxMp) => getScaledBattleRegen(SKILLS.manaRegen.levels[lvl - 1].mpRegenInBattle, maxMp, 850, 2.5),
+    getRegen: (lvl, maxMp) => getScaledBattleRegen(getSkillRankData(SKILLS.manaRegen, lvl).mpRegenInBattle, maxMp, 850, 2.5),
     getDesc: (lvl) => {
       const bonus = SKILL_REGEN_FORMAT.format(SKILLS.manaRegen.getRegen(lvl, state.player.maxMp));
       return `Открывает базовый реген маны в бою и даёт <span class="val">+${bonus} MP/сек</span>. Бонус растёт вместе с максимальной маной.`;
@@ -336,7 +336,7 @@ const SKILLS = {
       { hpRegenInBattle: 1.52 }, { hpRegenInBattle: 1.7 },
       { hpRegenInBattle: 1.88 },
     ],
-    getRegen: (lvl, maxHp) => getScaledBattleRegen(SKILLS.orcBlood.levels[lvl - 1].hpRegenInBattle, maxHp, 500, 4),
+    getRegen: (lvl, maxHp) => getScaledBattleRegen(getSkillRankData(SKILLS.orcBlood, lvl).hpRegenInBattle, maxHp, 500, 4),
     getDesc: (lvl) => {
       const bonus = SKILL_REGEN_FORMAT.format(SKILLS.orcBlood.getRegen(lvl, state.player.maxHp));
       return `Восстанавливает <span class="val">${bonus} HP/сек</span> в бою. Бонус растёт вместе с максимальным здоровьем.`;

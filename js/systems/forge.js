@@ -470,6 +470,7 @@ function buildGearRecipeCard(r, category, matsHtml, actionHtml) {
 
   // Подробности — по «ⓘ»
   const details = [];
+  if (r.rollJewelrySkills) details.push('При ковке выпадают случайный активный навык для +15 и пассивный для +25. Каждый получает +1 ранг при надетом украшении.');
   if (isTwoHandGripWeapon(res)) details.push(`Хват: +${TWO_HAND_GRIP_SKILL_BONUS}% к урону навыков, уворот −${TWO_HAND_EVASION_PENALTY}. Щит не надеть.`);
   else if (res.type === 'weapon' && res.twoHanded) details.push('Двуручное: щит не надеть.');
   if (res.type === 'shield') details.push(`Стойка: −${SHIELD_STANCE_DAMAGE_CUT}% входящего урона, уворот −${SHIELD_EVASION_PENALTY}.`);
@@ -709,6 +710,7 @@ function canAddItemToInventory(resType, resName) {
 function craftItem(category, recipeId) {
   const recipe = RECIPES[category].find(r => r.id === recipeId);
   if (!recipe || !canCraft(recipe)) return;
+  if (recipe.rollJewelrySkills && !ilgradOpen()) return;
 
   const res = recipe.result;
   const price = recipe.price || 0;
@@ -774,6 +776,12 @@ function craftItem(category, recipeId) {
 
   if (hasRarity && res.stats?.[getCraftQualityStat(res)] > 0) {
     drop.craftQuality = Math.floor(Math.random() * (MAX_CRAFT_QUALITY + 1));
+  }
+  if (recipe.rollJewelrySkills) {
+    drop.jewelrySkills = {
+      active: rollJewelrySkill(getJewelrySkillPool(state.player, 'active')),
+      passive: rollJewelrySkill(getJewelrySkillPool(state.player, 'passive')),
+    };
   }
 
   // ---- Иконка ----

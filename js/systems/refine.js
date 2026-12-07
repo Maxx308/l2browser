@@ -37,6 +37,7 @@
 // История подгонок в текущей сессии (без сохранения).
 let __refineHistory = [];
 let __refineSelectedSlot = null;  // ключ слота: weapon, armorTop, ring1 и т.д.
+const JEWELRY_SKILL_REROLL_PRICE = 1000000;
 
 // --------------------------------------------------------
 //  ЛОГИКА (без UI)
@@ -164,6 +165,8 @@ function resetRefineItem(item) {
 function getMilestonePreviewText(item, idx) {
   const t = item.type;
   if (t !== 'ring' && t !== 'earring' && t !== 'necklace') return `Гарантированный +${idx}`;
+  const skillBonus = getJewelrySkillMilestone(item, idx * 5);
+  if (skillBonus) return skillBonus.label;
   const v = getJewelryMilestoneValues(item);
   if (t === 'necklace') return `+${v.necklace}% опыта`;
   if (t === 'ring') return `+${v.ring}% мастерства`;
@@ -451,9 +454,60 @@ function renderRefinePreview() {
     </div>
 
     ${isMax ? '' : renderRefineStrikes(item, !!batch)}
+    ${renderRefineJewelrySkills(item, !!batch)}
 
     ${bonusHtml}
   `;
+}
+
+function renderRefineJewelrySkills(item, busy) {
+  if (!item.jewelrySkills) return '';
+  const player = state.player;
+  const price = JEWELRY_SKILL_REROLL_PRICE.toLocaleString('ru-RU');
+  const rows = Object.entries(T5_JEWELRY_SKILL_MILESTONES).flatMap(([type, level]) => {
+    const bonus = getJewelrySkillMilestone(item, level);
+    if (!bonus) return [];
+    const unlocked = (item.refineLevel || 0) >= level;
+    const canReroll = unlocked && !busy && player.gold >= JEWELRY_SKILL_REROLL_PRICE &&
+      getJewelrySkillPool(player, type, item.jewelrySkills[type]).length > 0;
+    return [`<div class="refine-jewelry-skill">
+      <span class="${unlocked ? 'value' : 'label'}">+${level} · ${bonus.label}</span>
+      <button type="button" class="btn" data-jewelry-reroll="${type}" onclick="rerollRefineJewelrySkill('${type}')"
+        aria-label="Перебросить навык +${level} за ${price} Оболов" ${canReroll ? '' : 'disabled'}>Перебросить · ${price} 🪙</button>
+    </div>`];
+  });
+  return rows.length ? `<div class="refine-jewelry-skills">${rows.join('')}</div>` : '';
+}
+
+function rerollRefineJewelrySkill(type) {
+  const player = state.player;
+  const item = player.equipment[__refineSelectedSlot];
+  const level = T5_JEWELRY_SKILL_MILESTONES[type];
+  const milestone = getJewelrySkillMilestone(item, level);
+  if (!milestone || (item.refineLevel || 0) < level || __refineBatch) return;
+  if (player.gold < JEWELRY_SKILL_REROLL_PRICE) {
+    showToast('🪙', 'Мало Оболов');
+    return;
+  }
+
+  const oldSkill = item.jewelrySkills[type];
+  const pool = getJewelrySkillPool(player, type, oldSkill);
+  if (!pool.length) return;
+  const price = JEWELRY_SKILL_REROLL_PRICE.toLocaleString('ru-RU');
+  if (!confirm(`Перебросить «${SKILLS[oldSkill].name}» на вехе +${level} за ${price} Оболов?`)) return;
+
+  const newSkill = rollJewelrySkill(pool);
+  item.jewelrySkills[type] = newSkill;
+  player.gold -= JEWELRY_SKILL_REROLL_PRICE;
+  recalcStats();
+  updateTopStatus();
+  updateCharacterPanel();
+  renderInventory();
+  renderEquipSlots();
+  logLoot(`🔧 ${item.name}, веха +${level}: ${SKILLS[oldSkill].name} → ${SKILLS[newSkill].name} (−${price} Оболов)`, 'log-craft');
+  showToast('🔧', `Веха +${level}: ${SKILLS[newSkill].name} +1 ранг`);
+  saveCurrentSlot();
+  renderRefineWindow();
 }
 
 // v0.38: «Что может выпасть» — плашки бонусов пула; клик вычёркивает / возвращает.

@@ -15,9 +15,7 @@
 function getSkillLevel(skillId) { return state.player.learnedSkills[skillId] || 0; }
 
 function getSkillData(skillId) {
-  const lvl = getSkillLevel(skillId);
-  if (lvl === 0) return null;
-  return SKILLS[skillId].levels[lvl - 1];
+  return getSkillRankData(SKILLS[skillId], getEffectiveSkillLevel(skillId));
 }
 
 function isSkillAvailableForPlayer(skill, player) {
@@ -194,15 +192,17 @@ function renderMentorSkills() {
       ? `<button class="btn success" onclick="upgradeSkill('${skill.id}')">Улучшить до Ур. ${lvl + 1} — 1 очко</button>`
       : `<button class="btn" disabled>Нужно 1 очко</button>`;
       
-    const currentLevel = lvl > 0 ? lvl : 1;
+    const effectiveLevel = getEffectiveSkillLevel(skill.id, p);
+    const currentLevel = Math.max(1, effectiveLevel);
     const brief = getSkillBrief(skill, currentLevel);
+    const jewelryLevel = effectiveLevel > lvl ? ` · +${effectiveLevel - lvl} от бижутерии` : '';
     const levelBadge = isLearned ? `<div class="skill-card-level-badge">Ур. ${lvl}/${skill.maxLevel}</div>` : '';
     
     card.innerHTML = `
       <div class="skill-card-icon">${skill.icon || ''}${levelBadge}</div>
       <div class="skill-card-body">
         <div class="skill-card-name">${skill.name}</div>
-        <div class="skill-card-type ${skill.type === 'active' ? 'active-skill' : 'passive-skill'}">${getSkillTypeLabel(skill)} · Ур. ${lvl} / ${skill.maxLevel}</div>
+        <div class="skill-card-type ${skill.type === 'active' ? 'active-skill' : 'passive-skill'}">${getSkillTypeLabel(skill)} · Ур. ${lvl} / ${skill.maxLevel}${jewelryLevel}</div>
         <div class="skill-card-desc">${brief}</div>
         <div class="skill-card-action">
           ${actionHtml}

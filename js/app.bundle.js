@@ -1,4 +1,4 @@
-// L2 BROWSER — СБОРКА v0.44 (build.js; правки — в js/**, а не сюда). Файлов: 109
+// L2 BROWSER — СБОРКА v0.45 (build.js; правки — в js/**, а не сюда). Файлов: 110
 // ==== ФАЙЛ js/data/config.js ====
 const CHEAT_MULTIPLIER = 10;
 const MP_COST_PER_ATTACK = 5;
@@ -227,7 +227,7 @@ type === 'armorBottom' || type === 'gloves' || type === 'boots') {
 return { key: 'pDefFlat', value: idx, label: `+${idx} Защита (веха ${idx})` };
 }
 if (type === 'ring' || type === 'earring' || type === 'necklace') {
-return getJewelryMilestoneBonus(item);
+return getJewelrySkillMilestone(item, idx * 5) || getJewelryMilestoneBonus(item);
 }
 return { key: 'hpBonus', value: idx * 10, label: `+${idx * 10} HP (веха ${idx})` };
 }
@@ -268,6 +268,7 @@ const JEWELRY_MINISET_MDEF = {
 2: [0, 0, 2, 3, 4, 6],
 3: [0, 0, 3, 4, 5, 7],
 4: [0, 0, 4, 5, 7, 9],
+5: [0, 0, 5, 7, 9, 11],
 };
 function countJewelryOfTier(equipment, tier) {
 return JEWELRY_SLOTS.filter(k => equipment[k] && getItemTier(equipment[k]) >= tier).length;
@@ -1421,6 +1422,7 @@ art: 'img/monsters/melkari-bonecarvers.webp',
 drops: [
 { name: 'Роговая скоба', icon: 'img/materials/horn_clamp.webp', chance: 2.5, type: 'material', sellPrice: 10 },
 { name: 'Пластина бурового панциря', icon: 'img/materials/burrow_shell_plate.webp', chance: 2.5, type: 'material', sellPrice: 10 },
+{ name: 'Резная кость', icon: 'img/materials/carved_bone.webp', chance: 1.5, type: 'material', sellPrice: 10 },
 ],
 },
 {
@@ -1435,6 +1437,7 @@ art: 'img/monsters/sinew-weaver.webp',
 drops: [
 { name: 'Шовная нить', icon: 'img/materials/suture_thread.webp', chance: 3.5, type: 'material', sellPrice: 12 },
 { name: 'Крыловое сухожилие', icon: 'img/materials/wing_sinew.webp', chance: 2, type: 'material', sellPrice: 12 },
+{ name: 'Серповидный коготь', icon: 'img/materials/crescent_claw.webp', chance: 1.5, type: 'material', sellPrice: 12 },
 ],
 },
 {
@@ -1447,6 +1450,7 @@ art: 'img/monsters/shapeshifter.webp',
 drops: [
 { name: 'Многоликая кожа', icon: 'img/materials/manyfaced_hide.webp', chance: 2.5, type: 'material', sellPrice: 12 },
 { name: 'Сгусток личин', icon: 'img/materials/mask_clot.webp', chance: 1.5, type: 'material', sellPrice: 16 },
+{ name: 'Пружинный хрящ', icon: 'img/materials/spring_cartilage.webp', chance: 1.25, type: 'material', sellPrice: 16 },
 ],
 },
 {
@@ -1461,6 +1465,7 @@ art: 'img/monsters/death-knight.webp',
 drops: [
 { name: 'Осколок клятвенных лат', icon: 'img/materials/sworn_armor_shard.webp', chance: 1.5, type: 'material', sellPrice: 14 },
 { name: 'Роговая скоба', icon: 'img/materials/horn_clamp.webp', chance: 2, type: 'material', sellPrice: 10 },
+{ name: 'Клятвенная заклёпка', icon: 'img/materials/oath_rivet.webp', chance: 1.2, type: 'material', sellPrice: 14 },
 { name: 'Печать присяги', icon: 'img/materials/oath_seal.webp', chance: 0.35, type: 'material', sellPrice: 100, rare: true },
 ],
 },
@@ -1475,6 +1480,7 @@ art: 'img/monsters/lich.webp',
 drops: [
 { name: 'Накладка гримуара', icon: 'img/materials/grimoire_mount.webp', chance: 1.5, type: 'material', sellPrice: 14 },
 { name: 'Застывшие чернила', icon: 'img/materials/solidified_ink.webp', chance: 1.5, type: 'material', sellPrice: 16 },
+{ name: 'Осколок руны Лича', icon: 'img/materials/lich_rune_fragment.webp', chance: 1, type: 'material', sellPrice: 16 },
 { name: 'Живая страница', icon: 'img/materials/living_page.webp', chance: 0.35, type: 'material', sellPrice: 90, rare: true },
 ],
 },
@@ -1751,7 +1757,7 @@ levels: [
 { mpRegenInBattle: 1.38 }, { mpRegenInBattle: 1.5 },
 { mpRegenInBattle: 1.63 },
 ],
-getRegen: (lvl, maxMp) => getScaledBattleRegen(SKILLS.manaRegen.levels[lvl - 1].mpRegenInBattle, maxMp, 850, 2.5),
+getRegen: (lvl, maxMp) => getScaledBattleRegen(getSkillRankData(SKILLS.manaRegen, lvl).mpRegenInBattle, maxMp, 850, 2.5),
 getDesc: (lvl) => {
 const bonus = SKILL_REGEN_FORMAT.format(SKILLS.manaRegen.getRegen(lvl, state.player.maxMp));
 return `Открывает базовый реген маны в бою и даёт <span class="val">+${bonus} MP/сек</span>. Бонус растёт вместе с максимальной маной.`;
@@ -1952,7 +1958,7 @@ levels: [
 { hpRegenInBattle: 1.52 }, { hpRegenInBattle: 1.7 },
 { hpRegenInBattle: 1.88 },
 ],
-getRegen: (lvl, maxHp) => getScaledBattleRegen(SKILLS.orcBlood.levels[lvl - 1].hpRegenInBattle, maxHp, 500, 4),
+getRegen: (lvl, maxHp) => getScaledBattleRegen(getSkillRankData(SKILLS.orcBlood, lvl).hpRegenInBattle, maxHp, 500, 4),
 getDesc: (lvl) => {
 const bonus = SKILL_REGEN_FORMAT.format(SKILLS.orcBlood.getRegen(lvl, state.player.maxHp));
 return `Восстанавливает <span class="val">${bonus} HP/сек</span> в бою. Бонус растёт вместе с максимальным здоровьем.`;
@@ -4835,6 +4841,125 @@ const SUBCLASS_ANNAL = 'Посвящение в Храме Ильграда. М�
 
 ;
 
+// ==== ФАЙЛ js/data/jewelrySkills.js ====
+const T5_JEWELRY_SKILL_STEPS = {
+powerStrike: { multiplier: 0.15 },
+whirlwind: { multiplier: 0.08 },
+doubleStrike: { multiplier: 0.06 },
+orcRage: { multiplier: 0.15 },
+bloodHarvest: { multiplier: 0.08 },
+natureHeal: { multiplier: 0.15 },
+thornWhirl: { multiplier: 0.08 },
+discharge: { multiplier: 0.13 },
+sparkSlash: { multiplier: 0.08 },
+dwarfGreed: { multiplier: 0.08 },
+frostQuake: { multiplier: 0.07 },
+fireball: { multiplier: 0.14 },
+iceArrow: { multiplier: 0.15 },
+elementalVolley: { multiplier: 0.06 },
+spiritWrath: { multiplier: 0.16 },
+pestilence: { dotPercent: 2 },
+heal: { multiplier: 0.15 },
+lifeDrain: { multiplier: 0.12 },
+chainLightning: { multiplier: 0.1 },
+dwarfGreedMagic: { multiplier: 0.14 },
+blizzardRune: { multiplier: 0.09 },
+resilience: { pDefPercent: 1, maxHpPercent: 1 },
+weaponMasterW: { pAtkPercent: 1, pAtkFlat: 1 },
+weaponMasterM: { mAtkPercent: 1, mAtkFlat: 1 },
+manaRegen: { mpRegenInBattle: 0.1 },
+experience: { xpBonusPercent: 1 },
+rest: { hpRegenOutBonus: 0.25 },
+meditation: { mpRegenOutBonus: 0.25 },
+orcBlood: { hpRegenInBattle: 0.1 },
+ironSkin: { flatDamageReduce: 0.25 },
+shamanWisdom: { maxMpPercent: 1, mAtkFlat: 1 },
+forestBlessing: { lifeXpBonusPercent: 5 },
+grace: { evasionBonus: 1 },
+fastPrayer: { atbPercent: 1 },
+lightningSpeed: { value: 3 },
+chainMind: { chance: 3 },
+stoneSkin: { flatDamageReduce: 0.25 },
+dwarfFortitude: { pDefPercent: 1, maxHpPercent: 1 },
+runeKnowledge: { maxMpPercent: 1, mAtkFlat: 1 },
+wgHoldLine: { cut: 2 },
+jgMark: { bonus: 1 },
+tpSeal: { pct: 2 },
+elLightning: { multiplier: 0.12 },
+prBlessing: { cut: 1 },
+nmRaise: { power: 3 },
+rkTrance: { heal: 0.2 },
+bkFrenzy: { dmg: 2 },
+chAncestor: { wolf: 1, bear: 1 },
+hxCurse: { base: 2 },
+hlWarpaint: { dmg: 1 },
+smTotem: { power: 5 },
+tgRoot: { share: 2 },
+pfLeaves: { multiplier: 0.04 },
+bsWind: { atb: 2 },
+sgStarfall: { multiplier: 0.12 },
+gkGift: { heal: 1 },
+drSpirit: { power: 5 },
+sgArmor: { cut: 1 },
+asStep: { dmg: 1 },
+swDouble: { pct: 2 },
+scStormFront: { pct: 4 },
+dwHaste: { atb: 2 },
+slMother: { power: 4 },
+swlClose: { mult: 0.12 },
+hmAnvil: { mult: 0.1, full: 0.16 },
+prVein: { mpCost: -1 },
+fmBellows: { dmg: 1 },
+rmInscribe: { regen: 0.1 },
+scSummon: { power: 4 },
+};
+const T5_JEWELRY_SKILL_MILESTONES = { active: 15, passive: 25 };
+const T5_JEWELRY_SKILL_CAP = 2;
+function getJewelrySkillPool(player, type, excludeId) {
+return Object.keys(T5_JEWELRY_SKILL_STEPS).filter(id => {
+const skill = SKILLS[id];
+return id !== excludeId && skill?.type === type && isSkillAvailableForPlayer(skill, player);
+});
+}
+function rollJewelrySkill(pool) {
+return pool[Math.floor(Math.random() * pool.length)];
+}
+function getJewelrySkillMilestone(item, level) {
+if (getItemTier(item) !== 5) return null;
+const type = Object.keys(T5_JEWELRY_SKILL_MILESTONES).find(key => T5_JEWELRY_SKILL_MILESTONES[key] === level);
+const skill = SKILLS[item.jewelrySkills?.[type]];
+if (!skill || skill.type !== type) return null;
+return { key: `jewelrySkill_${type}`, value: 1, label: `${skill.name} +1 ранг` };
+}
+function getEffectiveSkillLevel(skillId, player = state.player) {
+const learned = player.learnedSkills?.[skillId] || 0;
+const skill = SKILLS[skillId];
+if (!learned || !skill || !T5_JEWELRY_SKILL_STEPS[skillId] || !isSkillAvailableForPlayer(skill, player)) return learned;
+const threshold = T5_JEWELRY_SKILL_MILESTONES[skill.type];
+const bonus = JEWELRY_SLOTS.filter(slot => {
+const item = player.equipment?.[slot];
+return getItemTier(item) === 5 && item.jewelrySkills?.[skill.type] === skillId && item.refineLevel >= threshold;
+}).length;
+return learned + Math.min(T5_JEWELRY_SKILL_CAP, bonus);
+}
+function getSkillRankData(skill, rank) {
+if (!skill || rank < 1) return null;
+const normal = skill.levels[rank - 1];
+if (normal) return normal;
+const steps = T5_JEWELRY_SKILL_STEPS[skill.id];
+const last = skill.levels.at(-1);
+if (!steps || !last) return null;
+const extra = Math.min(T5_JEWELRY_SKILL_CAP, rank - skill.levels.length);
+const data = { ...last };
+const increments = skill.id === 'natureHeal' && !Number.isFinite(last.multiplier) ? { mpCost: -1 } : steps;
+for (const [stat, step] of Object.entries(increments)) {
+if (Number.isFinite(last[stat])) data[stat] = Math.max(0, Math.round((last[stat] + step * extra) * 100) / 100);
+}
+return data;
+}
+
+;
+
 // ==== ФАЙЛ js/data/skill-descriptions.js ====
 const SKILL_BRIEFS = {
 powerStrike: 'Примерно {weaponDamage} урона одним ударом.',
@@ -5160,8 +5285,7 @@ return min === max ? SKILL_TEXT_NUMBER.format(min) : `${SKILL_TEXT_NUMBER.format
 }
 function getSkillBrief(skill, rank, withMana = true, subclassId = state.player.subclass) {
 const p = state.player;
-rank = Math.min(rank, skill.maxLevel);
-const data = skill.levels[rank - 1];
+const data = getSkillRankData(skill, rank) || skill.levels[skill.maxLevel - 1];
 const text = SUBCLASS_SKILL_BRIEFS[subclassId]?.[skill.id] || SKILL_BRIEFS[skill.id] || 'Подробности в Энциклопедии.';
 let effect = text.replace(/\{(\w+)\}/g, (_, field) => {
 if (field === 'fireDamage') return formatSkillDamageRange(p.mAtk, data.multiplier, getElementDamageBonus('fire'));
@@ -5690,12 +5814,117 @@ from: [{ name: 'Многоликая кожа', qty: 2 }, { name: 'Мёртва�
 icon: 'img/materials/carapace_steel.webp', sellPrice: 60,
 from: [{ name: 'Пластина бурового панциря', qty: 2 }, { name: 'Ржавый доспех', qty: 1 }, { name: 'Уголь', qty: 1 }],
 },
+'Гравированное серебро': {
+icon: 'img/materials/engraved_silver.webp', sellPrice: 60,
+from: [{ name: 'Чернёное серебро', qty: 1 }, { name: 'Резная кость', qty: 1 }],
+},
 };
 Object.entries(T5_MATERIALS).forEach(([name, material], index) => {
 RECIPES.resources.push({
 id: 't5Mat' + index, name, icon: material.icon, price: CRAFT_PRICE_RESOURCE_T5, requiresIlgrad: true,
 result: { name, icon: material.icon, type: 'material', sellPrice: material.sellPrice },
 materials: material.from,
+});
+});
+const T5_WEAPONS = [
+{ id: 'sword', name: 'Меч Клятвенных лат', category: 'swords',
+stats: { pAtk: 116, atbSpeedMod: 0.03, critChance: 2 },
+materials: [['Панцирная сталь', 20], ['Резная кость', 8], ['Пружинный хрящ', 8], ['Крыловое сухожилие', 12]],
+},
+{ id: 'greatsword', name: 'Двуручный меч Последней присяги', category: 'swords', two: true,
+stats: { pAtk: 156, atbSpeedMod: -0.03, critChance: 2 },
+materials: [['Панцирная сталь', 28], ['Резная кость', 10], ['Клятвенная заклёпка', 8], ['Крыловое сухожилие', 16]],
+},
+{ id: 'axe', name: 'Топор Мелкарей', category: 'axes',
+stats: { pAtk: 116 },
+materials: [['Панцирная сталь', 20], ['Резная кость', 8], ['Серповидный коготь', 8], ['Сгусток личин', 6]],
+},
+{ id: 'waraxe', name: 'Секира Бурового панциря', category: 'axes', two: true,
+stats: { pAtk: 156, atbSpeedMod: -0.03 },
+materials: [['Панцирная сталь', 28], ['Серповидный коготь', 10], ['Клятвенная заклёпка', 8], ['Роговая скоба', 16]],
+},
+{ id: 'dagger', name: 'Кинжал Жилоплёта', category: 'daggers',
+stats: { pAtk: 99, atbSpeedMod: 0.10, critChance: 8 },
+materials: [['Панцирная сталь', 16], ['Серповидный коготь', 10], ['Пружинный хрящ', 8], ['Роговая скоба', 10]],
+},
+{ id: 'spear', name: 'Копьё Перевёртыша', category: 'spears',
+stats: { pAtk: 112, atbSpeedMod: 0.02 },
+materials: [['Панцирная сталь', 20], ['Резная кость', 8], ['Пружинный хрящ', 10], ['Крыловое сухожилие', 12]],
+},
+{ id: 'pike', name: 'Пика Косторезов', category: 'spears', two: true,
+stats: { pAtk: 153, atbSpeedMod: -0.02 },
+materials: [['Панцирная сталь', 26], ['Пружинный хрящ', 10], ['Клятвенная заклёпка', 8], ['Крыловое сухожилие', 16]],
+},
+{ id: 'bow', name: 'Лук Крыловой жилы', category: 'bows', two: true,
+stats: { pAtk: 150 },
+materials: [['Выделанная многоликая кожа', 20], ['Серповидный коготь', 12], ['Пружинный хрящ', 8], ['Роговая скоба', 12]],
+},
+{ id: 'crossbow', name: 'Арбалет Роговых скоб', category: 'crossbows', two: true,
+stats: { pAtk: 143, atbSpeedMod: -0.05 },
+materials: [['Панцирная сталь', 24], ['Резная кость', 10], ['Осколок руны Лича', 8], ['Осколок клятвенных лат', 12]],
+},
+{ id: 'mace', name: 'Булава Бурового панциря', category: 'maces',
+stats: { pAtk: 112, atbSpeedMod: -0.02 },
+materials: [['Панцирная сталь', 20], ['Резная кость', 8], ['Серповидный коготь', 8], ['Сгусток личин', 6]],
+},
+{ id: 'maul', name: 'Палица Сломанных лат', category: 'maces', two: true,
+stats: { pAtk: 153, atbSpeedMod: -0.04 },
+materials: [['Панцирная сталь', 30], ['Резная кость', 10], ['Клятвенная заклёпка', 10], ['Роговая скоба', 12]],
+},
+{ id: 'staff', name: 'Посох Живого шва', category: 'staves', two: true,
+stats: { mAtk: 99, atbSpeedMod: -0.05 },
+materials: [['Шовное полотно', 28], ['Пружинный хрящ', 10], ['Осколок руны Лича', 8], ['Застывшие чернила', 10]],
+},
+{ id: 'wand', name: 'Жезл Переплётчика', category: 'staves',
+stats: { mAtk: 48, mpBonus: 120, mpRegenIn: 2 },
+materials: [['Шовное полотно', 20], ['Резная кость', 8], ['Пружинный хрящ', 8], ['Крыловое сухожилие', 10]],
+},
+];
+T5_WEAPONS.forEach(w => {
+const icon = `img/weapons/T5/${w.id}.webp`;
+const result = { name: w.name, icon, type: 'weapon', sellPrice: w.two ? 320 : 240, stats: w.stats };
+if (w.two) result.twoHanded = true;
+RECIPES.weapons.push({
+id: 't5_' + w.id, name: w.name, category: w.category, price: CRAFT_PRICE_GEAR_T5, tier: 5, requiresIlgrad: true, result,
+materials: w.materials.map(([name, qty]) => ({ name, qty })),
+});
+});
+const T5_JEWELRY = [
+{ id: 't5jewelOath', key: 'oath', name: 'Клятвенные печати',
+bonus: { pAtkPercent: 8 }, bonusText: 'Физическая атака +8%', material: 'Осколок клятвенных лат',
+pieces: { ring: 'Кольцо Клятвенной печати', earring: 'Серьга Клятвенной печати', necklace: 'Ожерелье Клятвенных печатей' },
+extras: { small: { hpBonus: 35 }, necklace: { hpBonus: 55 } },
+},
+{ id: 't5jewelInk', key: 'ink', name: 'Чернильная вязь',
+bonus: { mAtkPercent: 8 }, bonusText: 'Магическая атака +8%', material: 'Накладка гримуара',
+pieces: { ring: 'Кольцо Чернильной вязи', earring: 'Серьга Чернильной вязи', necklace: 'Ожерелье Чернильной вязи' },
+extras: { small: { hpBonus: 15, mpBonus: 35 }, necklace: { hpBonus: 25, mpBonus: 55 } },
+},
+];
+const T5_JEWELRY_RECIPES = {
+ring: { silver: 30, common: 'Пружинный хрящ', qty: 15, setMaterial: 10, mDef: 8, sellPrice: 120 },
+earring: { silver: 30, common: 'Крыловое сухожилие', qty: 15, setMaterial: 10, mDef: 8, sellPrice: 120 },
+necklace: { silver: 50, common: 'Роговая скоба', qty: 25, setMaterial: 20, mDef: 10, sellPrice: 180 },
+};
+T5_JEWELRY.forEach(set => {
+SETS[set.id] = {
+name: set.name, bonus: set.bonus, bonusText: set.bonusText, pieces: Object.values(set.pieces),
+isFullSetEquipped: (equipment = state.player.equipment) => JEWELRY_SLOTS.every(slot => equipment[slot]?.setId === set.id),
+};
+Object.entries(T5_JEWELRY_RECIPES).forEach(([type, recipe]) => {
+const name = set.pieces[type];
+const icon = `img/jewelry/T5/${set.key}_${type}.webp`;
+const stats = { mDef: recipe.mDef, ...set.extras[type === 'necklace' ? 'necklace' : 'small'] };
+RECIPES.jewelry.push({
+id: `${set.id}_${type}`, name, icon, setId: set.id, price: CRAFT_PRICE_GEAR_T5, tier: 5,
+requiresIlgrad: true, rollJewelrySkills: true,
+result: { name, icon, type, sellPrice: recipe.sellPrice, stats, setId: set.id },
+materials: [
+{ name: 'Гравированное серебро', qty: recipe.silver },
+{ name: recipe.common, qty: recipe.qty },
+{ name: set.material, qty: recipe.setMaterial },
+],
+});
 });
 });
 const T5_WEIGHTS = {
@@ -6074,6 +6303,17 @@ return Math.min(50, total);
 
 // ==== ФАЙЛ js/data/changelog.js ====
 const CHANGELOG = [
+{
+version: 'v0.45',
+date: '07.12.2026',
+title: 'Арсенал Чрева Зверя',
+changes: [
+{ icon: '⚔', text: 'В кузнице Ильграда появилось 13 видов оружия Т5. Каждый из пяти противников в Чреве зверя получил новый материал для ковки' },
+{ icon: '💎', text: 'Добавлены комплекты бижутерии Т5 «Клятвенные печати» и «Чернильная вязь». За пять предметов они дают +8% к физической или магической атаке соответственно. Для ковки нужно гравированное серебро и материалы из Чрева зверя' },
+{ icon: '✦', text: 'При ковке украшение получает случайный активный и пассивный навык. При подгонке до +15 и +25 они дают по одному рангу соответствующему изученному навыку, в том числе сверх ранга наставника. Одному навыку можно добавить до двух рангов' },
+{ icon: '🎲', text: 'Навык открытой вехи можно сменить в кузнице за 1 000 000 Оболов. Новый навык выбирается случайно из доступных вашему герою' },
+],
+},
 {
 version: 'v0.44',
 date: '06.12.2026',
@@ -9669,10 +9909,11 @@ let passivePDefPercent = 0, passiveMaxHpPercent = 0;
 let passiveMDefPercent = 0;
 let passiveMaxMpPercent = 0;
 for (const skillId in p.learnedSkills) {
-const lvl = p.learnedSkills[skillId];
 const skill = SKILLS[skillId];
 if (!skill || skill.type !== 'passive') continue;
-const data = skill.levels[lvl - 1];
+const lvl = getEffectiveSkillLevel(skillId, p);
+const data = getSkillRankData(skill, lvl);
+if (!data) continue;
 if (skill.id === 'resilience') {
 passivePDefPercent += data.pDefPercent;
 passiveMaxHpPercent += data.maxHpPercent;
@@ -9868,14 +10109,14 @@ if (dish.pAtkPercent) p.pAtk = Math.floor(p.pAtk * (1 + dish.pAtkPercent / 100))
 if (dish.maxHpPercent) p.maxHp = Math.floor(p.maxHp * (1 + dish.maxHpPercent / 100));
 p.buffBonuses.push(`${dish.name}: ${dish.text}`);
 }
-const orcBloodLevel = p.learnedSkills.orcBlood;
+const orcBloodLevel = getEffectiveSkillLevel('orcBlood', p);
 if (orcBloodLevel > 0) {
 const skill = SKILLS.orcBlood;
 const bonus = skill.getRegen(orcBloodLevel, p.maxHp);
 p.hpRegenIn += bonus;
 p.skillBonuses.push(`${skill.name} (ур.${orcBloodLevel}): +${SKILL_REGEN_FORMAT.format(bonus)} HP/сек в бою`);
 }
-const manaRegenLevel = p.learnedSkills.manaRegen;
+const manaRegenLevel = getEffectiveSkillLevel('manaRegen', p);
 if (manaRegenLevel > 0) {
 const skill = SKILLS.manaRegen;
 const bonus = skill.getRegen(manaRegenLevel, p.maxMp);
@@ -14014,6 +14255,10 @@ const now = steps[n] || 0;
 lines.push(`<div class="tt-line" style="color:#9ab8ff;">💍 Бижутерия тира ${t}+: надето ${n}/5 → +${now} маг. защиты` +
 `<br><span style="opacity:.75;">2 / 3 / 4 / 5 вещей: +${steps[2]} / +${steps[3]} / +${steps[4]} / +${steps[5]}</span></div>`);
 }
+for (const level of Object.values(T5_JEWELRY_SKILL_MILESTONES)) {
+const bonus = getJewelrySkillMilestone(item, level);
+if (bonus) lines.push(`<div class="tt-line stat">${(item.refineLevel || 0) >= level ? '✓ ' : ''}+${level} · ${bonus.label}</div>`);
+}
 if (item.setId && SETS[item.setId]) {
 const set = SETS[item.setId];
 const p = state.player;
@@ -14053,9 +14298,11 @@ resetTooltipTimer();
 }
 function showSkillTooltip(e, skill) {
 const tt = document.getElementById('item-tooltip');
-const lvl = Math.max(1, getSkillLevel(skill.id));
+const learned = getSkillLevel(skill.id);
+const lvl = Math.max(1, getEffectiveSkillLevel(skill.id));
+const rank = learned && lvl > learned ? `${learned}/${skill.maxLevel} → ${lvl} с бижутерией` : `${lvl}/${skill.maxLevel}`;
 let lines = `<div class="tt-name">${skill.name}</div>`;
-lines += `<div class="tt-line stat">${getSkillTypeLabel(skill)} · Ур. ${lvl}/${skill.maxLevel}</div>`;
+lines += `<div class="tt-line stat">${getSkillTypeLabel(skill)} · Ур. ${rank}</div>`;
 lines += `<div class="tt-line effect">${getSkillBrief(skill, lvl)}</div>`;
 tt.innerHTML = lines;
 tt.style.display = 'block';
@@ -15111,9 +15358,7 @@ markQuestsSeen();
 // ==== ФАЙЛ js/systems/mentor.js ====
 function getSkillLevel(skillId) { return state.player.learnedSkills[skillId] || 0; }
 function getSkillData(skillId) {
-const lvl = getSkillLevel(skillId);
-if (lvl === 0) return null;
-return SKILLS[skillId].levels[lvl - 1];
+return getSkillRankData(SKILLS[skillId], getEffectiveSkillLevel(skillId));
 }
 function isSkillAvailableForPlayer(skill, player) {
 if (skill.classId && skill.classId !== player.classId) return false;
@@ -15248,14 +15493,16 @@ else if (!isLearned) actionHtml = canUpgrade
 else actionHtml = canUpgrade
 ? `<button class="btn success" onclick="upgradeSkill('${skill.id}')">Улучшить до Ур. ${lvl + 1} — 1 очко</button>`
 : `<button class="btn" disabled>Нужно 1 очко</button>`;
-const currentLevel = lvl > 0 ? lvl : 1;
+const effectiveLevel = getEffectiveSkillLevel(skill.id, p);
+const currentLevel = Math.max(1, effectiveLevel);
 const brief = getSkillBrief(skill, currentLevel);
+const jewelryLevel = effectiveLevel > lvl ? ` · +${effectiveLevel - lvl} от бижутерии` : '';
 const levelBadge = isLearned ? `<div class="skill-card-level-badge">Ур. ${lvl}/${skill.maxLevel}</div>` : '';
 card.innerHTML = `
       <div class="skill-card-icon">${skill.icon || ''}${levelBadge}</div>
       <div class="skill-card-body">
         <div class="skill-card-name">${skill.name}</div>
-        <div class="skill-card-type ${skill.type === 'active' ? 'active-skill' : 'passive-skill'}">${getSkillTypeLabel(skill)} · Ур. ${lvl} / ${skill.maxLevel}</div>
+        <div class="skill-card-type ${skill.type === 'active' ? 'active-skill' : 'passive-skill'}">${getSkillTypeLabel(skill)} · Ур. ${lvl} / ${skill.maxLevel}${jewelryLevel}</div>
         <div class="skill-card-desc">${brief}</div>
         <div class="skill-card-action">
           ${actionHtml}
@@ -16389,6 +16636,7 @@ if (drop.effect) item.effect = drop.effect;
 if (drop.shopId) item.shopId = drop.shopId;
 if (drop.rarity) item.rarity = drop.rarity;
 if (drop.bonusStats) item.bonusStats = drop.bonusStats;
+if (drop.jewelrySkills) item.jewelrySkills = { ...drop.jewelrySkills };
 const quality = getCraftQuality(drop);
 if (quality !== null) item.craftQuality = quality;
 p.inventory.push(item);
@@ -18049,6 +18297,7 @@ cmpHtml = diff > 0 ? `<span class="recipe-cmp up" title="${title}">▲ +${diff}$
 : `<span class="recipe-cmp same" title="${title}">${max > value ? 'надетое в диапазоне' : '= как надетое'}</span>`;
 }
 const details = [];
+if (r.rollJewelrySkills) details.push('При ковке выпадают случайный активный навык для +15 и пассивный для +25. Каждый получает +1 ранг при надетом украшении.');
 if (isTwoHandGripWeapon(res)) details.push(`Хват: +${TWO_HAND_GRIP_SKILL_BONUS}% к урону навыков, уворот −${TWO_HAND_EVASION_PENALTY}. Щит не надеть.`);
 else if (res.type === 'weapon' && res.twoHanded) details.push('Двуручное: щит не надеть.');
 if (res.type === 'shield') details.push(`Стойка: −${SHIELD_STANCE_DAMAGE_CUT}% входящего урона, уворот −${SHIELD_EVASION_PENALTY}.`);
@@ -18259,6 +18508,7 @@ return p.inventory.length < invMaxSlots();
 function craftItem(category, recipeId) {
 const recipe = RECIPES[category].find(r => r.id === recipeId);
 if (!recipe || !canCraft(recipe)) return;
+if (recipe.rollJewelrySkills && !ilgradOpen()) return;
 const res = recipe.result;
 const price = recipe.price || 0;
 if (state.player.gold < price) {
@@ -18305,6 +18555,12 @@ return;
 }
 if (hasRarity && res.stats?.[getCraftQualityStat(res)] > 0) {
 drop.craftQuality = Math.floor(Math.random() * (MAX_CRAFT_QUALITY + 1));
+}
+if (recipe.rollJewelrySkills) {
+drop.jewelrySkills = {
+active: rollJewelrySkill(getJewelrySkillPool(state.player, 'active')),
+passive: rollJewelrySkill(getJewelrySkillPool(state.player, 'passive')),
+};
 }
 if (res.icon && typeof res.icon === 'string' && res.icon.startsWith('img/')) {
 drop.icon = `<img src="${res.icon}" alt="" style="width:100%;height:100%;object-fit:contain;">`;
@@ -18859,6 +19115,7 @@ logLoot(`🏦 Со склада: ${item.name}${qtyStr}`, 'log-info');
 // ==== ФАЙЛ js/systems/refine.js ====
 let __refineHistory = [];
 let __refineSelectedSlot = null;
+const JEWELRY_SKILL_REROLL_PRICE = 1000000;
 function tryRefineItem(item) {
 const p = state.player;
 if (!item) {
@@ -18949,6 +19206,8 @@ return true;
 function getMilestonePreviewText(item, idx) {
 const t = item.type;
 if (t !== 'ring' && t !== 'earring' && t !== 'necklace') return `Гарантированный +${idx}`;
+const skillBonus = getJewelrySkillMilestone(item, idx * 5);
+if (skillBonus) return skillBonus.label;
 const v = getJewelryMilestoneValues(item);
 if (t === 'necklace') return `+${v.necklace}% опыта`;
 if (t === 'ring') return `+${v.ring}% мастерства`;
@@ -19166,9 +19425,56 @@ cont.innerHTML = `
     </div>
 
     ${isMax ? '' : renderRefineStrikes(item, !!batch)}
+    ${renderRefineJewelrySkills(item, !!batch)}
 
     ${bonusHtml}
   `;
+}
+function renderRefineJewelrySkills(item, busy) {
+if (!item.jewelrySkills) return '';
+const player = state.player;
+const price = JEWELRY_SKILL_REROLL_PRICE.toLocaleString('ru-RU');
+const rows = Object.entries(T5_JEWELRY_SKILL_MILESTONES).flatMap(([type, level]) => {
+const bonus = getJewelrySkillMilestone(item, level);
+if (!bonus) return [];
+const unlocked = (item.refineLevel || 0) >= level;
+const canReroll = unlocked && !busy && player.gold >= JEWELRY_SKILL_REROLL_PRICE &&
+getJewelrySkillPool(player, type, item.jewelrySkills[type]).length > 0;
+return [`<div class="refine-jewelry-skill">
+      <span class="${unlocked ? 'value' : 'label'}">+${level} · ${bonus.label}</span>
+      <button type="button" class="btn" data-jewelry-reroll="${type}" onclick="rerollRefineJewelrySkill('${type}')"
+        aria-label="Перебросить навык +${level} за ${price} Оболов" ${canReroll ? '' : 'disabled'}>Перебросить · ${price} 🪙</button>
+    </div>`];
+});
+return rows.length ? `<div class="refine-jewelry-skills">${rows.join('')}</div>` : '';
+}
+function rerollRefineJewelrySkill(type) {
+const player = state.player;
+const item = player.equipment[__refineSelectedSlot];
+const level = T5_JEWELRY_SKILL_MILESTONES[type];
+const milestone = getJewelrySkillMilestone(item, level);
+if (!milestone || (item.refineLevel || 0) < level || __refineBatch) return;
+if (player.gold < JEWELRY_SKILL_REROLL_PRICE) {
+showToast('🪙', 'Мало Оболов');
+return;
+}
+const oldSkill = item.jewelrySkills[type];
+const pool = getJewelrySkillPool(player, type, oldSkill);
+if (!pool.length) return;
+const price = JEWELRY_SKILL_REROLL_PRICE.toLocaleString('ru-RU');
+if (!confirm(`Перебросить «${SKILLS[oldSkill].name}» на вехе +${level} за ${price} Оболов?`)) return;
+const newSkill = rollJewelrySkill(pool);
+item.jewelrySkills[type] = newSkill;
+player.gold -= JEWELRY_SKILL_REROLL_PRICE;
+recalcStats();
+updateTopStatus();
+updateCharacterPanel();
+renderInventory();
+renderEquipSlots();
+logLoot(`🔧 ${item.name}, веха +${level}: ${SKILLS[oldSkill].name} → ${SKILLS[newSkill].name} (−${price} Оболов)`, 'log-craft');
+showToast('🔧', `Веха +${level}: ${SKILLS[newSkill].name} +1 ранг`);
+saveCurrentSlot();
+renderRefineWindow();
 }
 function renderRefineStrikes(item, locked) {
 if (!canStrikeRefine(item)) return '';
@@ -25722,14 +26028,7 @@ notes.push(`🧠 Цепной разум: КД −${cut}`);
 if (typeof subclassOnChainMind === 'function') subclassOnChainMind();
 }
 function getLifeXpMultiplier() {
-const p = state.player;
-let bonus = 0;
-const lvl = p.learnedSkills['forestBlessing'] || 0;
-if (lvl > 0 && SKILLS['forestBlessing']) {
-const data = SKILLS['forestBlessing'].levels[lvl - 1];
-if (data && data.lifeXpBonusPercent) bonus += data.lifeXpBonusPercent;
-}
-return 1 + (bonus / 100);
+return 1 + (getSkillData('forestBlessing')?.lifeXpBonusPercent || 0) / 100;
 }
 function addLifeXP() {
 const mult = getLifeXpMultiplier();
@@ -26219,7 +26518,7 @@ return Math.max(0, heal);
 }
 function performAoeSkill(skill, data) {
 const p = state.player;
-const lvl = getSkillLevel(skill.id);
+const lvl = getEffectiveSkillLevel(skill.id);
 const kind = skill.aoe.kind;
 let line = '';
 const notes = [];
@@ -26537,9 +26836,7 @@ if (typeof renderDebuffBar === 'function') renderDebuffBar('monster');
 }
 function triggerNatureBreath(kills) {
 const p = state.player;
-const lvl = (p.learnedSkills && p.learnedSkills.natureHeal) || 0;
-if (!lvl || !SKILLS.natureHeal) return;
-const d = SKILLS.natureHeal.levels[lvl - 1];
+const d = getSkillData('natureHeal');
 if (!d) return;
 let amount = rollHealAmount(d.multiplier);
 if (kills >= 2) amount = Math.floor(amount * 1.5);
@@ -27193,7 +27490,7 @@ displayCount: (d) => d.stacks || 0,
 tooltip: (d) => `Азарт ${d.stacks || 0}/${JAEGER_ZEAL_MAX} · копится на критах, тратят Добивание и Ускользнуть. Сгорает после боя.` };
 DEBUFF_DEFS.jgMark = { icon: '🎯', name: 'Метка егеря', cssClass: 'debuff-confused',
 displayCount: () => '',
-tooltip: () => { const l = state.player.learnedSkills.jgMark || 1; return `Метка егеря · +${SKILLS.jgMark.levels[l - 1].bonus}% урона героя, крит по ней — 2 заряда Азарта.`; } };
+tooltip: () => { const d = getSkillData('jgMark') || SKILLS.jgMark.levels[0]; return `Метка егеря · +${d.bonus}% урона героя, крит по ней — 2 заряда Азарта.`; } };
 DEBUFF_DEFS.evade = { icon: '💨', name: 'Ускользнуть', cssClass: 'debuff-guard',
 displayCount: (d) => d.charges || 0,
 tooltip: (d) => `Ускользнуть · ещё ${d.charges || 0} атак(и) твари пройдут мимо.` };
@@ -27206,7 +27503,7 @@ function scIsUndead(m) {
 return !!(m && m.tags && m.tags.includes('dead'));
 }
 function scSkillLvl(id) { return state.player.learnedSkills[id] || 0; }
-function scSkillData(id) { const l = scSkillLvl(id); return l ? SKILLS[id].levels[l - 1] : null; }
+function scSkillData(id) { return getSkillData(id); }
 function scMod(subId, skillId) {
 return hasSubclass(subId) ? SUBCLASSES[subId].mods[skillId] : null;
 }
@@ -31132,9 +31429,8 @@ if (entangleMult < 1 && typeof tickEntangle === 'function') tickEntangle(m);
 if (!monsterHit) {
 if (!raidHit) spawnFloatDamage('fighter-player', 0, 'dodge');
 logCombat(`💨 ${p.name} уворачивается от ${m.name}.`, 'log-entry');
-const speedLvl = p.learnedSkills['lightningSpeed'] || 0;
-if (speedLvl > 0 && SKILLS['lightningSpeed'] && !getDebuff('player', 'lsCooldown')) {
-const lsData = SKILLS.lightningSpeed.levels[Math.min(speedLvl, SKILLS.lightningSpeed.maxLevel) - 1];
+const lsData = getSkillData('lightningSpeed');
+if (lsData && !getDebuff('player', 'lsCooldown')) {
 const bonus = (lsData.value || 0) / 100;
 const b = state.battle;
 const total = (b.playerATB || 0) + bonus;

@@ -357,7 +357,7 @@ function getMilestoneBonus(item, milestoneIndex) {
     return { key: 'pDefFlat', value: idx, label: `+${idx} Защита (веха ${idx})` };
   }
   if (type === 'ring' || type === 'earring' || type === 'necklace') {
-    return getJewelryMilestoneBonus(item);
+    return getJewelrySkillMilestone(item, idx * 5) || getJewelryMilestoneBonus(item);
   }
   return { key: 'hpBonus', value: idx * 10, label: `+${idx * 10} HP (веха ${idx})` };
 }
@@ -418,6 +418,7 @@ const JEWELRY_MINISET_MDEF = {
   2: [0, 0, 2, 3, 4, 6],
   3: [0, 0, 3, 4, 5, 7],
   4: [0, 0, 4, 5, 7, 9],   // v0.37
+  5: [0, 0, 5, 7, 9, 11],
 };
 
 function countJewelryOfTier(equipment, tier) {

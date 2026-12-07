@@ -124,6 +124,7 @@ function addToInventory(drop) {
   if (drop.shopId) item.shopId = drop.shopId;
   if (drop.rarity) item.rarity = drop.rarity;
   if (drop.bonusStats) item.bonusStats = drop.bonusStats;
+  if (drop.jewelrySkills) item.jewelrySkills = { ...drop.jewelrySkills };
   const quality = getCraftQuality(drop);
   if (quality !== null) item.craftQuality = quality;
   p.inventory.push(item);

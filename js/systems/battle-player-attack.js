@@ -25,14 +25,7 @@ function applyChainMind(skillId, notes) {
 }
 
 function getLifeXpMultiplier() {
-  const p = state.player;
-  let bonus = 0;
-  const lvl = p.learnedSkills['forestBlessing'] || 0;
-  if (lvl > 0 && SKILLS['forestBlessing']) {
-    const data = SKILLS['forestBlessing'].levels[lvl - 1];
-    if (data && data.lifeXpBonusPercent) bonus += data.lifeXpBonusPercent;
-  }
-  return 1 + (bonus / 100);
+  return 1 + (getSkillData('forestBlessing')?.lifeXpBonusPercent || 0) / 100;
 }
 
 // v0.35: опыт Жизни с «Благословением Леса». Дробная часть — шансом на +1

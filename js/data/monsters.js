@@ -502,6 +502,7 @@ const BELLY_MONSTERS = [
     drops: [
       { name: 'Роговая скоба', icon: 'img/materials/horn_clamp.webp', chance: 2.5, type: 'material', sellPrice: 10 },
       { name: 'Пластина бурового панциря', icon: 'img/materials/burrow_shell_plate.webp', chance: 2.5, type: 'material', sellPrice: 10 },
+      { name: 'Резная кость', icon: 'img/materials/carved_bone.webp', chance: 1.5, type: 'material', sellPrice: 10 },
     ],
   },
   {
@@ -516,6 +517,7 @@ const BELLY_MONSTERS = [
     drops: [
       { name: 'Шовная нить', icon: 'img/materials/suture_thread.webp', chance: 3.5, type: 'material', sellPrice: 12 },
       { name: 'Крыловое сухожилие', icon: 'img/materials/wing_sinew.webp', chance: 2, type: 'material', sellPrice: 12 },
+      { name: 'Серповидный коготь', icon: 'img/materials/crescent_claw.webp', chance: 1.5, type: 'material', sellPrice: 12 },
     ],
   },
   {
@@ -528,6 +530,7 @@ const BELLY_MONSTERS = [
     drops: [
       { name: 'Многоликая кожа', icon: 'img/materials/manyfaced_hide.webp', chance: 2.5, type: 'material', sellPrice: 12 },
       { name: 'Сгусток личин', icon: 'img/materials/mask_clot.webp', chance: 1.5, type: 'material', sellPrice: 16 },
+      { name: 'Пружинный хрящ', icon: 'img/materials/spring_cartilage.webp', chance: 1.25, type: 'material', sellPrice: 16 },
     ],
   },
   {
@@ -542,6 +545,7 @@ const BELLY_MONSTERS = [
     drops: [
       { name: 'Осколок клятвенных лат', icon: 'img/materials/sworn_armor_shard.webp', chance: 1.5, type: 'material', sellPrice: 14 },
       { name: 'Роговая скоба', icon: 'img/materials/horn_clamp.webp', chance: 2, type: 'material', sellPrice: 10 },
+      { name: 'Клятвенная заклёпка', icon: 'img/materials/oath_rivet.webp', chance: 1.2, type: 'material', sellPrice: 14 },
       { name: 'Печать присяги', icon: 'img/materials/oath_seal.webp', chance: 0.35, type: 'material', sellPrice: 100, rare: true },
     ],
   },
@@ -556,6 +560,7 @@ const BELLY_MONSTERS = [
     drops: [
       { name: 'Накладка гримуара', icon: 'img/materials/grimoire_mount.webp', chance: 1.5, type: 'material', sellPrice: 14 },
       { name: 'Застывшие чернила', icon: 'img/materials/solidified_ink.webp', chance: 1.5, type: 'material', sellPrice: 16 },
+      { name: 'Осколок руны Лича', icon: 'img/materials/lich_rune_fragment.webp', chance: 1, type: 'material', sellPrice: 16 },
       { name: 'Живая страница', icon: 'img/materials/living_page.webp', chance: 0.35, type: 'material', sellPrice: 90, rare: true },
     ],
   },

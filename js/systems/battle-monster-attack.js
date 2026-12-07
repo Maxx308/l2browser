@@ -136,9 +136,8 @@ function monsterStrike(attacker, skill, raidHit) {
     // ---- НОВОЕ (v0.16): Скорость молнии (lightningSpeed) ----
     // v0.23: +10–100% ATB по уровню; перебор сверх 100% — на следующий ход;
     //        после срабатывания — перезарядка 2 хода героя (дебафф lsCooldown).
-    const speedLvl = p.learnedSkills['lightningSpeed'] || 0;
-    if (speedLvl > 0 && SKILLS['lightningSpeed'] && !getDebuff('player', 'lsCooldown')) {
-      const lsData = SKILLS.lightningSpeed.levels[Math.min(speedLvl, SKILLS.lightningSpeed.maxLevel) - 1];
+    const lsData = getSkillData('lightningSpeed');
+    if (lsData && !getDebuff('player', 'lsCooldown')) {
       const bonus = (lsData.value || 0) / 100;
       const b = state.battle;
       const total = (b.playerATB || 0) + bonus;

@@ -207,10 +207,11 @@ function calculatePlayerStats(p) {
   let passiveMaxMpPercent = 0;
 
   for (const skillId in p.learnedSkills) {
-    const lvl = p.learnedSkills[skillId];
     const skill = SKILLS[skillId];
     if (!skill || skill.type !== 'passive') continue;
-    const data = skill.levels[lvl - 1];
+    const lvl = getEffectiveSkillLevel(skillId, p);
+    const data = getSkillRankData(skill, lvl);
+    if (!data) continue;
 
     if (skill.id === 'resilience') {
       passivePDefPercent += data.pDefPercent;
@@ -444,14 +445,14 @@ function calculatePlayerStats(p) {
   }
 
   // ---- Боевой реген навыков от итоговых максимальных HP/MP ----
-  const orcBloodLevel = p.learnedSkills.orcBlood;
+  const orcBloodLevel = getEffectiveSkillLevel('orcBlood', p);
   if (orcBloodLevel > 0) {
     const skill = SKILLS.orcBlood;
     const bonus = skill.getRegen(orcBloodLevel, p.maxHp);
     p.hpRegenIn += bonus;
     p.skillBonuses.push(`${skill.name} (ур.${orcBloodLevel}): +${SKILL_REGEN_FORMAT.format(bonus)} HP/сек в бою`);
   }
-  const manaRegenLevel = p.learnedSkills.manaRegen;
+  const manaRegenLevel = getEffectiveSkillLevel('manaRegen', p);
   if (manaRegenLevel > 0) {
     const skill = SKILLS.manaRegen;
     const bonus = skill.getRegen(manaRegenLevel, p.maxMp);

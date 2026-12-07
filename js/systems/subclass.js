@@ -393,7 +393,7 @@ DEBUFF_DEFS.zeal = { icon: '🎲', name: 'Азарт', cssClass: 'debuff-rune',
   tooltip: (d) => `Азарт ${d.stacks || 0}/${JAEGER_ZEAL_MAX} · копится на критах, тратят Добивание и Ускользнуть. Сгорает после боя.` };
 DEBUFF_DEFS.jgMark = { icon: '🎯', name: 'Метка егеря', cssClass: 'debuff-confused',
   displayCount: () => '',
-  tooltip: () => { const l = state.player.learnedSkills.jgMark || 1; return `Метка егеря · +${SKILLS.jgMark.levels[l - 1].bonus}% урона героя, крит по ней — 2 заряда Азарта.`; } };
+  tooltip: () => { const d = getSkillData('jgMark') || SKILLS.jgMark.levels[0]; return `Метка егеря · +${d.bonus}% урона героя, крит по ней — 2 заряда Азарта.`; } };
 DEBUFF_DEFS.evade = { icon: '💨', name: 'Ускользнуть', cssClass: 'debuff-guard',
   displayCount: (d) => d.charges || 0,
   tooltip: (d) => `Ускользнуть · ещё ${d.charges || 0} атак(и) твари пройдут мимо.` };
@@ -408,7 +408,7 @@ function scIsUndead(m) {
   return !!(m && m.tags && m.tags.includes('dead'));
 }
 function scSkillLvl(id) { return state.player.learnedSkills[id] || 0; }
-function scSkillData(id) { const l = scSkillLvl(id); return l ? SKILLS[id].levels[l - 1] : null; }
+function scSkillData(id) { return getSkillData(id); }
 // Данные изменённой активки подкласса (поля mods, которых нет в SKILLS).
 function scMod(subId, skillId) {
   return hasSubclass(subId) ? SUBCLASSES[subId].mods[skillId] : null;

@@ -159,7 +159,7 @@ function aoeHeal(amount, opts) {
 // ========================================================
 function performAoeSkill(skill, data) {
   const p = state.player;
-  const lvl = getSkillLevel(skill.id);
+  const lvl = getEffectiveSkillLevel(skill.id);
   const kind = skill.aoe.kind;
   let line = '';
   const notes = [];   // v0.31: эффекты — припиской в той же строке, а не отдельными строками
@@ -543,9 +543,7 @@ function trySpreadRot(dead) {
 // ========================================================
 function triggerNatureBreath(kills) {
   const p = state.player;
-  const lvl = (p.learnedSkills && p.learnedSkills.natureHeal) || 0;
-  if (!lvl || !SKILLS.natureHeal) return;
-  const d = SKILLS.natureHeal.levels[lvl - 1];
+  const d = getSkillData('natureHeal');
   if (!d) return;
   let amount = rollHealAmount(d.multiplier);
   if (kills >= 2) amount = Math.floor(amount * 1.5);

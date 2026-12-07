@@ -638,12 +638,122 @@ const T5_MATERIALS = {
     icon: 'img/materials/carapace_steel.webp', sellPrice: 60,
     from: [{ name: 'Пластина бурового панциря', qty: 2 }, { name: 'Ржавый доспех', qty: 1 }, { name: 'Уголь', qty: 1 }],
   },
+  'Гравированное серебро': {
+    icon: 'img/materials/engraved_silver.webp', sellPrice: 60,
+    from: [{ name: 'Чернёное серебро', qty: 1 }, { name: 'Резная кость', qty: 1 }],
+  },
 };
 Object.entries(T5_MATERIALS).forEach(([name, material], index) => {
   RECIPES.resources.push({
     id: 't5Mat' + index, name, icon: material.icon, price: CRAFT_PRICE_RESOURCE_T5, requiresIlgrad: true,
     result: { name, icon: material.icon, type: 'material', sellPrice: material.sellPrice },
     materials: material.from,
+  });
+});
+
+const T5_WEAPONS = [
+  { id: 'sword', name: 'Меч Клятвенных лат', category: 'swords',
+    stats: { pAtk: 116, atbSpeedMod: 0.03, critChance: 2 },
+    materials: [['Панцирная сталь', 20], ['Резная кость', 8], ['Пружинный хрящ', 8], ['Крыловое сухожилие', 12]],
+  },
+  { id: 'greatsword', name: 'Двуручный меч Последней присяги', category: 'swords', two: true,
+    stats: { pAtk: 156, atbSpeedMod: -0.03, critChance: 2 },
+    materials: [['Панцирная сталь', 28], ['Резная кость', 10], ['Клятвенная заклёпка', 8], ['Крыловое сухожилие', 16]],
+  },
+  { id: 'axe', name: 'Топор Мелкарей', category: 'axes',
+    stats: { pAtk: 116 },
+    materials: [['Панцирная сталь', 20], ['Резная кость', 8], ['Серповидный коготь', 8], ['Сгусток личин', 6]],
+  },
+  { id: 'waraxe', name: 'Секира Бурового панциря', category: 'axes', two: true,
+    stats: { pAtk: 156, atbSpeedMod: -0.03 },
+    materials: [['Панцирная сталь', 28], ['Серповидный коготь', 10], ['Клятвенная заклёпка', 8], ['Роговая скоба', 16]],
+  },
+  { id: 'dagger', name: 'Кинжал Жилоплёта', category: 'daggers',
+    stats: { pAtk: 99, atbSpeedMod: 0.10, critChance: 8 },
+    materials: [['Панцирная сталь', 16], ['Серповидный коготь', 10], ['Пружинный хрящ', 8], ['Роговая скоба', 10]],
+  },
+  { id: 'spear', name: 'Копьё Перевёртыша', category: 'spears',
+    stats: { pAtk: 112, atbSpeedMod: 0.02 },
+    materials: [['Панцирная сталь', 20], ['Резная кость', 8], ['Пружинный хрящ', 10], ['Крыловое сухожилие', 12]],
+  },
+  { id: 'pike', name: 'Пика Косторезов', category: 'spears', two: true,
+    stats: { pAtk: 153, atbSpeedMod: -0.02 },
+    materials: [['Панцирная сталь', 26], ['Пружинный хрящ', 10], ['Клятвенная заклёпка', 8], ['Крыловое сухожилие', 16]],
+  },
+  { id: 'bow', name: 'Лук Крыловой жилы', category: 'bows', two: true,
+    stats: { pAtk: 150 },
+    materials: [['Выделанная многоликая кожа', 20], ['Серповидный коготь', 12], ['Пружинный хрящ', 8], ['Роговая скоба', 12]],
+  },
+  { id: 'crossbow', name: 'Арбалет Роговых скоб', category: 'crossbows', two: true,
+    stats: { pAtk: 143, atbSpeedMod: -0.05 },
+    materials: [['Панцирная сталь', 24], ['Резная кость', 10], ['Осколок руны Лича', 8], ['Осколок клятвенных лат', 12]],
+  },
+  { id: 'mace', name: 'Булава Бурового панциря', category: 'maces',
+    stats: { pAtk: 112, atbSpeedMod: -0.02 },
+    materials: [['Панцирная сталь', 20], ['Резная кость', 8], ['Серповидный коготь', 8], ['Сгусток личин', 6]],
+  },
+  { id: 'maul', name: 'Палица Сломанных лат', category: 'maces', two: true,
+    stats: { pAtk: 153, atbSpeedMod: -0.04 },
+    materials: [['Панцирная сталь', 30], ['Резная кость', 10], ['Клятвенная заклёпка', 10], ['Роговая скоба', 12]],
+  },
+  { id: 'staff', name: 'Посох Живого шва', category: 'staves', two: true,
+    stats: { mAtk: 99, atbSpeedMod: -0.05 },
+    materials: [['Шовное полотно', 28], ['Пружинный хрящ', 10], ['Осколок руны Лича', 8], ['Застывшие чернила', 10]],
+  },
+  { id: 'wand', name: 'Жезл Переплётчика', category: 'staves',
+    stats: { mAtk: 48, mpBonus: 120, mpRegenIn: 2 },
+    materials: [['Шовное полотно', 20], ['Резная кость', 8], ['Пружинный хрящ', 8], ['Крыловое сухожилие', 10]],
+  },
+];
+
+T5_WEAPONS.forEach(w => {
+  const icon = `img/weapons/T5/${w.id}.webp`;
+  const result = { name: w.name, icon, type: 'weapon', sellPrice: w.two ? 320 : 240, stats: w.stats };
+  if (w.two) result.twoHanded = true;
+  RECIPES.weapons.push({
+    id: 't5_' + w.id, name: w.name, category: w.category, price: CRAFT_PRICE_GEAR_T5, tier: 5, requiresIlgrad: true, result,
+    materials: w.materials.map(([name, qty]) => ({ name, qty })),
+  });
+});
+
+const T5_JEWELRY = [
+  { id: 't5jewelOath', key: 'oath', name: 'Клятвенные печати',
+    bonus: { pAtkPercent: 8 }, bonusText: 'Физическая атака +8%', material: 'Осколок клятвенных лат',
+    pieces: { ring: 'Кольцо Клятвенной печати', earring: 'Серьга Клятвенной печати', necklace: 'Ожерелье Клятвенных печатей' },
+    extras: { small: { hpBonus: 35 }, necklace: { hpBonus: 55 } },
+  },
+  { id: 't5jewelInk', key: 'ink', name: 'Чернильная вязь',
+    bonus: { mAtkPercent: 8 }, bonusText: 'Магическая атака +8%', material: 'Накладка гримуара',
+    pieces: { ring: 'Кольцо Чернильной вязи', earring: 'Серьга Чернильной вязи', necklace: 'Ожерелье Чернильной вязи' },
+    extras: { small: { hpBonus: 15, mpBonus: 35 }, necklace: { hpBonus: 25, mpBonus: 55 } },
+  },
+];
+
+const T5_JEWELRY_RECIPES = {
+  ring: { silver: 30, common: 'Пружинный хрящ', qty: 15, setMaterial: 10, mDef: 8, sellPrice: 120 },
+  earring: { silver: 30, common: 'Крыловое сухожилие', qty: 15, setMaterial: 10, mDef: 8, sellPrice: 120 },
+  necklace: { silver: 50, common: 'Роговая скоба', qty: 25, setMaterial: 20, mDef: 10, sellPrice: 180 },
+};
+
+T5_JEWELRY.forEach(set => {
+  SETS[set.id] = {
+    name: set.name, bonus: set.bonus, bonusText: set.bonusText, pieces: Object.values(set.pieces),
+    isFullSetEquipped: (equipment = state.player.equipment) => JEWELRY_SLOTS.every(slot => equipment[slot]?.setId === set.id),
+  };
+  Object.entries(T5_JEWELRY_RECIPES).forEach(([type, recipe]) => {
+    const name = set.pieces[type];
+    const icon = `img/jewelry/T5/${set.key}_${type}.webp`;
+    const stats = { mDef: recipe.mDef, ...set.extras[type === 'necklace' ? 'necklace' : 'small'] };
+    RECIPES.jewelry.push({
+      id: `${set.id}_${type}`, name, icon, setId: set.id, price: CRAFT_PRICE_GEAR_T5, tier: 5,
+      requiresIlgrad: true, rollJewelrySkills: true,
+      result: { name, icon, type, sellPrice: recipe.sellPrice, stats, setId: set.id },
+      materials: [
+        { name: 'Гравированное серебро', qty: recipe.silver },
+        { name: recipe.common, qty: recipe.qty },
+        { name: set.material, qty: recipe.setMaterial },
+      ],
+    });
   });
 });
 
