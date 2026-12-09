@@ -1,4 +1,4 @@
-// L2 BROWSER — СБОРКА v0.45 (build.js; правки — в js/**, а не сюда). Файлов: 110
+// L2 BROWSER — СБОРКА v0.45.1 (build.js; правки — в js/**, а не сюда). Файлов: 110
 // ==== ФАЙЛ js/data/config.js ====
 const CHEAT_MULTIPLIER = 10;
 const MP_COST_PER_ATTACK = 5;
@@ -1620,6 +1620,7 @@ return n;
 
 // ==== ФАЙЛ js/data/expeditions.js ====
 const EXPEDITION_HOURS = [2, 4, 8];
+const LIEL_EXPEDITION = { key: 'expedition.underwood', title: 'Улица под домами', hours: 8 };
 const EXPEDITION_RATE = 0.5;
 const EXPEDITION_FULL_BONUS = 0.15;
 const EXPEDITION_MIN_KILLS = 50;
@@ -6304,6 +6305,18 @@ return Math.min(50, total);
 // ==== ФАЙЛ js/data/changelog.js ====
 const CHANGELOG = [
 {
+version: 'v0.45.1',
+date: '09.12.2026',
+title: 'Инвентарь и экспедиции',
+changes: [
+{ icon: '📦', text: 'В инвентаре и на складе появилась кнопка «Сортировать». Она упорядочивает вещи на всех страницах и сохраняет порядок.' },
+{ icon: '⛺', text: 'Выбранный монстр в экспедиции выделяется золотым контуром и галочкой. Над кнопкой «Подготовиться» видны цель и длительность похода.' },
+{ icon: '📜', text: 'После поручения «Очень старое» Лиэль приглашает в первую сюжетную экспедицию «Улица под домами». Поход длится 8 часов. По завершении открываются рассказ в Энциклопедии и запись в Летописи.' },
+{ icon: '🏆', text: 'Восстановили изображение на карточке Зала славы в Ильграде.' },
+{ icon: 'ℹ', text: 'Текущая версия игры отображается рядом с «Обновлениями» на экране входа и при выборе героя.' },
+],
+},
+{
 version: 'v0.45',
 date: '07.12.2026',
 title: 'Арсенал Чрева Зверя',
@@ -7858,6 +7871,18 @@ helloStages: [
 rapportWords: ['Изучает тебя', 'Терпит твои вопросы', 'Считает {интересным|интересной}', 'Доверяет — насколько умеет'],
 more: 'Ещё? *Поправляет очки.* Спрашивай. Мне тоже интересно, что ты спросишь.',
 bye: 'Не буду мешать',
+activities: [{
+id: 'underwood_expedition',
+text: 'Есть новости о черепке из Копей?',
+when: () => canStartLielExpedition(),
+node: {
+text: 'У Марфы в старом погребе я видела тот же узор. Она разрешила снять доски с прохода, если к вечеру мы поставим их на место. Пойдём со мной? Выдели восемь часов — там легко заплутать.',
+options: [
+{ text: 'Отправиться с Лиэль на 8 часов', onSelect: () => expStartLiel() },
+{ text: 'Может быть, позже', next: 'more' },
+],
+},
+}],
 topics: [
 { id: 'name', q: 'Как тебя зовут?', lore: ['guildmage.name'],
 a: 'Лиэль.\n\n*Пауза.*\n\nДа, просто Лиэль. Полное имя ты не выговоришь, а я не хочу слушать, как ты пытаешься.',
@@ -8092,6 +8117,7 @@ camp:        'Пришлось встать на привал прямо пос�
 'title.glorious':    '%loc%: каждая тварь, что там водится, — по тысяче раз. Прославленный охотник. Звучит громко, а руки просто болят.',
 'title.magnificent': '%loc%: до последней твари, всех мастей, по тысяче раз. Великолепный охотник. Кажется, здешние твари теперь сами отдают всё, что у них есть.',
 'expedition.hunt': 'Ушёл{|ла} охотиться надолго — на несколько часов, без спешки и без города за спиной. Вернул{ся|ась} с полной сумкой и гудящими руками.',
+'expedition.underwood': 'Под Андервудом целая сеть старых подвалов. Из некоторых можно подняться прямо в жилые дома, если убрать доски или разобрать кладку. Мы с Лиэль дважды прошли мимо одной и той же меловой стрелки, а потом нашли под соседским домом мощёную улицу. На каменной чаше там такой же узор, как на черепке из Копей. Лиэль отметила чашу на карте. Хочет узнать, куда уходили канавки под дверями.',
 'soul.seen':  'В твари мерцал камень — %gem%. Будто у неё вместо сердца самоцвет. Билась она за него злее обычного.',
 'soul.taken': 'Вынул{|а} камень из убитой твари — %gem%. Тёплый и мерцает, будто ещё живой. Алхимик, наверное, знает, что с таким делать.',
 night:       'Здесь наступила ночь. Звёзды какие-то не такие. Или я просто не помню, какими они были.',
@@ -8193,6 +8219,25 @@ const LORE_CATEGORIES = [
 { id: 'world',  name: 'Мир' },
 ];
 const LORE_ARTICLES = {
+'expedition.underwood': {
+cat: 'places', title: 'Улица под домами', kind: 'Экспедиция с Лиэль · Андервуд', order: 1,
+parts: [{
+key: 'expedition.underwood',
+paragraphs: [
+'Марфа согласилась открыть старый погреб, когда Лиэль пообещала сама вернуть доски на место.',
+'— Отец этот проход заколотил, когда мы сюда въехали, — сказала Марфа. — У соседей такой же был. Они свой заложили кирпичом. Мало ли кто снизу забредёт.',
+'За досками оказался ещё один подвал. Вдоль стен стояли пустые глиняные кувшины, а в дальнем углу был пролом, через который можно было перебраться в соседнее помещение. Лиэль оставила мелом стрелку у пролома. Через четверть часа они увидели её снова, подойдя с другой стороны.',
+'Со второго раза они принялись считать развилки. Некоторые ходы упирались в подвалы жилых домов. Где-то сверху лежал люк, придавленный камнями, где-то лестница заканчивалась свежей кирпичной кладкой. Под одним из перекрытий послышалось, как кто-то отодвинул стул и поставил на пол ведро. Лиэль подняла лампу. Над головой между досками на миг мелькнул свет.',
+'Дальше узкий ход вывел к двум рядам каменных дверей. Между ними сохранилась мостовая с желобом посередине. Лиэль опустила лампу к одной из дверей. По обе стороны косяка торчали железные крючья. На камне над ними остались чёрные пятна.',
+'— Здесь фонари вешали, — сказала она и посветила дальше. Такие же крючья были у каждой двери.',
+'Посреди мостовой стояла круглая каменная чаша. Герой расчистил её край рукавом и увидел три дуги, как на черепке из Копей. Лиэль обошла чашу, заглянула под край и насчитала четыре отверстия. От каждого по мостовой шла тонкая канавка. Две огибали чашу, две уходили под ближайшие двери.',
+'— По улице дождевую воду отводят от домов, — сказала Лиэль. — А здесь её, похоже, пускали внутрь.',
+'В Андервуде уже зажгли окна, когда они выбрались обратно. Лиэль разложила набросок на перевёрнутой бочке и попросила Марфу показать, где стоял соседский дом. Марфа ткнула пальцем в середину листа.',
+'— Тут у тебя улица нарисована. Вот прямо над ней и стоит.',
+'Лиэль передвинула лампу ближе и дорисовала дом поверх улицы.',
+],
+}],
+},
 underwood: {
 cat: 'places', title: 'Андервуд', kind: 'Поселение',
 parts: [
@@ -15057,7 +15102,9 @@ return (r && r[field] != null) ? r[field] : obj[field];
 function buildOwnerChatNodes(npcId) {
 const chat = OWNER_CHATS[npcId];
 const ask = t => ({ text: (ownerTopicAsked(npcId, t.id) ? '✓ ' : '') + raceVariant(t, 'q'), next: 't_' + t.id });
-const menu = () => ownerTopics(npcId).map(ask).concat([{ text: chat.bye, action: 'close' }]);
+const activities = chat.activities || [];
+const menu = () => activities.filter(a => a.when()).map(a => ({ text: a.text, next: a.id }))
+.concat(ownerTopics(npcId).map(ask), [{ text: chat.bye, action: 'close' }]);
 const val = v => String(typeof v === 'function' ? v() : v).replace(/%name%/g, state.player.name || '');
 const helloAgain = () => { const st = raceVariant(chat, 'helloStages'); return st ? st[rapportStage(npcId)] : chat.helloAgain; };
 const nodes = {
@@ -15072,6 +15119,7 @@ options: menu,
 },
 more: { text: chat.more, options: menu },
 };
+activities.forEach(a => { nodes[a.id] = a.node; });
 chat.topics.forEach(t => {
 nodes['t_' + t.id] = {
 text: () => val(topicOpen(npcId, t) ? raceVariant(t, 'a') : t.refuse),
@@ -16575,6 +16623,41 @@ function invMaxSlots() {
 return INVENTORY_MAX_SLOTS + (typeof bagSlotBonus === 'function' ? bagSlotBonus() : 0);
 }
 function invPages() { return Math.ceil(Math.max(invMaxSlots(), state.player.inventory.length) / INVENTORY_PAGE_SIZE); }
+const INVENTORY_SORT_GROUPS = [
+['weapon', 'shield'],
+['helmet', 'armorTop', 'armorBottom', 'gloves', 'boots'],
+['necklace', 'earring', 'ring'],
+['consumable', 'food'],
+['material'],
+];
+const INVENTORY_NAME_ORDER = new Intl.Collator('ru', { numeric: true });
+function getInventorySortGroup(item) {
+if (!item) return INVENTORY_SORT_GROUPS.length + 1;
+const group = INVENTORY_SORT_GROUPS.findIndex(types => types.includes(item.type));
+return group < 0 ? INVENTORY_SORT_GROUPS.length : group;
+}
+function compareInventoryItems(a, b) {
+const groupOrder = getInventorySortGroup(a) - getInventorySortGroup(b);
+if (groupOrder) return groupOrder;
+if (REQ_LEVEL_TYPES.includes(a?.type)) {
+const tierOrder = getItemTier(b) - getItemTier(a);
+if (tierOrder) return tierOrder;
+const rarityOrder = (RARITIES[b.rarity] || RARITIES.white).points
+- (RARITIES[a.rarity] || RARITIES.white).points;
+if (rarityOrder) return rarityOrder;
+}
+return INVENTORY_NAME_ORDER.compare(a?.name ?? '', b?.name ?? '');
+}
+function sortInventoryItems(items) {
+const previousOrder = items.slice();
+items.sort(compareInventoryItems);
+return items.some((item, index) => item !== previousOrder[index]);
+}
+function sortInventory() {
+if (sortInventoryItems(state.player.inventory)) saveCurrentSlot();
+hideTooltip();
+setInventoryPage(0);
+}
 function getInvRefineSuffix(item) {
 if (!item) return '';
 const lvl = item.refineLevel || 0;
@@ -18916,6 +18999,19 @@ storeEl.title = cloudOn ? 'Склад в облаке — общий для вс
 }
 }
 let storageInvPage = 0;
+function sortStorageInventory() {
+sortInventory();
+storageInvPage = 0;
+renderStorageInventoryPanel();
+}
+function sortStorage() {
+if (__storagePulling) { showToast('🏦', 'Склад обновляется из облака…'); return; }
+const items = loadStorage();
+if (sortInventoryItems(items)) saveStorage(items);
+hideTooltip();
+renderStorageStoragePanel();
+updateStorageCounters();
+}
 function renderStorageInventoryPanel() {
 const grid = document.getElementById('storage-inv-grid');
 if (!grid) return;
@@ -18972,6 +19068,7 @@ const grid = document.getElementById('storage-store-grid');
 if (!grid) return;
 grid.innerHTML = '';
 const arr = loadStorage();
+const renderedAt = getStorageLocalUpdatedAt();
 if (typeof refreshItemIcons === 'function') refreshItemIcons(arr);
 const cells = Math.max(STORAGE_MAX_SLOTS, arr.length);
 for (let i = 0; i < cells; i++) {
@@ -18983,7 +19080,7 @@ const isFood = item.type === 'food';
 const rarityClass = (item.rarity && item.rarity !== 'white') ? ' rarity-' + item.rarity : '';
 slot.className = 'inv-slot' + (isConsumable ? ' consumable' : '') + (isFood ? ' food' : '') + rarityClass;
 slot.innerHTML = `${item.icon}<div class="item-name">${item.name}</div>${item.qty > 1 ? `<div class="qty">${item.qty}</div>` : ''}`;
-slot.onclick = () => storageWithdrawItem(i);
+slot.onclick = () => storageWithdrawItem(i, renderedAt);
 slot.onmouseenter = (e) => showItemTooltip(e, item);
 slot.onmouseleave = () => hideTooltip();
 } else {
@@ -19040,10 +19137,15 @@ logLoot(`🏦 На склад: ${item.name}${qtyStr}`, 'log-info');
 keeperDeed('storage.deposit');
 }
 }
-function storageWithdrawItem(storageIdx) {
+function storageWithdrawItem(storageIdx, renderedAt) {
 if (__storagePulling) { showToast('🏦', 'Склад обновляется из облака…'); return; }
 const p = state.player;
 const arr = loadStorage();
+if (renderedAt !== getStorageLocalUpdatedAt()) {
+renderStorageWindow();
+showToast('🏦', 'Склад изменился. Выберите предмет ещё раз');
+return;
+}
 const item = arr[storageIdx];
 if (!item) return;
 if (item.shopId === 'teleportScroll') {
@@ -22540,7 +22642,10 @@ html += `<p class="lore-text locked">🔒 ${escChronicle(p.label || '')} — е�
 return;
 }
 const label = p.label ? `<span class="lore-label">${escChronicle(p.label)} · </span>` : '';
-html += `<p class="lore-text">${label}${chronicleTextHtml(p.text)}</p>`;
+const paragraphs = p.paragraphs || [p.text];
+paragraphs.forEach((text, i) => {
+html += `<p class="lore-text">${i === 0 ? label : ''}${chronicleTextHtml(text)}</p>`;
+});
 if (p.rows) html += `<div class="lore-stats lore-rows">${p.rows.map(r => `<div><span>${r[2] ? `<img class="lore-row-icon" src="${r[2]}" alt="">` : ''}${escChronicle(r[0])}</span>${escChronicle(r[1])}</div>`).join('')}</div>`;
 });
 return html;
@@ -35856,13 +35961,18 @@ const plan = sel ? expPreparationPlan(sel, d.hours, inTown && d.buy) : null;
 d.purchaseKey = plan ? expPlanPurchaseKey(plan) : null;
 const scrollTop = document.querySelector('#exp-overlay.exp-plan .exp-window')?.scrollTop || 0;
 const rows = opts.slice().sort((a, b) => (b.ok - a.ok)).map(o => {
+const selected = sel?.key === o.key;
 const kph = o.pace.ok ? Math.round(o.pace.kph) : 0;
 const info = o.ok
 ? `<span class="exp-mon-pace">автоохота ~${expNum(kph)}/ч · на старте похода до ${expNum(kph * EXPEDITION_RATE)}/ч</span>`
 : `<span class="exp-mon-why">🔒 ${o.reason}</span>`;
-return `<button type="button" class="exp-mon variant-${o.variantId}${o.ok ? '' : ' locked'}${sel && sel.key === o.key ? ' on' : ''}" data-key="${o.key}"${o.ok ? '' : ' disabled'}>
+const mark = selected ? ' <span class="exp-mon-mark" aria-hidden="true">✓ Выбран</span>' : '';
+return `<button type="button" class="exp-mon variant-${o.variantId}${o.ok ? '' : ' locked'}${selected ? ' on' : ''}" data-key="${o.key}" aria-pressed="${selected}"${o.ok ? '' : ' disabled'}>
       <span class="exp-mon-pic" style="background-image:url('${o.template.art}')"></span>
-      <span class="exp-mon-body"><span class="exp-mon-name">${o.name} <small>ур. ${o.level}</small></span>${info}</span>
+      <span class="exp-mon-body">
+        <span class="exp-mon-name">${o.name} <small>ур. ${o.level}</small>${mark}</span>
+        ${info}
+      </span>
     </button>`;
 }).join('');
 const hours = EXPEDITION_HOURS.map(h => `<button type="button" class="exp-hours${d.hours === h ? ' on' : ''}" data-h="${h}">${h} ч</button>`).join('');
@@ -35906,11 +36016,20 @@ const overlay = expOverlay(`
     ${plan ? expForecastHtml(sel, d.hours, plan, plan.cost, `Стоимость сборов · в кошельке ${expNum(state.player.gold)} Оболов`) : '<div class="exp-est exp-est-empty">Выберите, на кого охотиться.</div>'}
     ${pack}
     ${townNote}
-    <div class="exp-actions"><button type="button" class="exp-btn exp-btn-main"${inTown && plan ? '' : ' disabled'} onclick="expPrepareHunt()">Подготовиться</button></div>
+    <div class="exp-actions">
+      ${sel ? `<div class="exp-target-summary">Цель — <b>${sel.name}</b> · выбрано ${d.hours} ч</div>` : ''}
+      <button type="button" class="exp-btn exp-btn-main"${inTown && plan ? '' : ' disabled'} onclick="expPrepareHunt()">Подготовиться</button>
+    </div>
   `, 'exp-plan');
 overlay.firstElementChild.scrollTop = scrollTop;
-document.querySelectorAll('#exp-overlay .exp-mon:not(.locked)').forEach(b => {
-b.onclick = () => { __expDialog.key = b.dataset.key; __expDialog.take = {}; expRenderDialog(); };
+overlay.querySelectorAll('.exp-mon:not(.locked)').forEach(b => {
+b.onclick = () => {
+const wasFocused = b === document.activeElement;
+d.key = b.dataset.key;
+d.take = {};
+expRenderDialog();
+if (wasFocused) overlay.querySelector('.exp-mon.on')?.focus({ preventScroll: true });
+};
 });
 document.querySelectorAll('#exp-overlay .exp-hours').forEach(b => {
 b.onclick = () => { __expDialog.hours = +b.dataset.h; __expDialog.take = {}; expRenderDialog(); };
@@ -36050,21 +36169,49 @@ __expStarting = false;
 if (btn.isConnected) { btn.disabled = false; btn.textContent = label; }
 }
 }
+function canStartLielExpedition() {
+const p = state.player;
+return p.classId && p.currentLocation === 'town' && !p.underwoodFallen &&
+!state.travel.active && !state.battle.breakthrough && !expIsAway() &&
+isQuestDone('lielShard') && !knowsLore(LIEL_EXPEDITION.key);
+}
+async function expStartLiel() {
+if (__expStarting || !canStartLielExpedition()) return;
+const slot = state.activeSlotIndex;
+__expStarting = true;
+try {
+const srv = await expServerNow();
+if (slot !== state.activeSlotIndex || !canStartLielExpedition()) return;
+const b = state.battle;
+if (b.active || b.repeatBattle || b.waitingForResume) closeBattle();
+const now = Date.now();
+state.player.expedition = {
+type: 'lore', loc: 'town', name: LIEL_EXPEDITION.title, hours: LIEL_EXPEDITION.hours,
+startedAt: srv || now, startedLocal: now, serverTime: !!srv,
+};
+closeGuild();
+saveCurrentSlot();
+expShowAway();
+} finally {
+__expStarting = false;
+}
+}
 function expShowAway() {
 const exp = state.player.expedition;
 if (!exp) return;
 const place = LOCATION_NAMES[exp.loc] || exp.loc;
 const tpl = ALL_HUNT_MONSTERS.find(t => t.id === exp.monsterId);
+const lore = exp.type === 'lore';
 expOverlay(`
     <div class="exp-head"><span>⛺ ${state.player.name} в экспедиции</span></div>
-    <div class="exp-away-pic" style="background-image:url('${tpl ? tpl.art : ''}')"></div>
+    ${lore ? '' : `<div class="exp-away-pic" style="background-image:url('${tpl ? tpl.art : ''}')"></div>`}
     <div class="exp-away-where">${place} · ${exp.name} · ${expTripDuration(expReturnMs(exp))}</div>
     <div class="exp-away-left" id="exp-away-left"></div>
     <div class="exp-away-bar"><div class="exp-away-fill" id="exp-away-fill"></div></div>
-    <div class="exp-note">Пока герой в пути, можно играть другим персонажем. При досрочном возвращении награда меньше.</div>
+    <div class="exp-note">Пока герой в пути, можно играть другим персонажем. ${lore ? 'Если вернуться раньше, рассказ не откроется.' : 'При досрочном возвращении награда меньше.'}</div>
     <div class="exp-actions">
       <button type="button" class="exp-btn" onclick="expToCharacterSelect()">К выбору героя</button>
-      <button type="button" class="exp-btn" onclick="expResolve(true)">Не ждать</button>
+      <button type="button" class="exp-btn" onclick="expResolve(true)">${lore ? 'Вернуться досрочно' : 'Не ждать'}</button>
     </div>
   `, 'exp-away');
 clearInterval(__expAwayTimer);
@@ -36142,6 +36289,19 @@ if (slot !== state.activeSlotIndex || p.expedition !== exp) return;
 const elapsed = expElapsedMs(exp, srv);
 const duration = expDurationMs(exp);
 const returnMs = expReturnMs(exp);
+if (exp.type === 'lore') {
+const full = elapsed >= duration;
+if (!early && !full) { expShowAway(); return; }
+p.expedition = null;
+if (full) {
+unlockLore(LIEL_EXPEDITION.key, true);
+annalsFirst(LIEL_EXPEDITION.key, null, { title: LIEL_EXPEDITION.title, loc: exp.loc });
+}
+saveCurrentSlot();
+closeExpeditionDialog();
+showToast('⛺', full ? '«Улица под домами» — в Хрониках. Новая запись — в Летописи' : 'Экспедиция с Лиэль прервана');
+return;
+}
 if (!early && elapsed < returnMs - 1000) { expShowAway(); return; }
 const template = ALL_HUNT_MONSTERS.find(t => t.id === exp.monsterId);
 const supplies = exp.supplies || [];
@@ -36372,8 +36532,10 @@ if (exp) {
 const left = expLeftMsLocal(exp);
 const place = LOCATION_NAMES[exp.loc] || exp.loc;
 if (left > 0) {
+if (exp.type === 'lore') return `<div class="slot-exp">⛺ В экспедиции с Лиэль · осталось ${expFormatLeft(left)}</div>`;
 return `<div class="slot-exp" title="При досрочном возвращении награда меньше">⛺ В экспедиции · ${place} · осталось ${expFormatLeft(left)}</div>`;
 }
+if (exp.type === 'lore') return '<div class="slot-exp done">⛺ Экспедиция с Лиэль окончена</div>';
 return `<div class="slot-exp done">⛺ Экспедиция окончена — заходите за добычей</div>`;
 }
 if ((player.expeditionLoot || []).length) return `<div class="slot-exp done">⛺ Ждёт добыча экспедиции</div>`;
@@ -36385,6 +36547,10 @@ return !!(exp && expLeftMsLocal(exp) > 0);
 }
 function expOnEnterGame() {
 const p = state.player;
+if (p.expedition?.type === 'lore') {
+expShowAway();
+return;
+}
 if (p.expedition) {
 setTimeout(() => expResolve(true), 600);
 return;

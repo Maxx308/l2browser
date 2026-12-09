@@ -173,6 +173,12 @@
 }
 .start-footer small { color: #bfb197; font-size: max(11px, var(--fs-tiny)); }
 .start-links { display: flex; flex-wrap: wrap; gap: 10px 24px; }
+.start-release {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  white-space: nowrap;
+}
 
 .start-roster {
   width: 100%;

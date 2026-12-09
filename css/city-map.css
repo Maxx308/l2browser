@@ -191,6 +191,7 @@
 }
 
 /* Вход в Кузницу Ильграда: одно изображение и два рабочих места. */
+#city-card-ilgrad-leaderboard .city-icon-img,
 [aria-controls="ilgrad-forge-dialog"] .city-icon-img { display: block; }
 
 .ilgrad-forge {

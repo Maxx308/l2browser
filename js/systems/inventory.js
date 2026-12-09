@@ -44,6 +44,49 @@ function invMaxSlots() {
 }
 function invPages() { return Math.ceil(Math.max(invMaxSlots(), state.player.inventory.length) / INVENTORY_PAGE_SIZE); }
 
+// ---------- СОРТИРОВКА ИНВЕНТАРЯ И СКЛАДА ----------
+const INVENTORY_SORT_GROUPS = [
+  ['weapon', 'shield'],
+  ['helmet', 'armorTop', 'armorBottom', 'gloves', 'boots'],
+  ['necklace', 'earring', 'ring'],
+  ['consumable', 'food'],
+  ['material'],
+];
+const INVENTORY_NAME_ORDER = new Intl.Collator('ru', { numeric: true });
+
+function getInventorySortGroup(item) {
+  if (!item) return INVENTORY_SORT_GROUPS.length + 1;
+  const group = INVENTORY_SORT_GROUPS.findIndex(types => types.includes(item.type));
+  return group < 0 ? INVENTORY_SORT_GROUPS.length : group;
+}
+
+function compareInventoryItems(a, b) {
+  const groupOrder = getInventorySortGroup(a) - getInventorySortGroup(b);
+  if (groupOrder) return groupOrder;
+
+  if (REQ_LEVEL_TYPES.includes(a?.type)) {
+    const tierOrder = getItemTier(b) - getItemTier(a);
+    if (tierOrder) return tierOrder;
+    const rarityOrder = (RARITIES[b.rarity] || RARITIES.white).points
+      - (RARITIES[a.rarity] || RARITIES.white).points;
+    if (rarityOrder) return rarityOrder;
+  }
+
+  return INVENTORY_NAME_ORDER.compare(a?.name ?? '', b?.name ?? '');
+}
+
+function sortInventoryItems(items) {
+  const previousOrder = items.slice();
+  items.sort(compareInventoryItems);
+  return items.some((item, index) => item !== previousOrder[index]);
+}
+
+function sortInventory() {
+  if (sortInventoryItems(state.player.inventory)) saveCurrentSlot();
+  hideTooltip();
+  setInventoryPage(0);
+}
+
 // ---------- ХЕЛПЕР: суффикс подгонки для имени ----------
 function getInvRefineSuffix(item) {
   if (!item) return '';

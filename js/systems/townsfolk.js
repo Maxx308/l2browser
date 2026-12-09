@@ -165,7 +165,9 @@ function raceVariant(obj, field) {
 function buildOwnerChatNodes(npcId) {
   const chat = OWNER_CHATS[npcId];
   const ask = t => ({ text: (ownerTopicAsked(npcId, t.id) ? '✓ ' : '') + raceVariant(t, 'q'), next: 't_' + t.id });
-  const menu = () => ownerTopics(npcId).map(ask).concat([{ text: chat.bye, action: 'close' }]);
+  const activities = chat.activities || [];
+  const menu = () => activities.filter(a => a.when()).map(a => ({ text: a.text, next: a.id }))
+    .concat(ownerTopics(npcId).map(ask), [{ text: chat.bye, action: 'close' }]);
 
   // hello может быть функцией (реплика по обстоятельствам); «%name%» — имя героя (v0.32)
   const val = v => String(typeof v === 'function' ? v() : v).replace(/%name%/g, state.player.name || '');
@@ -183,6 +185,7 @@ function buildOwnerChatNodes(npcId) {
     },
     more: { text: chat.more, options: menu },
   };
+  activities.forEach(a => { nodes[a.id] = a.node; });
   chat.topics.forEach(t => {
     nodes['t_' + t.id] = {
       // v0.32: до нужной ступени отношений — отказ (тема не засчитывается)

@@ -334,7 +334,10 @@ function renderLoreArticle(a) {
       return;
     }
     const label = p.label ? `<span class="lore-label">${escChronicle(p.label)} · </span>` : '';
-    html += `<p class="lore-text">${label}${chronicleTextHtml(p.text)}</p>`;
+    const paragraphs = p.paragraphs || [p.text];
+    paragraphs.forEach((text, i) => {
+      html += `<p class="lore-text">${i === 0 ? label : ''}${chronicleTextHtml(text)}</p>`;
+    });
     // v0.32: таблица под куском (статья «Подгонка»)
     if (p.rows) html += `<div class="lore-stats lore-rows">${p.rows.map(r => `<div><span>${r[2] ? `<img class="lore-row-icon" src="${r[2]}" alt="">` : ''}${escChronicle(r[0])}</span>${escChronicle(r[1])}</div>`).join('')}</div>`;
   });

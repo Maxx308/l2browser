@@ -51,6 +51,18 @@
   margin-bottom: calc(10 * var(--u));
 }
 
+.item-grid-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: calc(6 * var(--u));
+}
+
+@media (pointer: coarse) {
+  .item-grid-heading > .btn { min-height: 44px; }
+}
+
 /* v0.26: ячейка не шире 96 px — на широком мониторе раньше выходило 150–225 px.
    На большом экране 10 колонок (страница 30 = ровно 3 ряда), сетка по центру. */
 .inventory-grid {

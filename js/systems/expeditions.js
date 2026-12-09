@@ -584,13 +584,18 @@ function expRenderDialog() {
   const scrollTop = document.querySelector('#exp-overlay.exp-plan .exp-window')?.scrollTop || 0;
 
   const rows = opts.slice().sort((a, b) => (b.ok - a.ok)).map(o => {
+    const selected = sel?.key === o.key;
     const kph = o.pace.ok ? Math.round(o.pace.kph) : 0;
     const info = o.ok
       ? `<span class="exp-mon-pace">автоохота ~${expNum(kph)}/ч · на старте похода до ${expNum(kph * EXPEDITION_RATE)}/ч</span>`
       : `<span class="exp-mon-why">🔒 ${o.reason}</span>`;
-    return `<button type="button" class="exp-mon variant-${o.variantId}${o.ok ? '' : ' locked'}${sel && sel.key === o.key ? ' on' : ''}" data-key="${o.key}"${o.ok ? '' : ' disabled'}>
+    const mark = selected ? ' <span class="exp-mon-mark" aria-hidden="true">✓ Выбран</span>' : '';
+    return `<button type="button" class="exp-mon variant-${o.variantId}${o.ok ? '' : ' locked'}${selected ? ' on' : ''}" data-key="${o.key}" aria-pressed="${selected}"${o.ok ? '' : ' disabled'}>
       <span class="exp-mon-pic" style="background-image:url('${o.template.art}')"></span>
-      <span class="exp-mon-body"><span class="exp-mon-name">${o.name} <small>ур. ${o.level}</small></span>${info}</span>
+      <span class="exp-mon-body">
+        <span class="exp-mon-name">${o.name} <small>ур. ${o.level}</small>${mark}</span>
+        ${info}
+      </span>
     </button>`;
   }).join('');
 
@@ -637,12 +642,21 @@ function expRenderDialog() {
     ${plan ? expForecastHtml(sel, d.hours, plan, plan.cost, `Стоимость сборов · в кошельке ${expNum(state.player.gold)} Оболов`) : '<div class="exp-est exp-est-empty">Выберите, на кого охотиться.</div>'}
     ${pack}
     ${townNote}
-    <div class="exp-actions"><button type="button" class="exp-btn exp-btn-main"${inTown && plan ? '' : ' disabled'} onclick="expPrepareHunt()">Подготовиться</button></div>
+    <div class="exp-actions">
+      ${sel ? `<div class="exp-target-summary">Цель — <b>${sel.name}</b> · выбрано ${d.hours} ч</div>` : ''}
+      <button type="button" class="exp-btn exp-btn-main"${inTown && plan ? '' : ' disabled'} onclick="expPrepareHunt()">Подготовиться</button>
+    </div>
   `, 'exp-plan');
   overlay.firstElementChild.scrollTop = scrollTop;
 
-  document.querySelectorAll('#exp-overlay .exp-mon:not(.locked)').forEach(b => {
-    b.onclick = () => { __expDialog.key = b.dataset.key; __expDialog.take = {}; expRenderDialog(); };
+  overlay.querySelectorAll('.exp-mon:not(.locked)').forEach(b => {
+    b.onclick = () => {
+      const wasFocused = b === document.activeElement;
+      d.key = b.dataset.key;
+      d.take = {};
+      expRenderDialog();
+      if (wasFocused) overlay.querySelector('.exp-mon.on')?.focus({ preventScroll: true });
+    };
   });
   document.querySelectorAll('#exp-overlay .exp-hours').forEach(b => {
     b.onclick = () => { __expDialog.hours = +b.dataset.h; __expDialog.take = {}; expRenderDialog(); };
@@ -793,22 +807,53 @@ async function expStartHunt() {
   }
 }
 
+function canStartLielExpedition() {
+  const p = state.player;
+  return p.classId && p.currentLocation === 'town' && !p.underwoodFallen &&
+    !state.travel.active && !state.battle.breakthrough && !expIsAway() &&
+    isQuestDone('lielShard') && !knowsLore(LIEL_EXPEDITION.key);
+}
+
+async function expStartLiel() {
+  if (__expStarting || !canStartLielExpedition()) return;
+  const slot = state.activeSlotIndex;
+  __expStarting = true;
+  try {
+    const srv = await expServerNow();
+    if (slot !== state.activeSlotIndex || !canStartLielExpedition()) return;
+
+    const b = state.battle;
+    if (b.active || b.repeatBattle || b.waitingForResume) closeBattle();
+    const now = Date.now();
+    state.player.expedition = {
+      type: 'lore', loc: 'town', name: LIEL_EXPEDITION.title, hours: LIEL_EXPEDITION.hours,
+      startedAt: srv || now, startedLocal: now, serverTime: !!srv,
+    };
+    closeGuild();
+    saveCurrentSlot();
+    expShowAway();
+  } finally {
+    __expStarting = false;
+  }
+}
+
 // ---------- ГЕРОЙ В ПУТИ ----------
 function expShowAway() {
   const exp = state.player.expedition;
   if (!exp) return;
   const place = LOCATION_NAMES[exp.loc] || exp.loc;
   const tpl = ALL_HUNT_MONSTERS.find(t => t.id === exp.monsterId);
+  const lore = exp.type === 'lore';
   expOverlay(`
     <div class="exp-head"><span>⛺ ${state.player.name} в экспедиции</span></div>
-    <div class="exp-away-pic" style="background-image:url('${tpl ? tpl.art : ''}')"></div>
+    ${lore ? '' : `<div class="exp-away-pic" style="background-image:url('${tpl ? tpl.art : ''}')"></div>`}
     <div class="exp-away-where">${place} · ${exp.name} · ${expTripDuration(expReturnMs(exp))}</div>
     <div class="exp-away-left" id="exp-away-left"></div>
     <div class="exp-away-bar"><div class="exp-away-fill" id="exp-away-fill"></div></div>
-    <div class="exp-note">Пока герой в пути, можно играть другим персонажем. При досрочном возвращении награда меньше.</div>
+    <div class="exp-note">Пока герой в пути, можно играть другим персонажем. ${lore ? 'Если вернуться раньше, рассказ не откроется.' : 'При досрочном возвращении награда меньше.'}</div>
     <div class="exp-actions">
       <button type="button" class="exp-btn" onclick="expToCharacterSelect()">К выбору героя</button>
-      <button type="button" class="exp-btn" onclick="expResolve(true)">Не ждать</button>
+      <button type="button" class="exp-btn" onclick="expResolve(true)">${lore ? 'Вернуться досрочно' : 'Не ждать'}</button>
     </div>
   `, 'exp-away');
   clearInterval(__expAwayTimer);
@@ -897,6 +942,19 @@ async function expResolve(early) {
     const elapsed = expElapsedMs(exp, srv);
     const duration = expDurationMs(exp);
     const returnMs = expReturnMs(exp);
+    if (exp.type === 'lore') {
+      const full = elapsed >= duration;
+      if (!early && !full) { expShowAway(); return; }
+      p.expedition = null;
+      if (full) {
+        unlockLore(LIEL_EXPEDITION.key, true);
+        annalsFirst(LIEL_EXPEDITION.key, null, { title: LIEL_EXPEDITION.title, loc: exp.loc });
+      }
+      saveCurrentSlot();
+      closeExpeditionDialog();
+      showToast('⛺', full ? '«Улица под домами» — в Хрониках. Новая запись — в Летописи' : 'Экспедиция с Лиэль прервана');
+      return;
+    }
     if (!early && elapsed < returnMs - 1000) { expShowAway(); return; }
     const template = ALL_HUNT_MONSTERS.find(t => t.id === exp.monsterId);
 
@@ -1155,8 +1213,10 @@ function expSlotBadgeHtml(player) {
     const left = expLeftMsLocal(exp);
     const place = LOCATION_NAMES[exp.loc] || exp.loc;
     if (left > 0) {
+      if (exp.type === 'lore') return `<div class="slot-exp">⛺ В экспедиции с Лиэль · осталось ${expFormatLeft(left)}</div>`;
       return `<div class="slot-exp" title="При досрочном возвращении награда меньше">⛺ В экспедиции · ${place} · осталось ${expFormatLeft(left)}</div>`;
     }
+    if (exp.type === 'lore') return '<div class="slot-exp done">⛺ Экспедиция с Лиэль окончена</div>';
     return `<div class="slot-exp done">⛺ Экспедиция окончена — заходите за добычей</div>`;
   }
   if ((player.expeditionLoot || []).length) return `<div class="slot-exp done">⛺ Ждёт добыча экспедиции</div>`;
@@ -1173,6 +1233,10 @@ function expBlocksAutoResume(savedPlayer) {
 // Из loadSlotAndStart — после initGame.
 function expOnEnterGame() {
   const p = state.player;
+  if (p.expedition?.type === 'lore') {
+    expShowAway();
+    return;
+  }
   if (p.expedition) {
     // Зашли героем в пути — он уже вернулся (раньше — по случайной причине, или как раз к концу).
     setTimeout(() => expResolve(true), 600);

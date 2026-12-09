@@ -339,6 +339,21 @@ function updateStorageCounters() {
 // --- Панель инвентаря (слева) ---
 let storageInvPage = 0;   // какая страница сумки открыта в окне склада
 
+function sortStorageInventory() {
+  sortInventory();
+  storageInvPage = 0;
+  renderStorageInventoryPanel();
+}
+
+function sortStorage() {
+  if (__storagePulling) { showToast('🏦', 'Склад обновляется из облака…'); return; }
+  const items = loadStorage();
+  if (sortInventoryItems(items)) saveStorage(items);
+  hideTooltip();
+  renderStorageStoragePanel();
+  updateStorageCounters();
+}
+
 function renderStorageInventoryPanel() {
   const grid = document.getElementById('storage-inv-grid');
   if (!grid) return;
@@ -409,6 +424,7 @@ function renderStorageStoragePanel() {
   grid.innerHTML = '';
 
   const arr = loadStorage();
+  const renderedAt = getStorageLocalUpdatedAt();
   if (typeof refreshItemIcons === 'function') refreshItemIcons(arr);
 
   // v0.25: после объединения складов ячеек может быть больше 30 — показываем все.
@@ -424,7 +440,7 @@ function renderStorageStoragePanel() {
 
       slot.className = 'inv-slot' + (isConsumable ? ' consumable' : '') + (isFood ? ' food' : '') + rarityClass;
       slot.innerHTML = `${item.icon}<div class="item-name">${item.name}</div>${item.qty > 1 ? `<div class="qty">${item.qty}</div>` : ''}`;
-      slot.onclick = () => storageWithdrawItem(i);
+      slot.onclick = () => storageWithdrawItem(i, renderedAt);
       slot.onmouseenter = (e) => showItemTooltip(e, item);
       slot.onmouseleave = () => hideTooltip();
     } else {
@@ -510,10 +526,15 @@ function storageDepositItem(item) {
 //  + Стакается с инвентарём, если такой предмет есть.
 //  + Иначе занимает новую ячейку инвентаря.
 // --------------------------------------------------------
-function storageWithdrawItem(storageIdx) {
+function storageWithdrawItem(storageIdx, renderedAt) {
   if (__storagePulling) { showToast('🏦', 'Склад обновляется из облака…'); return; }
   const p = state.player;
   const arr = loadStorage();
+  if (renderedAt !== getStorageLocalUpdatedAt()) {
+    renderStorageWindow();
+    showToast('🏦', 'Склад изменился. Выберите предмет ещё раз');
+    return;
+  }
   const item = arr[storageIdx];
   if (!item) return;
 

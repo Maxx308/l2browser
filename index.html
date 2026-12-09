@@ -12,22 +12,34 @@
 (function() {
   try {
     fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })
-      .then(function(r) { return r.text(); })
+      .then(function(r) { return r.ok ? r.text() : ''; })
       .then(function(newVersion) {
         newVersion = String(newVersion).trim();
         if (!newVersion) return;
 
-        var oldVersion = localStorage.getItem('l2browser_version') || '';
-
-        if (oldVersion && oldVersion !== newVersion) {
+        try {
+          var oldVersion = localStorage.getItem('l2browser_version') || '';
           localStorage.setItem('l2browser_version', newVersion);
-          var url = new URL(location.href);
-          url.searchParams.set('_v', Date.now());
-          location.replace(url.toString());
-          return;
+          if (oldVersion && oldVersion !== newVersion) {
+            var url = new URL(location.href);
+            url.searchParams.set('_v', Date.now());
+            location.replace(url.toString());
+            return;
+          }
+        } catch (e) {}
+
+        function showVersion() {
+          var label = document.getElementById('start-version');
+          if (!label) return;
+          label.textContent = newVersion;
+          label.hidden = false;
         }
 
-        localStorage.setItem('l2browser_version', newVersion);
+        if (document.readyState === 'loading') {
+          document.addEventListener('DOMContentLoaded', showVersion, { once: true });
+        } else {
+          showVersion();
+        }
       })
       .catch(function() {});
   } catch (e) {}
@@ -86,39 +98,39 @@ applyTextFont(getSavedTextFont());
 <!-- v0.36.2: библиотека облака (Supabase, 213 КБ) переехала вниз, к остальным скриптам:
      в шапке она задерживала показ страницы, пока не скачается целиком. -->
 
-<link rel="stylesheet" href="css/base.css?v=0.45">
-<link rel="stylesheet" href="css/effects.css?v=0.45">
-<link rel="stylesheet" href="css/monsters.css?v=0.45">
-<link rel="stylesheet" href="css/city-map.css?v=0.45">
-<link rel="stylesheet" href="css/battle.css?v=0.45">
-<link rel="stylesheet" href="css/debuffs.css?v=0.45">
-<link rel="stylesheet" href="css/battle-autostop.css?v=0.45">
-<link rel="stylesheet" href="css/battle-arena.css?v=0.45">
-<link rel="stylesheet" href="css/underwood-fall.css?v=0.45">
-<link rel="stylesheet" href="css/battle-session.css?v=0.45">
-<link rel="stylesheet" href="css/battle-rest.css?v=0.45">
-<link rel="stylesheet" href="css/inventory.css?v=0.45">
-<link rel="stylesheet" href="css/inventory-equip.css?v=0.45">
-<link rel="stylesheet" href="css/inventory-slots.css?v=0.45">
-<link rel="stylesheet" href="css/windows.css?v=0.45">
-<link rel="stylesheet" href="css/screens.css?v=0.45">
-<link rel="stylesheet" href="css/patches.css?v=0.45">
-<link rel="stylesheet" href="css/settings.css?v=0.45">
-<link rel="stylesheet" href="css/hunt-rewards.css?v=0.45">
-<link rel="stylesheet" href="css/cheat.css?v=0.45">
-<link rel="stylesheet" href="css/overlays.css?v=0.45">
-<link rel="stylesheet" href="css/dialogue.css?v=0.45">
-<link rel="stylesheet" href="css/storage.css?v=0.45">
-<link rel="stylesheet" href="css/refine.css?v=0.45">
-<link rel="stylesheet" href="css/alchemist.css?v=0.45">
-<link rel="stylesheet" href="css/leaderboard.css?v=0.45">
-<link rel="stylesheet" href="css/hero-inspect.css?v=0.45">
-<link rel="stylesheet" href="css/chronicle.css?v=0.45">
-<link rel="stylesheet" href="css/daynight.css?v=0.45">
-<link rel="stylesheet" href="css/expeditions.css?v=0.45">
-<link rel="stylesheet" href="css/subclass.css?v=0.45">
-<link rel="stylesheet" href="css/vip.css?v=0.45">
-<link rel="stylesheet" href="css/tutorial.css?v=0.45">
+<link rel="stylesheet" href="css/base.css?v=0.45.1">
+<link rel="stylesheet" href="css/effects.css?v=0.45.1">
+<link rel="stylesheet" href="css/monsters.css?v=0.45.1">
+<link rel="stylesheet" href="css/city-map.css?v=0.45.1">
+<link rel="stylesheet" href="css/battle.css?v=0.45.1">
+<link rel="stylesheet" href="css/debuffs.css?v=0.45.1">
+<link rel="stylesheet" href="css/battle-autostop.css?v=0.45.1">
+<link rel="stylesheet" href="css/battle-arena.css?v=0.45.1">
+<link rel="stylesheet" href="css/underwood-fall.css?v=0.45.1">
+<link rel="stylesheet" href="css/battle-session.css?v=0.45.1">
+<link rel="stylesheet" href="css/battle-rest.css?v=0.45.1">
+<link rel="stylesheet" href="css/inventory.css?v=0.45.1">
+<link rel="stylesheet" href="css/inventory-equip.css?v=0.45.1">
+<link rel="stylesheet" href="css/inventory-slots.css?v=0.45.1">
+<link rel="stylesheet" href="css/windows.css?v=0.45.1">
+<link rel="stylesheet" href="css/screens.css?v=0.45.1">
+<link rel="stylesheet" href="css/patches.css?v=0.45.1">
+<link rel="stylesheet" href="css/settings.css?v=0.45.1">
+<link rel="stylesheet" href="css/hunt-rewards.css?v=0.45.1">
+<link rel="stylesheet" href="css/cheat.css?v=0.45.1">
+<link rel="stylesheet" href="css/overlays.css?v=0.45.1">
+<link rel="stylesheet" href="css/dialogue.css?v=0.45.1">
+<link rel="stylesheet" href="css/storage.css?v=0.45.1">
+<link rel="stylesheet" href="css/refine.css?v=0.45.1">
+<link rel="stylesheet" href="css/alchemist.css?v=0.45.1">
+<link rel="stylesheet" href="css/leaderboard.css?v=0.45.1">
+<link rel="stylesheet" href="css/hero-inspect.css?v=0.45.1">
+<link rel="stylesheet" href="css/chronicle.css?v=0.45.1">
+<link rel="stylesheet" href="css/daynight.css?v=0.45.1">
+<link rel="stylesheet" href="css/expeditions.css?v=0.45.1">
+<link rel="stylesheet" href="css/subclass.css?v=0.45.1">
+<link rel="stylesheet" href="css/vip.css?v=0.45.1">
+<link rel="stylesheet" href="css/tutorial.css?v=0.45.1">
 </head>
 <body>
 
@@ -158,7 +170,10 @@ applyTextFont(getSavedTextFont());
     <footer class="start-footer">
       <nav class="start-links" aria-label="Об игре">
         <button type="button" class="start-link" onclick="openStartShot()">Скриншоты</button>
-        <button type="button" class="start-link" onclick="openPatchNotes()">Обновления</button>
+        <span class="start-release">
+          <button type="button" class="start-link" onclick="openPatchNotes()">Обновления</button>
+          <small id="start-version" hidden></small>
+        </span>
       </nav>
       <small>© 2026 Никитин Максим. Все права защищены.</small>
     </footer>
@@ -547,7 +562,10 @@ applyTextFont(getSavedTextFont());
       </div>
 
       <div class="items-panel">
-        <div class="items-title">ПРЕДМЕТЫ</div>
+        <div class="items-title item-grid-heading">
+          <span>ПРЕДМЕТЫ</span>
+          <button type="button" class="btn small" onclick="sortInventory()" aria-label="Сортировать инвентарь">Сортировать</button>
+        </div>
         <div class="inventory-grid" id="inventory-grid"></div>
         <div class="inventory-pagination" id="inventory-pagination"></div>
         <div class="inventory-full-msg" id="inventory-full-msg" style="display:none;">ИНВЕНТАРЬ ПЕРЕПОЛНЕН</div>
@@ -1172,13 +1190,19 @@ applyTextFont(getSavedTextFont());
     </div>
     <div class="storage-body">
       <div class="storage-panel">
-        <div class="storage-panel-title">ИНВЕНТАРЬ</div>
+        <div class="storage-panel-title item-grid-heading">
+          <span>ИНВЕНТАРЬ</span>
+          <button type="button" class="btn small" onclick="sortStorageInventory()" aria-label="Сортировать инвентарь">Сортировать</button>
+        </div>
         <div class="storage-panel-count">Занято: <span id="storage-inv-count">0 / 60</span></div>
         <div class="storage-grid" id="storage-inv-grid"></div>
         <div class="storage-hint">Клик по предмету — положить на склад.</div>
       </div>
       <div class="storage-panel">
-        <div class="storage-panel-title">СКЛАД</div>
+        <div class="storage-panel-title item-grid-heading">
+          <span>СКЛАД</span>
+          <button type="button" class="btn small" onclick="sortStorage()" aria-label="Сортировать склад">Сортировать</button>
+        </div>
         <div class="storage-panel-count">Занято: <span id="storage-store-count">0 / 30</span></div>
         <div class="storage-grid" id="storage-store-grid"></div>
         <div class="storage-hint">Клик по предмету — забрать в инвентарь.</div>
@@ -1578,7 +1602,7 @@ applyTextFont(getSavedTextFont());
      v0.36.2: подключается здесь, а не в шапке (должна стоять раньше js/systems/cloud.js). -->
 <script src="js/vendor/supabase-2.118.0.js" defer></script>
 
-<script src="js/app.bundle.js?v=0.45" defer></script>
+<script src="js/app.bundle.js?v=0.45.1" defer></script>
 
 </body>
 </html>
