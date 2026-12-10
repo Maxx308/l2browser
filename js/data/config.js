@@ -86,6 +86,11 @@ const DISHES = {
   mushroomRoast: { name: 'Жаркое с грибами',      icon: '🍲', pAtkPercent: 5,     text: '+5% физ. атаки' },
   wolfStew:      { name: 'Похлёбка из волчатины', icon: '🥣', maxHpPercent: 5,    text: '+5% к макс. HP' },
   mushroomBrew:  { name: 'Грибной отвар',          icon: '🍵', mpRegenPercent: 15, text: '+15% регенерации маны' },
+  artelFlatbread: { name: 'Лепёшка артели', icon: '🫓', pAtkPercent: 8, text: '+8% физ. атаки' },
+  weaverBrew: { name: 'Взвар Жилоплёта', icon: '🍵', atbPercent: 5, text: '+5% к скорости хода' },
+  twoFacedPie: { name: 'Двуликий пирог', icon: '🥧', mAtkPercent: 8, text: '+8% маг. атаки' },
+  lastWatchStew: { name: 'Похлёбка последнего дозора', icon: '🥣', pDefPercent: 8, mDefPercent: 8, text: '+8% физ. и маг. защиты' },
+  silentHourInfusion: { name: 'Настой немого часа', icon: '🍵', mpRegenPercent: 25, text: '+25% регенерации маны' },
 };
 
 // ==== ТАВЕРНА ====
@@ -99,22 +104,25 @@ const TAVERN_PROF_BONUS_PERCENT = 10;
 
 // ==== МАГИЧЕСКИЕ ТРОПЫ (v0.26) ====
 // Тропа есть везде, где можно пройти пешком, в обе стороны.
-// Цена — от времени пути: 10 Оболов за секунду (30 сек = 300, 60 сек = 600).
-// Новая локация: добавить время в TRAVEL_TIMES — цена посчитается сама.
+// Обычная цена — 10 Оболов за секунду пути. Внутри региона Ильграда цена в 10 раз выше.
 const MAGIC_PATH_PRICE_PER_SECOND = 10;
+const ILGRAD_MAGIC_PATH_PRICE_MULT = 10;
+const ILGRAD_REGION_LOCATIONS = ['ilgrad', 'outskirts', 'belly'];
 
 // Цена тропы from → to, или null, если пути нет.
 function getMagicPathPrice(from, to) {
   const t = travelTime(from, to);
   if (t === undefined) return null;
   if (typeof tutFreeFieldPath === 'function' && tutFreeFieldPath(from, to)) return 0;
-  return t * MAGIC_PATH_PRICE_PER_SECOND;
+  const withinIlgradRegion = ILGRAD_REGION_LOCATIONS.includes(from) && ILGRAD_REGION_LOCATIONS.includes(to);
+  const priceMult = withinIlgradRegion ? ILGRAD_MAGIC_PATH_PRICE_MULT : 1;
+  return t * MAGIC_PATH_PRICE_PER_SECOND * priceMult;
 }
 
 // v0.36: время пути from → to (сек) или undefined. В закрытый город пути нет
 // (Ильград — пока p.ilgradOpen; уйти из него можно всегда).
 function travelTime(from, to) {
-  if (['ilgrad','outskirts','belly'].includes(to) && !(typeof ilgradOpen === 'function' && ilgradOpen())) return undefined;
+  if (ILGRAD_REGION_LOCATIONS.includes(to) && !(typeof ilgradOpen === 'function' && ilgradOpen())) return undefined;
   if (to === 'town' && state.player && state.player.underwoodFallen) return undefined;
   return TRAVEL_TIMES[`${from}->${to}`];
 }
@@ -140,11 +148,13 @@ const TRAVEL_TIMES = {
   'ilgrad->field': 240,
   'mine->ilgrad':  240,
   'ilgrad->mine':  240,
-  // v0.36: Окраины — прямо у стен, ходить только через Ильград.
+  // Дороги между Ильградом, Окраинами и Чревом зверя.
   'ilgrad->outskirts': 30,
   'outskirts->ilgrad': 30,
   'ilgrad->belly': 90,
   'belly->ilgrad': 90,
+  'outskirts->belly': 90,
+  'belly->outskirts': 90,
 };
 
 // ==== НАЗВАНИЯ ЛОКАЦИЙ ====

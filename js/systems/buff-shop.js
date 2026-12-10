@@ -40,10 +40,15 @@ function buffShopDef(kind) {
   };
 }
 
-// Можно ли этому герою покупать бафф.
+function buffShopLockReason(buff) {
+  const p = state.player;
+  if (buff.minLevel && p.level < buff.minLevel) return `С ${buff.minLevel}-го уровня`;
+  if (buff.mageOnly && p.classId !== 'mage') return 'Только для магов';
+  return '';
+}
+
 function buffShopAllowed(buff) {
-  if (buff.mageOnly && state.player.classId !== 'mage') return false;
-  return true;
+  return !buffShopLockReason(buff);
 }
 
 // Бафф по умолчанию в наборе? (пока игрок сам не переключил галочку)
@@ -137,7 +142,7 @@ function buffShopApply(kind, items) {
 
   // v0.29: стайный баф снимает соперника — спрашиваем, если у того ещё есть время
   for (const { buff, n } of items) {
-    if (n <= 0 || !buff.packRival) continue;
+    if (n <= 0 || !buff.packRival || !buffShopAllowed(buff)) continue;
     const rival = d.store[buff.packRival];
     if (rival && rival.timer > 0) {
       const rivalName = GUILD_BUFFS[buff.packRival].name;
@@ -149,7 +154,7 @@ function buffShopApply(kind, items) {
   const parts = [];
   const lore = [];   // v0.32: Энциклопедия — статьи наложенных бафов
   items.forEach(({ buff, n }) => {
-    if (n <= 0) return;
+    if (n <= 0 || !buffShopAllowed(buff)) return;
     if (kind === 'guild' && !isGuildBuffSoldInTown(buff, p.currentLocation)) return;
     const cost = n * d.price(buff);
     if (p.gold < cost) return;
@@ -206,6 +211,8 @@ function buffShopEffectsHtml(kind, buff) {
     return out.join('');
   }
   const eff = buff.effects || {};
+  const hpRegen = guildBuffHpRegenText(eff);
+  if (hpRegen) out.push(`<div class="plus">${hpRegen} · в бою и вне боя</div>`);
   const sign = (v) => (v > 0 ? '+' : '') + v;
   const cls = (v) => (v > 0 ? 'plus' : 'minus');
   if (eff.pAtkPercent) out.push(`<div class="${cls(eff.pAtkPercent)}">${sign(eff.pAtkPercent)}% физ. атака</div>`);
@@ -262,7 +269,8 @@ function buffShopRender(kind) {
   cont.innerHTML = '';
 
   d.defs.forEach(buff => {
-    const allowed = buffShopAllowed(buff);
+    const lockReason = buffShopLockReason(buff);
+    const allowed = !lockReason;
     const timer = buffShopTimer(d, buff);
     const fit = buffShopFit(d, buff);
     const full = fit === 0;
@@ -284,7 +292,7 @@ function buffShopRender(kind) {
       ? `<button class="bs-set-chip ${inSet ? 'on' : ''}" onclick="buffShopToggleSet('${kind}','${buff.id}')" aria-pressed="${inSet}" title="Покупать вместе с набором">${inSet ? '✓ в наборе' : '+ в набор'}</button>`
       : '';
     const note = kind === 'tavern' ? `<div class="note">${buff.desc}</div>` : '';
-    const lock = !allowed ? `<div class="bs-locked">Только для магов</div>` : '';
+    const lock = lockReason ? `<div class="bs-locked">${lockReason}</div>` : '';
     const timeText = timer > 0 ? `осталось ${buffShopDur(timer)}` : 'не активен';
     const priceOne = d.price(buff);
 

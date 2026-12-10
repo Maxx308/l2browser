@@ -645,7 +645,20 @@ const GUILD_BUFFS = {
     effects: { allStatsFlat: 5 },
     desc: 'Даёт +5 к силе, ловкости, телосложению, интеллекту, мудрости и духу.'
   },
+  livingBloodSeal: {
+    id: 'livingBloodSeal', name: 'Печать живой крови', iconPng: 'img/buffs/livingBloodSeal.webp',
+    town: 'ilgrad', minLevel: 30, price: 100000, duration: BUFF_DURATION,
+    effects: { hpRegenFlat: 20, hpRegenMaxHpPercent: 1 },
+    desc: 'Восстанавливает здоровье в бою и вне боя.'
+  },
 };
+
+function guildBuffHpRegenText(effects) {
+  const parts = [];
+  if (effects.hpRegenFlat) parts.push(`${effects.hpRegenFlat} HP`);
+  if (effects.hpRegenMaxHpPercent) parts.push(`${effects.hpRegenMaxHpPercent}% от макс. HP`);
+  return parts.length ? `+${parts.join(' + ')} в сек.` : '';
+}
 
 // ========================================================
 //  ТАВЕРНЯ «КОЗЬЕ ВЫМЯ» — УСИЛЕНИЯ

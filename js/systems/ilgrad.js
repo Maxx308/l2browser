@@ -21,6 +21,7 @@ function ilgradOpen() {
 // До 20 ур. Ильград — серая карточка «В осаде» со слухами; после зова Старейшины — путь на Собрание.
 // После падения Андервуда его карточка на карте становится серой.
 const ILGRAD_MIN_LEVEL = 20;
+const UNDERWOOD_HIDE_LEVEL = 25;
 
 function ilgradRumor() {
   const lvl = state.player.level || 1;
@@ -67,9 +68,13 @@ function renderMapLocks() {
     card.classList.toggle('map-locked', closed);
     card.classList.toggle('map-fallen', loc === 'town' && !!state.player.underwoodFallen);
 
-    // Примета 19 уровня: по карточке Андервуда идёт трещина.
     if (loc === 'town') {
-      const cracked = !!window.FALL_LINES && (state.player.level || 1) >= 19 && !state.player.underwoodFallen;
+      const p = state.player;
+      const hideTown = p.underwoodFallen && ilgradOpen() && !p.fallStage && p.level >= UNDERWOOD_HIDE_LEVEL;
+      card.style.display = hideTown ? 'none' : '';
+
+      // Примета 19 уровня: по карточке Андервуда идёт трещина.
+      const cracked = !!window.FALL_LINES && (p.level || 1) >= 19 && !p.underwoodFallen;
       let crack = card.querySelector(':scope > .map-crack');
       if (cracked && !crack) {
         card.insertAdjacentHTML('afterbegin', '<svg class="map-crack" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M62 0 L58 14 L66 26 L55 38 L60 52 L48 63 L52 78 L44 100 M60 52 L71 60 L77 74 M55 38 L44 34"/></svg>');

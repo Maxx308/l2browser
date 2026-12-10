@@ -46,25 +46,51 @@ function invPages() { return Math.ceil(Math.max(invMaxSlots(), state.player.inve
 
 // ---------- СОРТИРОВКА ИНВЕНТАРЯ И СКЛАДА ----------
 const INVENTORY_SORT_GROUPS = [
+  ['food'],
   ['weapon', 'shield'],
   ['helmet', 'armorTop', 'armorBottom', 'gloves', 'boots'],
   ['necklace', 'earring', 'ring'],
-  ['consumable', 'food'],
+  ['consumable'],
   ['material'],
 ];
+const INVENTORY_SORT_DUST_GROUP = INVENTORY_SORT_GROUPS.length;
+const INVENTORY_SORT_GEM_GROUP = INVENTORY_SORT_DUST_GROUP + 1;
 const INVENTORY_NAME_ORDER = new Intl.Collator('ru', { numeric: true });
 
-function getInventorySortGroup(item) {
-  if (!item) return INVENTORY_SORT_GROUPS.length + 1;
+function getInventorySortGroup(item, gem) {
+  if (!item) return INVENTORY_SORT_GEM_GROUP + 2;
+  if (isDustItem(item)) return INVENTORY_SORT_DUST_GROUP;
+  if (gem) return INVENTORY_SORT_GEM_GROUP;
   const group = INVENTORY_SORT_GROUPS.findIndex(types => types.includes(item.type));
-  return group < 0 ? INVENTORY_SORT_GROUPS.length : group;
+  return group < 0 ? INVENTORY_SORT_GEM_GROUP + 1 : group;
+}
+
+function getInventoryAlchemyColorOrder(color) {
+  const order = ALCHEMY_DUST_ORDER.indexOf(color);
+  return order < 0 ? ALCHEMY_DUST_ORDER.length : order;
+}
+
+function getInventoryDustSortOrder(item) {
+  const dust = Object.values(ALCHEMY_DUST).find(d => d.name === item.name);
+  return getInventoryAlchemyColorOrder(dust?.rarity ?? item.rarity);
 }
 
 function compareInventoryItems(a, b) {
-  const groupOrder = getInventorySortGroup(a) - getInventorySortGroup(b);
+  const gemA = getSoulGemDef(a);
+  const gemB = getSoulGemDef(b);
+  const group = getInventorySortGroup(a, gemA);
+  const groupOrder = group - getInventorySortGroup(b, gemB);
   if (groupOrder) return groupOrder;
 
-  if (REQ_LEVEL_TYPES.includes(a?.type)) {
+  if (group === INVENTORY_SORT_DUST_GROUP) {
+    const colorOrder = getInventoryDustSortOrder(a) - getInventoryDustSortOrder(b);
+    if (colorOrder) return colorOrder;
+  } else if (group === INVENTORY_SORT_GEM_GROUP) {
+    const tierOrder = gemA.tier - gemB.tier;
+    if (tierOrder) return tierOrder;
+    const colorOrder = getInventoryAlchemyColorOrder(gemA.color) - getInventoryAlchemyColorOrder(gemB.color);
+    if (colorOrder) return colorOrder;
+  } else if (REQ_LEVEL_TYPES.includes(a?.type)) {
     const tierOrder = getItemTier(b) - getItemTier(a);
     if (tierOrder) return tierOrder;
     const rarityOrder = (RARITIES[b.rarity] || RARITIES.white).points

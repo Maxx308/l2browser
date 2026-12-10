@@ -92,6 +92,8 @@ function loreBuffRows(kind, b) {
     if (e.atbPercent) rows.push([b.id === 'eloquence' ? 'Скорость каста' : 'Скорость ATB', pct(e.atbPercent)]);
     if (e.accuracyFlat) rows.push(['Точность', '+' + e.accuracyFlat]);
     if (e.blockFlat) rows.push(['Шанс блока', `+${e.blockFlat}% — только со щитом`]);
+    const hpRegen = guildBuffHpRegenText(e);
+    if (hpRegen) rows.push(['Регенерация здоровья', hpRegen]);
     if (b.packMode === 'quiet') {
       rows.push(['Стаи', 'меньше на старте']);
       rows.push(['Подмога', `почти не приходит (×${PACK_BUFF_MODS.quiet.reinforceMult})`]);
@@ -101,12 +103,16 @@ function loreBuffRows(kind, b) {
       rows.push(['Подмога', `сбегается (×${PACK_BUFF_MODS.provoke.reinforceMult})`]);
       rows.push(['Стайный бонус', `дроп до +${PACK_DROP_MAX}%, Оболы до +${PACK_GOLD_MAX}%`]);
     }
+    if (b.minLevel) rows.push(['Уровень', `с ${b.minLevel}-го`]);
     if (b.mageOnly) rows.push(['Кому', 'только магам']);
     if (b.packRival) rows.push(['Не вместе с', `«${GUILD_BUFFS[b.packRival].name}»: покупка одного снимает другой`]);
   }
   const price = kind === 'tavern' ? getTavernBuffPrice() : b.price;
   rows.push(['Действие', `${buffShopDur(b.duration)} за ${buffShopNum(price)} Оболов, время складывается до ${MAX_BUFF_DURATION / 3600} ч`]);
-  rows.push(['Где взять', kind === 'tavern' ? 'Таверна «Козье вымя», Андервуд' : 'Гильдия магов, Андервуд']);
+  let where = 'Гильдия магов, Андервуд';
+  if (kind === 'tavern') where = 'Таверна «Козье вымя», Андервуд';
+  else if (b.town === 'ilgrad') where = 'Башня магов, Ильград';
+  rows.push(['Где взять', where]);
   rows.push(['При гибели', 'спадает']);
   return rows;
 }

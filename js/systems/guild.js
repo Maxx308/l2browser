@@ -48,8 +48,9 @@ function buyGuildBuff(buffId) {
     logLoot(`Сначала выберите класс.`, 'log-info');
     return;
   }
-  if (buff.mageOnly && p.classId !== 'mage') {
-    showToast('🔮', 'Этот бафф только для магов');
+  const lockReason = buffShopLockReason(buff);
+  if (lockReason) {
+    showToast('🔮', lockReason);
     return;
   }
   if (p.gold < buff.price) {

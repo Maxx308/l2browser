@@ -122,6 +122,7 @@ const CRAFT_PRICE_DISH = 150;      // v0.20: блюда       // еда (v0.11)
 const CRAFT_PRICE_HEARTY = 200;    // v0.35.1: Сытное рагу
 const CRAFT_PRICE_FEAST = 1000;    // v0.35.1: Охотничий пир — дорого
 const CRAFT_PRICE_UKHA = 800;      // v0.35.1: Грибная уха — дорого
+const CRAFT_PRICE_BELLY_DISH = 800;
 
 // Рецепты кузницы.
 const RECIPES = {
@@ -477,6 +478,65 @@ const RECIPES = {
       result: { name: 'Грибной отвар', icon: 'img/materials/dish_mushroom_brew.webp', type: 'food', sellPrice: 15,
         food: { healPerSec: 1, duration: DISH_DURATION, dish: 'mushroomBrew' } },
       materials: [{ name: 'Пещерный гриб', qty: 3 }, { name: 'Нить', qty: 1 }] },
+
+    // Блюда Чрева Зверя в Кузнице Ильграда.
+    ...[
+      {
+        id: 'artelFlatbread',
+        icon: 'img/materials/dish_artel_flatbread.webp',
+        materials: [
+          { name: 'Очажный корень', qty: 2 },
+          { name: 'Грибная закваска', qty: 1 },
+          { name: 'Мясо', qty: 3 },
+          { name: 'Уголь', qty: 1 },
+        ],
+      },
+      {
+        id: 'weaverBrew',
+        icon: 'img/materials/dish_weaver_brew.webp',
+        materials: [
+          { name: 'Росный лишайник', qty: 2 },
+          { name: 'Коконный мёд', qty: 1 },
+          { name: 'Ветвь', qty: 2 },
+        ],
+      },
+      {
+        id: 'twoFacedPie',
+        icon: 'img/materials/dish_two_faced_pie.webp',
+        materials: [
+          { name: 'Двуликий гриб', qty: 2 },
+          { name: 'Переливчатая ягода', qty: 1 },
+          { name: 'Грибная закваска', qty: 1 },
+          { name: 'Уголь', qty: 1 },
+        ],
+      },
+      {
+        id: 'lastWatchStew',
+        icon: 'img/materials/dish_last_watch_stew.webp',
+        materials: [
+          { name: 'Караульный сухарь', qty: 2 },
+          { name: 'Дозорная соль', qty: 1 },
+          { name: 'Мясо', qty: 4 },
+          { name: 'Уголь', qty: 2 },
+        ],
+      },
+      {
+        id: 'silentHourInfusion',
+        icon: 'img/materials/dish_silent_hour_infusion.webp',
+        materials: [
+          { name: 'Пепельный лист', qty: 2 },
+          { name: 'Чёрный мак', qty: 1 },
+          { name: 'Коконный мёд', qty: 1 },
+          { name: 'Уголь', qty: 1 },
+        ],
+      },
+    ].map(({ id, icon, materials }) => {
+      const name = DISHES[id].name;
+      return {
+        id, name, icon, materials, price: CRAFT_PRICE_BELLY_DISH, requiresIlgrad: true,
+        result: { name, icon, type: 'food', sellPrice: 15, food: { duration: DISH_DURATION, dish: id } },
+      };
+    }),
   ],
 };
 

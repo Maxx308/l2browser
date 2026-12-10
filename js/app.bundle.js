@@ -1,4 +1,4 @@
-// L2 BROWSER — СБОРКА v0.45.1 (build.js; правки — в js/**, а не сюда). Файлов: 110
+// L2 BROWSER — СБОРКА v0.46 (build.js; правки — в js/**, а не сюда). Файлов: 110
 // ==== ФАЙЛ js/data/config.js ====
 const CHEAT_MULTIPLIER = 10;
 const MP_COST_PER_ATTACK = 5;
@@ -46,6 +46,11 @@ const DISHES = {
 mushroomRoast: { name: 'Жаркое с грибами',      icon: '🍲', pAtkPercent: 5,     text: '+5% физ. атаки' },
 wolfStew:      { name: 'Похлёбка из волчатины', icon: '🥣', maxHpPercent: 5,    text: '+5% к макс. HP' },
 mushroomBrew:  { name: 'Грибной отвар',          icon: '🍵', mpRegenPercent: 15, text: '+15% регенерации маны' },
+artelFlatbread: { name: 'Лепёшка артели', icon: '🫓', pAtkPercent: 8, text: '+8% физ. атаки' },
+weaverBrew: { name: 'Взвар Жилоплёта', icon: '🍵', atbPercent: 5, text: '+5% к скорости хода' },
+twoFacedPie: { name: 'Двуликий пирог', icon: '🥧', mAtkPercent: 8, text: '+8% маг. атаки' },
+lastWatchStew: { name: 'Похлёбка последнего дозора', icon: '🥣', pDefPercent: 8, mDefPercent: 8, text: '+8% физ. и маг. защиты' },
+silentHourInfusion: { name: 'Настой немого часа', icon: '🍵', mpRegenPercent: 25, text: '+25% регенерации маны' },
 };
 const BUFF_DURATION = 60 * 60;
 const BUFF_PRICE = 2000;
@@ -54,14 +59,18 @@ const TAVERN_BUFF_PRICE_BASE = BUFF_PRICE;
 const TAVERN_XP_BONUS_PERCENT = 10;
 const TAVERN_PROF_BONUS_PERCENT = 10;
 const MAGIC_PATH_PRICE_PER_SECOND = 10;
+const ILGRAD_MAGIC_PATH_PRICE_MULT = 10;
+const ILGRAD_REGION_LOCATIONS = ['ilgrad', 'outskirts', 'belly'];
 function getMagicPathPrice(from, to) {
 const t = travelTime(from, to);
 if (t === undefined) return null;
 if (typeof tutFreeFieldPath === 'function' && tutFreeFieldPath(from, to)) return 0;
-return t * MAGIC_PATH_PRICE_PER_SECOND;
+const withinIlgradRegion = ILGRAD_REGION_LOCATIONS.includes(from) && ILGRAD_REGION_LOCATIONS.includes(to);
+const priceMult = withinIlgradRegion ? ILGRAD_MAGIC_PATH_PRICE_MULT : 1;
+return t * MAGIC_PATH_PRICE_PER_SECOND * priceMult;
 }
 function travelTime(from, to) {
-if (['ilgrad','outskirts','belly'].includes(to) && !(typeof ilgradOpen === 'function' && ilgradOpen())) return undefined;
+if (ILGRAD_REGION_LOCATIONS.includes(to) && !(typeof ilgradOpen === 'function' && ilgradOpen())) return undefined;
 if (to === 'town' && state.player && state.player.underwoodFallen) return undefined;
 return TRAVEL_TIMES[`${from}->${to}`];
 }
@@ -84,6 +93,8 @@ const TRAVEL_TIMES = {
 'outskirts->ilgrad': 30,
 'ilgrad->belly': 90,
 'belly->ilgrad': 90,
+'outskirts->belly': 90,
+'belly->outskirts': 90,
 };
 const LOCATION_NAMES = {
 town:  'Город Андервуд',
@@ -1405,7 +1416,7 @@ drops: [
 },
 ];
 const BELLY_PREVIEW_STATS = {
-atk: 48,
+atk: 62,
 goldMin: 360, goldMax: 440, goldChance: 85,
 pack: 'solo', drops: [],
 };
@@ -1415,14 +1426,16 @@ id: 'melkari', name: 'Мелкари', level: 30,
 basicSkill: 'crewRaid', skill: 'trip',
 tags: ['artel', 'warrior', 'flesh', 'keen', 'cave'],
 pack: 'crew',
-hp: 1500, atk: 48, attackType: 'physical',
-pDef: 104, mDef: 51,
+hp: 1300, atk: 62, attackType: 'physical',
+pDef: 135, mDef: 66,
 goldMin: 360, goldMax: 440, goldChance: 85,
 art: 'img/monsters/melkari-bonecarvers.webp',
 drops: [
 { name: 'Роговая скоба', icon: 'img/materials/horn_clamp.webp', chance: 2.5, type: 'material', sellPrice: 10 },
 { name: 'Пластина бурового панциря', icon: 'img/materials/burrow_shell_plate.webp', chance: 2.5, type: 'material', sellPrice: 10 },
 { name: 'Резная кость', icon: 'img/materials/carved_bone.webp', chance: 1.5, type: 'material', sellPrice: 10 },
+{ name: 'Очажный корень', icon: 'img/materials/hearth_root.webp', chance: 1, type: 'material', sellPrice: 10 },
+{ name: 'Грибная закваска', icon: 'img/materials/mushroom_starter.webp', chance: 1, type: 'material', sellPrice: 10 },
 ],
 },
 {
@@ -1432,12 +1445,14 @@ tags: ['flying', 'beast', 'swift', 'sharp', 'cave'],
 weapon: 'daggers',
 skill: 'weaverBreath',
 skillRotation: [null, 'weaverBackstab', null, 'weaverFlurry'],
-hp: 1750, pDef: 95, mDef: 59,
+hp: 1500, pDef: 124, mDef: 77,
 art: 'img/monsters/sinew-weaver.webp',
 drops: [
 { name: 'Шовная нить', icon: 'img/materials/suture_thread.webp', chance: 3.5, type: 'material', sellPrice: 12 },
 { name: 'Крыловое сухожилие', icon: 'img/materials/wing_sinew.webp', chance: 2, type: 'material', sellPrice: 12 },
 { name: 'Серповидный коготь', icon: 'img/materials/crescent_claw.webp', chance: 1.5, type: 'material', sellPrice: 12 },
+{ name: 'Росный лишайник', icon: 'img/materials/dewy_lichen.webp', chance: 1, type: 'material', sellPrice: 12 },
+{ name: 'Коконный мёд', icon: 'img/materials/cocoon_honey.webp', chance: 1, type: 'material', sellPrice: 12 },
 ],
 },
 {
@@ -1445,12 +1460,14 @@ drops: [
 id: 'shapeshifter', name: 'Перевёртыш', level: 34, attackType: 'magic',
 tags: ['mimic', 'flesh', 'thickhide', 'cave'],
 weapon: 'spears',
-hp: 2000, pDef: 111, mDef: 69,
+hp: 1700, pDef: 144, mDef: 90,
 art: 'img/monsters/shapeshifter.webp',
 drops: [
 { name: 'Многоликая кожа', icon: 'img/materials/manyfaced_hide.webp', chance: 2.5, type: 'material', sellPrice: 12 },
 { name: 'Сгусток личин', icon: 'img/materials/mask_clot.webp', chance: 1.5, type: 'material', sellPrice: 16 },
 { name: 'Пружинный хрящ', icon: 'img/materials/spring_cartilage.webp', chance: 1.25, type: 'material', sellPrice: 16 },
+{ name: 'Двуликий гриб', icon: 'img/materials/two_faced_mushroom.webp', chance: 1, type: 'material', sellPrice: 12 },
+{ name: 'Переливчатая ягода', icon: 'img/materials/iridescent_berry.webp', chance: 1, type: 'material', sellPrice: 12 },
 ],
 },
 {
@@ -1460,13 +1477,15 @@ tags: ['dead', 'bone', 'warrior', 'formation', 'summoner', 'cave'],
 weapon: 'swords',
 skill: 'knightSummon',
 skillRotation: ['knightChallenge', 'knightWave'],
-hp: 2350, pDef: 129, mDef: 65,
+hp: 2000, pDef: 168, mDef: 85,
 art: 'img/monsters/death-knight.webp',
 drops: [
 { name: 'Осколок клятвенных лат', icon: 'img/materials/sworn_armor_shard.webp', chance: 1.5, type: 'material', sellPrice: 14 },
 { name: 'Роговая скоба', icon: 'img/materials/horn_clamp.webp', chance: 2, type: 'material', sellPrice: 10 },
 { name: 'Клятвенная заклёпка', icon: 'img/materials/oath_rivet.webp', chance: 1.2, type: 'material', sellPrice: 14 },
 { name: 'Печать присяги', icon: 'img/materials/oath_seal.webp', chance: 0.35, type: 'material', sellPrice: 100, rare: true },
+{ name: 'Караульный сухарь', icon: 'img/materials/watch_rusk.webp', chance: 1, type: 'material', sellPrice: 14 },
+{ name: 'Дозорная соль', icon: 'img/materials/watch_salt.webp', chance: 1, type: 'material', sellPrice: 14 },
 ],
 },
 {
@@ -1475,13 +1494,15 @@ id: 'lich', name: 'Лич', level: 38, attackType: 'magic',
 tags: ['dead', 'bone', 'summoner', 'cave'],
 skill: 'lichSummon',
 skillRotation: ['lichWeakness', 'lichBonds', null, 'lichWeakness', null, 'lichBonds', null],
-hp: 2700, pDef: 95, mDef: 89,
+hp: 2300, pDef: 124, mDef: 116,
 art: 'img/monsters/lich.webp',
 drops: [
 { name: 'Накладка гримуара', icon: 'img/materials/grimoire_mount.webp', chance: 1.5, type: 'material', sellPrice: 14 },
 { name: 'Застывшие чернила', icon: 'img/materials/solidified_ink.webp', chance: 1.5, type: 'material', sellPrice: 16 },
 { name: 'Осколок руны Лича', icon: 'img/materials/lich_rune_fragment.webp', chance: 1, type: 'material', sellPrice: 16 },
 { name: 'Живая страница', icon: 'img/materials/living_page.webp', chance: 0.35, type: 'material', sellPrice: 90, rare: true },
+{ name: 'Пепельный лист', icon: 'img/materials/ashen_leaf.webp', chance: 1, type: 'material', sellPrice: 14 },
+{ name: 'Чёрный мак', icon: 'img/materials/black_poppy.webp', chance: 1, type: 'material', sellPrice: 14 },
 ],
 },
 ];
@@ -2227,7 +2248,19 @@ town: 'ilgrad', price: BUFF_PRICE * 2, duration: BUFF_DURATION,
 effects: { allStatsFlat: 5 },
 desc: 'Даёт +5 к силе, ловкости, телосложению, интеллекту, мудрости и духу.'
 },
+livingBloodSeal: {
+id: 'livingBloodSeal', name: 'Печать живой крови', iconPng: 'img/buffs/livingBloodSeal.webp',
+town: 'ilgrad', minLevel: 30, price: 100000, duration: BUFF_DURATION,
+effects: { hpRegenFlat: 20, hpRegenMaxHpPercent: 1 },
+desc: 'Восстанавливает здоровье в бою и вне боя.'
+},
 };
+function guildBuffHpRegenText(effects) {
+const parts = [];
+if (effects.hpRegenFlat) parts.push(`${effects.hpRegenFlat} HP`);
+if (effects.hpRegenMaxHpPercent) parts.push(`${effects.hpRegenMaxHpPercent}% от макс. HP`);
+return parts.length ? `+${parts.join(' + ')} в сек.` : '';
+}
 const TAVERN_BUFFS = {
 rest: {
 id: 'rest',
@@ -5388,6 +5421,7 @@ const CRAFT_PRICE_DISH = 150;
 const CRAFT_PRICE_HEARTY = 200;
 const CRAFT_PRICE_FEAST = 1000;
 const CRAFT_PRICE_UKHA = 800;
+const CRAFT_PRICE_BELLY_DISH = 800;
 const RECIPES = {
 resources: [
 { id: 'fabric', name: 'Ткань', icon: 'img/materials/fabric.webp', price: CRAFT_PRICE_RESOURCE,
@@ -5671,6 +5705,63 @@ materials: [{ name: 'Мясо', qty: 2 }, { name: 'Кости', qty: 2 }, { name
 result: { name: 'Грибной отвар', icon: 'img/materials/dish_mushroom_brew.webp', type: 'food', sellPrice: 15,
 food: { healPerSec: 1, duration: DISH_DURATION, dish: 'mushroomBrew' } },
 materials: [{ name: 'Пещерный гриб', qty: 3 }, { name: 'Нить', qty: 1 }] },
+...[
+{
+id: 'artelFlatbread',
+icon: 'img/materials/dish_artel_flatbread.webp',
+materials: [
+{ name: 'Очажный корень', qty: 2 },
+{ name: 'Грибная закваска', qty: 1 },
+{ name: 'Мясо', qty: 3 },
+{ name: 'Уголь', qty: 1 },
+],
+},
+{
+id: 'weaverBrew',
+icon: 'img/materials/dish_weaver_brew.webp',
+materials: [
+{ name: 'Росный лишайник', qty: 2 },
+{ name: 'Коконный мёд', qty: 1 },
+{ name: 'Ветвь', qty: 2 },
+],
+},
+{
+id: 'twoFacedPie',
+icon: 'img/materials/dish_two_faced_pie.webp',
+materials: [
+{ name: 'Двуликий гриб', qty: 2 },
+{ name: 'Переливчатая ягода', qty: 1 },
+{ name: 'Грибная закваска', qty: 1 },
+{ name: 'Уголь', qty: 1 },
+],
+},
+{
+id: 'lastWatchStew',
+icon: 'img/materials/dish_last_watch_stew.webp',
+materials: [
+{ name: 'Караульный сухарь', qty: 2 },
+{ name: 'Дозорная соль', qty: 1 },
+{ name: 'Мясо', qty: 4 },
+{ name: 'Уголь', qty: 2 },
+],
+},
+{
+id: 'silentHourInfusion',
+icon: 'img/materials/dish_silent_hour_infusion.webp',
+materials: [
+{ name: 'Пепельный лист', qty: 2 },
+{ name: 'Чёрный мак', qty: 1 },
+{ name: 'Коконный мёд', qty: 1 },
+{ name: 'Уголь', qty: 1 },
+],
+},
+].map(({ id, icon, materials }) => {
+const name = DISHES[id].name;
+return {
+id, name, icon, materials, price: CRAFT_PRICE_BELLY_DISH, requiresIlgrad: true,
+result: { name, icon, type: 'food', sellPrice: 15, food: { duration: DISH_DURATION, dish: id } },
+};
+}),
 ],
 };
 const T4_MATERIALS = {
@@ -6304,6 +6395,20 @@ return Math.min(50, total);
 
 // ==== ФАЙЛ js/data/changelog.js ====
 const CHANGELOG = [
+{
+version: 'v0.46',
+date: '10.12.2026',
+title: 'Печать живой крови',
+changes: [
+{ icon: '🔮', text: 'С 30-го уровня в Башне магов Ильграда доступна «Печать живой крови». За 100 000 Оболов она на час добавляет 20 HP + 1% от максимального здоровья в секунду в бою и вне боя.' },
+{ icon: '🍄', text: 'В Чреве зверя у каждого из пяти монстров появилось по два новых ингредиента. Шанс выпадения каждого составляет 1% у обычных, 3% у древних и 10% у кровавых противников.' },
+{ icon: '🍲', text: 'В Кузнице Ильграда можно приготовить пять новых блюд за 800 Оболов за порцию. Они на час усиливают физическую атаку, магическую атаку, обе защиты, скорость хода или регенерацию маны.' },
+{ icon: '⚔', text: 'Атака, физическая и магическая защита пяти монстров Чрева зверя выросли примерно на 30%. Здоровье уменьшилось примерно на 15%.' },
+{ icon: '👣', text: 'Окраины и Чрево зверя соединяет прямой пеший переход по 1 минуте 30 секунд в каждую сторону. Магические тропы внутри региона Ильграда подорожали в 10 раз.' },
+{ icon: '📦', text: 'Сортировка в сумке и на складе ставит еду в первые ячейки. Пыль, сырые и огранённые камни идут отдельными группами в порядке цветов Алхимии.' },
+{ icon: '🏚', text: 'У героя с 25-го уровня, завершившего Прорыв в Ильград, с карты скрывается карточка павшего Андервуда.' },
+],
+},
 {
 version: 'v0.45.1',
 date: '09.12.2026',
@@ -10118,6 +10223,7 @@ p.dropBonusFromRefine = refineDropBonus;
 p.hpRegenOutBonus += refineHpRegenOut;
 p.mpRegenOutBonus += refineMpRegenOut;
 p.buffBonuses = [];
+let guildHpRegenFlat = 0, guildHpRegenMaxHpPercent = 0;
 Object.keys(p.guildBuffs).forEach(buffId => {
 const active = p.guildBuffs[buffId];
 if (!active || active.timer <= 0) return;
@@ -10129,6 +10235,10 @@ return;
 }
 const eff = buff.effects;
 const details = [];
+guildHpRegenFlat += eff.hpRegenFlat || 0;
+guildHpRegenMaxHpPercent += eff.hpRegenMaxHpPercent || 0;
+const hpRegen = guildBuffHpRegenText(eff);
+if (hpRegen) details.push(hpRegen);
 if (eff.allStatsFlat) details.push(`+${eff.allStatsFlat} ко всем базовым характеристикам`);
 if (eff.preserveTurn) details.push('защита от оглушения или сбивания шкалы один раз за бой');
 if (eff.pAtkPercent) { p.pAtk = Math.floor(p.pAtk * (1 + eff.pAtkPercent / 100)); details.push(`${eff.pAtkPercent > 0 ? '+' : ''}${eff.pAtkPercent}% физ.атк`); }
@@ -10151,9 +10261,16 @@ p.buffBonuses.push(`${buff.name}: ${details.join(', ')}`);
 const dish = p.dish && p.dish.timer > 0 ? DISHES[p.dish.id] : null;
 if (dish) {
 if (dish.pAtkPercent) p.pAtk = Math.floor(p.pAtk * (1 + dish.pAtkPercent / 100));
+if (dish.mAtkPercent) p.mAtk = Math.floor(p.mAtk * (1 + dish.mAtkPercent / 100));
+if (dish.pDefPercent) p.pDef = Math.floor(p.pDef * (1 + dish.pDefPercent / 100));
+if (dish.mDefPercent) p.mDef = Math.floor(p.mDef * (1 + dish.mDefPercent / 100));
+if (dish.atbPercent) p.atbSpeed *= 1 + dish.atbPercent / 100;
 if (dish.maxHpPercent) p.maxHp = Math.floor(p.maxHp * (1 + dish.maxHpPercent / 100));
 p.buffBonuses.push(`${dish.name}: ${dish.text}`);
 }
+const guildHpRegen = guildHpRegenFlat + p.maxHp * guildHpRegenMaxHpPercent / 100;
+p.hpRegenIn += guildHpRegen;
+p.hpRegenOutBonus += guildHpRegen;
 const orcBloodLevel = getEffectiveSkillLevel('orcBlood', p);
 if (orcBloodLevel > 0) {
 const skill = SKILLS.orcBlood;
@@ -16008,8 +16125,9 @@ showToast('🔮', 'Сначала выберите класс');
 logLoot(`Сначала выберите класс.`, 'log-info');
 return;
 }
-if (buff.mageOnly && p.classId !== 'mage') {
-showToast('🔮', 'Этот бафф только для магов');
+const lockReason = buffShopLockReason(buff);
+if (lockReason) {
+showToast('🔮', lockReason);
 return;
 }
 if (p.gold < buff.price) {
@@ -16141,9 +16259,14 @@ emoji: place ? place.emoji : '🍺', listId: 'tavern-list', barId: 'tavern-setba
 where: place ? place.where : 'Таверна', owner: place ? place.owner : 'hostess',
 };
 }
+function buffShopLockReason(buff) {
+const p = state.player;
+if (buff.minLevel && p.level < buff.minLevel) return `С ${buff.minLevel}-го уровня`;
+if (buff.mageOnly && p.classId !== 'mage') return 'Только для магов';
+return '';
+}
 function buffShopAllowed(buff) {
-if (buff.mageOnly && state.player.classId !== 'mage') return false;
-return true;
+return !buffShopLockReason(buff);
 }
 function buffShopDefaultInSet(kind, buff) {
 if (!buffShopAllowed(buff)) return false;
@@ -16217,7 +16340,7 @@ const p = state.player;
 const d = buffShopDef(kind);
 if (!p.classId) { showToast(d.emoji, 'Сначала выберите класс'); return; }
 for (const { buff, n } of items) {
-if (n <= 0 || !buff.packRival) continue;
+if (n <= 0 || !buff.packRival || !buffShopAllowed(buff)) continue;
 const rival = d.store[buff.packRival];
 if (rival && rival.timer > 0) {
 const rivalName = GUILD_BUFFS[buff.packRival].name;
@@ -16228,7 +16351,7 @@ let spent = 0;
 const parts = [];
 const lore = [];
 items.forEach(({ buff, n }) => {
-if (n <= 0) return;
+if (n <= 0 || !buffShopAllowed(buff)) return;
 if (kind === 'guild' && !isGuildBuffSoldInTown(buff, p.currentLocation)) return;
 const cost = n * d.price(buff);
 if (p.gold < cost) return;
@@ -16280,6 +16403,8 @@ else if (buff.effect === 'profPercent') out.push(`<div class="plus">+${buff.valu
 return out.join('');
 }
 const eff = buff.effects || {};
+const hpRegen = guildBuffHpRegenText(eff);
+if (hpRegen) out.push(`<div class="plus">${hpRegen} · в бою и вне боя</div>`);
 const sign = (v) => (v > 0 ? '+' : '') + v;
 const cls = (v) => (v > 0 ? 'plus' : 'minus');
 if (eff.pAtkPercent) out.push(`<div class="${cls(eff.pAtkPercent)}">${sign(eff.pAtkPercent)}% физ. атака</div>`);
@@ -16327,7 +16452,8 @@ if (!cont) return;
 const p = state.player;
 cont.innerHTML = '';
 d.defs.forEach(buff => {
-const allowed = buffShopAllowed(buff);
+const lockReason = buffShopLockReason(buff);
+const allowed = !lockReason;
 const timer = buffShopTimer(d, buff);
 const fit = buffShopFit(d, buff);
 const full = fit === 0;
@@ -16346,7 +16472,7 @@ const setChip = allowed
 ? `<button class="bs-set-chip ${inSet ? 'on' : ''}" onclick="buffShopToggleSet('${kind}','${buff.id}')" aria-pressed="${inSet}" title="Покупать вместе с набором">${inSet ? '✓ в наборе' : '+ в набор'}</button>`
 : '';
 const note = kind === 'tavern' ? `<div class="note">${buff.desc}</div>` : '';
-const lock = !allowed ? `<div class="bs-locked">Только для магов</div>` : '';
+const lock = lockReason ? `<div class="bs-locked">${lockReason}</div>` : '';
 const timeText = timer > 0 ? `осталось ${buffShopDur(timer)}` : 'не активен';
 const priceOne = d.price(buff);
 card.innerHTML =
@@ -16624,22 +16750,46 @@ return INVENTORY_MAX_SLOTS + (typeof bagSlotBonus === 'function' ? bagSlotBonus(
 }
 function invPages() { return Math.ceil(Math.max(invMaxSlots(), state.player.inventory.length) / INVENTORY_PAGE_SIZE); }
 const INVENTORY_SORT_GROUPS = [
+['food'],
 ['weapon', 'shield'],
 ['helmet', 'armorTop', 'armorBottom', 'gloves', 'boots'],
 ['necklace', 'earring', 'ring'],
-['consumable', 'food'],
+['consumable'],
 ['material'],
 ];
+const INVENTORY_SORT_DUST_GROUP = INVENTORY_SORT_GROUPS.length;
+const INVENTORY_SORT_GEM_GROUP = INVENTORY_SORT_DUST_GROUP + 1;
 const INVENTORY_NAME_ORDER = new Intl.Collator('ru', { numeric: true });
-function getInventorySortGroup(item) {
-if (!item) return INVENTORY_SORT_GROUPS.length + 1;
+function getInventorySortGroup(item, gem) {
+if (!item) return INVENTORY_SORT_GEM_GROUP + 2;
+if (isDustItem(item)) return INVENTORY_SORT_DUST_GROUP;
+if (gem) return INVENTORY_SORT_GEM_GROUP;
 const group = INVENTORY_SORT_GROUPS.findIndex(types => types.includes(item.type));
-return group < 0 ? INVENTORY_SORT_GROUPS.length : group;
+return group < 0 ? INVENTORY_SORT_GEM_GROUP + 1 : group;
+}
+function getInventoryAlchemyColorOrder(color) {
+const order = ALCHEMY_DUST_ORDER.indexOf(color);
+return order < 0 ? ALCHEMY_DUST_ORDER.length : order;
+}
+function getInventoryDustSortOrder(item) {
+const dust = Object.values(ALCHEMY_DUST).find(d => d.name === item.name);
+return getInventoryAlchemyColorOrder(dust?.rarity ?? item.rarity);
 }
 function compareInventoryItems(a, b) {
-const groupOrder = getInventorySortGroup(a) - getInventorySortGroup(b);
+const gemA = getSoulGemDef(a);
+const gemB = getSoulGemDef(b);
+const group = getInventorySortGroup(a, gemA);
+const groupOrder = group - getInventorySortGroup(b, gemB);
 if (groupOrder) return groupOrder;
-if (REQ_LEVEL_TYPES.includes(a?.type)) {
+if (group === INVENTORY_SORT_DUST_GROUP) {
+const colorOrder = getInventoryDustSortOrder(a) - getInventoryDustSortOrder(b);
+if (colorOrder) return colorOrder;
+} else if (group === INVENTORY_SORT_GEM_GROUP) {
+const tierOrder = gemA.tier - gemB.tier;
+if (tierOrder) return tierOrder;
+const colorOrder = getInventoryAlchemyColorOrder(gemA.color) - getInventoryAlchemyColorOrder(gemB.color);
+if (colorOrder) return colorOrder;
+} else if (REQ_LEVEL_TYPES.includes(a?.type)) {
 const tierOrder = getItemTier(b) - getItemTier(a);
 if (tierOrder) return tierOrder;
 const rarityOrder = (RARITIES[b.rarity] || RARITIES.white).points
@@ -22139,6 +22289,7 @@ function ilgradOpen() {
 return !!(state.player && state.player.ilgradOpen);
 }
 const ILGRAD_MIN_LEVEL = 20;
+const UNDERWOOD_HIDE_LEVEL = 25;
 function ilgradRumor() {
 const lvl = state.player.level || 1;
 if (lvl >= 17) return 'Обозы больше не возвращаются. И птицы с той стороны не летят.';
@@ -22178,7 +22329,10 @@ const closed = !!(lock && !lock.ready);
 card.classList.toggle('map-locked', closed);
 card.classList.toggle('map-fallen', loc === 'town' && !!state.player.underwoodFallen);
 if (loc === 'town') {
-const cracked = !!window.FALL_LINES && (state.player.level || 1) >= 19 && !state.player.underwoodFallen;
+const p = state.player;
+const hideTown = p.underwoodFallen && ilgradOpen() && !p.fallStage && p.level >= UNDERWOOD_HIDE_LEVEL;
+card.style.display = hideTown ? 'none' : '';
+const cracked = !!window.FALL_LINES && (p.level || 1) >= 19 && !p.underwoodFallen;
 let crack = card.querySelector(':scope > .map-crack');
 if (cracked && !crack) {
 card.insertAdjacentHTML('afterbegin', '<svg class="map-crack" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M62 0 L58 14 L66 26 L55 38 L60 52 L48 63 L52 78 L44 100 M60 52 L71 60 L77 74 M55 38 L44 34"/></svg>');
@@ -22436,6 +22590,8 @@ if (e.mDefPercent) rows.push(['Маг. защита', pct(e.mDefPercent)]);
 if (e.atbPercent) rows.push([b.id === 'eloquence' ? 'Скорость каста' : 'Скорость ATB', pct(e.atbPercent)]);
 if (e.accuracyFlat) rows.push(['Точность', '+' + e.accuracyFlat]);
 if (e.blockFlat) rows.push(['Шанс блока', `+${e.blockFlat}% — только со щитом`]);
+const hpRegen = guildBuffHpRegenText(e);
+if (hpRegen) rows.push(['Регенерация здоровья', hpRegen]);
 if (b.packMode === 'quiet') {
 rows.push(['Стаи', 'меньше на старте']);
 rows.push(['Подмога', `почти не приходит (×${PACK_BUFF_MODS.quiet.reinforceMult})`]);
@@ -22445,12 +22601,16 @@ rows.push(['Стаи', 'больше на старте']);
 rows.push(['Подмога', `сбегается (×${PACK_BUFF_MODS.provoke.reinforceMult})`]);
 rows.push(['Стайный бонус', `дроп до +${PACK_DROP_MAX}%, Оболы до +${PACK_GOLD_MAX}%`]);
 }
+if (b.minLevel) rows.push(['Уровень', `с ${b.minLevel}-го`]);
 if (b.mageOnly) rows.push(['Кому', 'только магам']);
 if (b.packRival) rows.push(['Не вместе с', `«${GUILD_BUFFS[b.packRival].name}»: покупка одного снимает другой`]);
 }
 const price = kind === 'tavern' ? getTavernBuffPrice() : b.price;
 rows.push(['Действие', `${buffShopDur(b.duration)} за ${buffShopNum(price)} Оболов, время складывается до ${MAX_BUFF_DURATION / 3600} ч`]);
-rows.push(['Где взять', kind === 'tavern' ? 'Таверна «Козье вымя», Андервуд' : 'Гильдия магов, Андервуд']);
+let where = 'Гильдия магов, Андервуд';
+if (kind === 'tavern') where = 'Таверна «Козье вымя», Андервуд';
+else if (b.town === 'ilgrad') where = 'Башня магов, Ильград';
+rows.push(['Где взять', where]);
 rows.push(['При гибели', 'спадает']);
 return rows;
 }

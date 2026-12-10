@@ -401,6 +401,7 @@ function calculatePlayerStats(p) {
   //  ГИЛЬДЕЙСКИЕ БАФФЫ
   // ========================================================
   p.buffBonuses = [];
+  let guildHpRegenFlat = 0, guildHpRegenMaxHpPercent = 0;
   Object.keys(p.guildBuffs).forEach(buffId => {
     const active = p.guildBuffs[buffId];
     if (!active || active.timer <= 0) return;
@@ -413,6 +414,10 @@ function calculatePlayerStats(p) {
     }
     const eff = buff.effects;
     const details = [];
+    guildHpRegenFlat += eff.hpRegenFlat || 0;
+    guildHpRegenMaxHpPercent += eff.hpRegenMaxHpPercent || 0;
+    const hpRegen = guildBuffHpRegenText(eff);
+    if (hpRegen) details.push(hpRegen);
     if (eff.allStatsFlat) details.push(`+${eff.allStatsFlat} ко всем базовым характеристикам`);
     if (eff.preserveTurn) details.push('защита от оглушения или сбивания шкалы один раз за бой');
     if (eff.pAtkPercent) { p.pAtk = Math.floor(p.pAtk * (1 + eff.pAtkPercent / 100)); details.push(`${eff.pAtkPercent > 0 ? '+' : ''}${eff.pAtkPercent}% физ.атк`); }
@@ -440,9 +445,18 @@ function calculatePlayerStats(p) {
   const dish = p.dish && p.dish.timer > 0 ? DISHES[p.dish.id] : null;
   if (dish) {
     if (dish.pAtkPercent) p.pAtk = Math.floor(p.pAtk * (1 + dish.pAtkPercent / 100));
+    if (dish.mAtkPercent) p.mAtk = Math.floor(p.mAtk * (1 + dish.mAtkPercent / 100));
+    if (dish.pDefPercent) p.pDef = Math.floor(p.pDef * (1 + dish.pDefPercent / 100));
+    if (dish.mDefPercent) p.mDef = Math.floor(p.mDef * (1 + dish.mDefPercent / 100));
+    if (dish.atbPercent) p.atbSpeed *= 1 + dish.atbPercent / 100;
     if (dish.maxHpPercent) p.maxHp = Math.floor(p.maxHp * (1 + dish.maxHpPercent / 100));
     p.buffBonuses.push(`${dish.name}: ${dish.text}`);
   }
+
+  // Регенерация гильдии считается от максимума HP со всеми бонусами.
+  const guildHpRegen = guildHpRegenFlat + p.maxHp * guildHpRegenMaxHpPercent / 100;
+  p.hpRegenIn += guildHpRegen;
+  p.hpRegenOutBonus += guildHpRegen;
 
   // ---- Боевой реген навыков от итоговых максимальных HP/MP ----
   const orcBloodLevel = getEffectiveSkillLevel('orcBlood', p);

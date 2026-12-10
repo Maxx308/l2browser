@@ -483,7 +483,7 @@ const OUTSKIRTS_MONSTERS = [
 
 // Временные показатели новых противников для локального просмотра боя.
 const BELLY_PREVIEW_STATS = {
-  atk: 48,
+  atk: 62,
   goldMin: 360, goldMax: 440, goldChance: 85,
   pack: 'solo', drops: [],
 };
@@ -495,14 +495,16 @@ const BELLY_MONSTERS = [
     basicSkill: 'crewRaid', skill: 'trip',
     tags: ['artel', 'warrior', 'flesh', 'keen', 'cave'],
     pack: 'crew',
-    hp: 1500, atk: 48, attackType: 'physical',
-    pDef: 104, mDef: 51,
+    hp: 1300, atk: 62, attackType: 'physical',
+    pDef: 135, mDef: 66,
     goldMin: 360, goldMax: 440, goldChance: 85,
     art: 'img/monsters/melkari-bonecarvers.webp',
     drops: [
       { name: 'Роговая скоба', icon: 'img/materials/horn_clamp.webp', chance: 2.5, type: 'material', sellPrice: 10 },
       { name: 'Пластина бурового панциря', icon: 'img/materials/burrow_shell_plate.webp', chance: 2.5, type: 'material', sellPrice: 10 },
       { name: 'Резная кость', icon: 'img/materials/carved_bone.webp', chance: 1.5, type: 'material', sellPrice: 10 },
+      { name: 'Очажный корень', icon: 'img/materials/hearth_root.webp', chance: 1, type: 'material', sellPrice: 10 },
+      { name: 'Грибная закваска', icon: 'img/materials/mushroom_starter.webp', chance: 1, type: 'material', sellPrice: 10 },
     ],
   },
   {
@@ -512,12 +514,14 @@ const BELLY_MONSTERS = [
     weapon: 'daggers',
     skill: 'weaverBreath',
     skillRotation: [null, 'weaverBackstab', null, 'weaverFlurry'],
-    hp: 1750, pDef: 95, mDef: 59,
+    hp: 1500, pDef: 124, mDef: 77,
     art: 'img/monsters/sinew-weaver.webp',
     drops: [
       { name: 'Шовная нить', icon: 'img/materials/suture_thread.webp', chance: 3.5, type: 'material', sellPrice: 12 },
       { name: 'Крыловое сухожилие', icon: 'img/materials/wing_sinew.webp', chance: 2, type: 'material', sellPrice: 12 },
       { name: 'Серповидный коготь', icon: 'img/materials/crescent_claw.webp', chance: 1.5, type: 'material', sellPrice: 12 },
+      { name: 'Росный лишайник', icon: 'img/materials/dewy_lichen.webp', chance: 1, type: 'material', sellPrice: 12 },
+      { name: 'Коконный мёд', icon: 'img/materials/cocoon_honey.webp', chance: 1, type: 'material', sellPrice: 12 },
     ],
   },
   {
@@ -525,12 +529,14 @@ const BELLY_MONSTERS = [
     id: 'shapeshifter', name: 'Перевёртыш', level: 34, attackType: 'magic',
     tags: ['mimic', 'flesh', 'thickhide', 'cave'],
     weapon: 'spears',
-    hp: 2000, pDef: 111, mDef: 69,
+    hp: 1700, pDef: 144, mDef: 90,
     art: 'img/monsters/shapeshifter.webp',
     drops: [
       { name: 'Многоликая кожа', icon: 'img/materials/manyfaced_hide.webp', chance: 2.5, type: 'material', sellPrice: 12 },
       { name: 'Сгусток личин', icon: 'img/materials/mask_clot.webp', chance: 1.5, type: 'material', sellPrice: 16 },
       { name: 'Пружинный хрящ', icon: 'img/materials/spring_cartilage.webp', chance: 1.25, type: 'material', sellPrice: 16 },
+      { name: 'Двуликий гриб', icon: 'img/materials/two_faced_mushroom.webp', chance: 1, type: 'material', sellPrice: 12 },
+      { name: 'Переливчатая ягода', icon: 'img/materials/iridescent_berry.webp', chance: 1, type: 'material', sellPrice: 12 },
     ],
   },
   {
@@ -540,13 +546,15 @@ const BELLY_MONSTERS = [
     weapon: 'swords',
     skill: 'knightSummon',
     skillRotation: ['knightChallenge', 'knightWave'],
-    hp: 2350, pDef: 129, mDef: 65,
+    hp: 2000, pDef: 168, mDef: 85,
     art: 'img/monsters/death-knight.webp',
     drops: [
       { name: 'Осколок клятвенных лат', icon: 'img/materials/sworn_armor_shard.webp', chance: 1.5, type: 'material', sellPrice: 14 },
       { name: 'Роговая скоба', icon: 'img/materials/horn_clamp.webp', chance: 2, type: 'material', sellPrice: 10 },
       { name: 'Клятвенная заклёпка', icon: 'img/materials/oath_rivet.webp', chance: 1.2, type: 'material', sellPrice: 14 },
       { name: 'Печать присяги', icon: 'img/materials/oath_seal.webp', chance: 0.35, type: 'material', sellPrice: 100, rare: true },
+      { name: 'Караульный сухарь', icon: 'img/materials/watch_rusk.webp', chance: 1, type: 'material', sellPrice: 14 },
+      { name: 'Дозорная соль', icon: 'img/materials/watch_salt.webp', chance: 1, type: 'material', sellPrice: 14 },
     ],
   },
   {
@@ -555,13 +563,15 @@ const BELLY_MONSTERS = [
     tags: ['dead', 'bone', 'summoner', 'cave'],
     skill: 'lichSummon',
     skillRotation: ['lichWeakness', 'lichBonds', null, 'lichWeakness', null, 'lichBonds', null],
-    hp: 2700, pDef: 95, mDef: 89,
+    hp: 2300, pDef: 124, mDef: 116,
     art: 'img/monsters/lich.webp',
     drops: [
       { name: 'Накладка гримуара', icon: 'img/materials/grimoire_mount.webp', chance: 1.5, type: 'material', sellPrice: 14 },
       { name: 'Застывшие чернила', icon: 'img/materials/solidified_ink.webp', chance: 1.5, type: 'material', sellPrice: 16 },
       { name: 'Осколок руны Лича', icon: 'img/materials/lich_rune_fragment.webp', chance: 1, type: 'material', sellPrice: 16 },
       { name: 'Живая страница', icon: 'img/materials/living_page.webp', chance: 0.35, type: 'material', sellPrice: 90, rare: true },
+      { name: 'Пепельный лист', icon: 'img/materials/ashen_leaf.webp', chance: 1, type: 'material', sellPrice: 14 },
+      { name: 'Чёрный мак', icon: 'img/materials/black_poppy.webp', chance: 1, type: 'material', sellPrice: 14 },
     ],
   },
 ];
