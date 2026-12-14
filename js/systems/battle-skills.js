@@ -231,8 +231,8 @@ function applyWoundMult(m, dmg) {
 }
 
 function getCritMultiplier(weaponCategory) {
-  return (weaponCategory === 'daggers' ? 2.2 : 1.8) + (state.player.critMultBonus || 0)   // v0.37: сила крита от сета
-    + (typeof subclassCritMultBonus === 'function' ? subclassCritMultBonus(weaponCategory) : 0);   // v0.38: Глаз егеря
+  return Math.round(((weaponCategory === 'daggers' ? 2.2 : 1.8) + (state.player.critMultBonus || 0)   // v0.37: сила крита от сета
+    + (typeof subclassCritMultBonus === 'function' ? subclassCritMultBonus(weaponCategory) : 0)) * 10000) / 10000;   // v0.38: Глаз егеря
 }
 
 function getCritChance(weaponCategory) {

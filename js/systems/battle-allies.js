@@ -27,7 +27,9 @@ function alliesAdd(a, { applySetBonus = true } = {}) {
   if (!alliesHasRoom()) return null;
   a.uid = ++ALLY_UID;
   const gear = applySetBonus ? state.player.t5SetEffects : null;
-  const hpMult = 1 + (gear?.allyHpPct || 0) / 100;
+  // При слиянии элементалей здоровье уже включает бонусы исходных существ.
+  const hpMult = (1 + (gear?.allyHpPct || 0) / 100) *
+    (applySetBonus ? 1 + equippedCardCount('deathKnight') / 10 : 1);
   const atkMult = 1 + (gear?.allyAtkPct || 0) / 100;
   a.maxHp = Math.max(1, Math.floor((a.maxHp || a.hp) * hpMult));
   a.hp = Math.max(1, Math.floor(a.hp * hpMult));
@@ -60,7 +62,7 @@ function alliesReap() {
 
 function allyStrikeDamage(m, raw, mult, tags, source) {
   const base = Math.max(1, Math.floor(raw - (m.pDef || 0) * ALLY_PDEF_FACTOR));
-  return monsterTagDmg(m, Math.floor(base * mult), tags, source);
+  return monsterTagDmg(m, Math.floor(base * mult * (100 + 5 * equippedCardCount('kobold')) / 100), tags, source);
 }
 
 // Ход союзников: каждый бьёт текущую цель героя. Медленные — через ход.
@@ -102,7 +104,7 @@ function alliesAct() {
     if (typeof subclassOnAllyHit === 'function') subclassOnAllyHit(a, m, mult);
   });
   if (!hits.length) return;
-  const r = aoeApply(hits);
+  const r = aoeApply(hits, false);
   const who = list.some(a => a.totem) ? 'Тотемы' : list.some(a => a.spider) ? 'Пауки' : list.some(a => a.elemental) ? 'Элементали' : (list.length === 1 && list[0].druid ? list[0].name : 'Слуги');
   logCombat(`👥 ${who}: ${parts.length > 1 ? parts.join(' + ') + ' = ' + r.total : r.total}`, 'log-entry player', r.kills ? `убито: ${r.kills}` : '');
 }

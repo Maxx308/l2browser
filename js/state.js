@@ -23,6 +23,7 @@ const state = {
     gold: 1000,
     cheatRate: 1,
     inventory: [],
+    cardAlbum: {},
     equipment: {
       earring1: null, earring2: null, necklace: null,
       helmet: null, armorTop: null, armorBottom: null,

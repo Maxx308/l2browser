@@ -2394,7 +2394,7 @@ function druidSpiritStrike(m, mult, why) {
   const raw = sp.atk * mult;
   const dmg = allyStrikeDamage(m, raw, takeAllyMixtureMult(), ['physical']);
   if (sp.atbCut) cutMonstersATB(sp.atbCut / 100);
-  const r = aoeApply([{ m, miss: false, dmg, type: 'dmg', fx: 'slash' }]);
+  const r = aoeApply([{ m, miss: false, dmg, type: 'dmg', fx: 'slash' }], false);
   logCombat(`🐾 ${sp.name}${why ? ` (${why})` : ''}: ${r.total}`, 'log-entry player', r.kills ? 'добыча!' : '');
   return r.total;
 }
@@ -3084,7 +3084,7 @@ function spiderLay(why) {
 function spiderBite(s, m, why) {
   if (!s || !m || m.hp <= 0) return;
   const dmg = allyStrikeDamage(m, s.atk, takeAllyMixtureMult(), ['physical', 'poison']);
-  const r = aoeApply([{ m, miss: false, dmg, type: 'dmg', fx: 'slash' }]);
+  const r = aoeApply([{ m, miss: false, dmg, type: 'dmg', fx: 'slash' }], false);
   subclassOnAllyHit(s, m);
   logCombat(`🕷 ${s.name}${why ? ` (${why})` : ''}: ${r.total}`, 'log-entry player');
 }
@@ -3541,7 +3541,7 @@ function stonecallerStrike(e, m, mult, why) {
   const mixtureMult = takeAllyMixtureMult();
   const dmg = allyStrikeDamage(m, e.atk * mult, mixtureMult, ['physical']);
   dwarfOnAllyHit(e, m, mixtureMult);
-  const r = aoeApply([{ m, miss: false, dmg, type: 'dmg', fx: 'slash' }]);
+  const r = aoeApply([{ m, miss: false, dmg, type: 'dmg', fx: 'slash' }], false);
   logCombat(`🗿 ${e.name}${why ? ` (${why})` : ''}: ${r.total}`, 'log-entry player');
 }
 // Удар элементаля: метки Жадности, поджог, кристаллы жилы.
@@ -3554,7 +3554,7 @@ function dwarfOnAllyHit(a, m, mixtureMult = 1) {
     m._veinTouched = true;
     const other = aoeAlive().find(x => x !== m);
     if (other) {
-      const dmg = monsterTagDmg(other, Math.max(1, Math.floor(a.atk * 0.5 * mixtureMult)), ['physical']);
+      const dmg = monsterTagDmg(other, Math.max(1, Math.floor(a.atk * 0.5 * mixtureMult * (1 + equippedCardCount('kobold') / 20))), ['physical']);
       const dealt = Math.max(0, Math.min(dmg, other.hp - 1));   // кристалл не добивает вторую цель
       other.hp -= dealt;
       other._veinTouched = true;
@@ -3571,7 +3571,7 @@ function dwarfOnAllyDeath(a) {
   const el = a.kind === 'fire' ? 'fire' : 'ice';
   const per = Math.max(1, Math.floor(p.mAtk * d.pct / 100));
   const hits = alive.map(m => ({ m, miss: false, dmg: monsterTagDmg(m, per, ['magic', el]), type: el === 'fire' ? 'fire' : 'magic', fx: 'slash' }));
-  const r = aoeApply(hits);
+  const r = aoeApply(hits, false);
   logCombat(`💥 Осколки: ${a.name} взрывается — ${r.total}`, 'log-entry player-magic');
 }
 

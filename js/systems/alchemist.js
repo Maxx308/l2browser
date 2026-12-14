@@ -370,10 +370,12 @@ function disenchantItem(item) {
   const ok = confirm(
     `Распылить «${item.name}${refineSuffix}${qtySuffix}»?\n\n` +
     `Получите: ${disenchantYieldText(yieldData, qty)}.\n` +
+    (item.armorMilestones?.some(m => m.cardId) ? 'Установленные карты вернутся в альбом.\n' : '') +
     `Предмет будет уничтожен.`
   );
   if (!ok) return;
 
+  returnArmorCards(item);
   // v0.37: вещь тира 4 → Огранённый камень своего цвета
   if (yieldData.gem) {
     p.inventory.splice(idx, 1);
@@ -941,6 +943,7 @@ function disenchantBulk(rarity) {
     const first = getDisenchantYield(item);
     if (first && first.gem) {   // v0.37: тир 4 — камень, а не пыль
       p.inventory.splice(idx, 1);
+      returnArmorCards(item);
       gainedGems[first.gem] = (gainedGems[first.gem] || 0) + qty;
       return;
     }
@@ -952,6 +955,7 @@ function disenchantBulk(rarity) {
     if (!color) return;
     if (sum <= 0) sum = 1;
     p.inventory.splice(idx, 1);
+    returnArmorCards(item);
     gained[color] = (gained[color] || 0) + sum;
   });
 

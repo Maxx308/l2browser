@@ -170,6 +170,7 @@ function gameLoop() {
 
     // v0.38: Боевой транс (×), Кровь кипит (+) — реген в бою подкласса
     const scRg = typeof subclassRegen === 'function' ? subclassRegen() : { mult: 1, add: 0 };
+    tickEntCards(dt);
     const regenIn = (state.player.hpRegenIn || 0) * scRg.mult + scRg.add;
     if (regenIn > 0) {
       state.battle.hpRegenAccum = (state.battle.hpRegenAccum || 0) + dt * regenIn;
@@ -232,7 +233,8 @@ function gameLoop() {
     const slowMult = Math.min(getDebuff('player', 'web')?.atbMult || 1, getDebuff('player', 'trip')?.atbMult || 1);
 
     const playerSpeed = p.atbSpeed * 0.5 * locMult * slowMult * (typeof subclassAtbMult === 'function' ? subclassAtbMult() : 1);   // v0.38: Неистовство, Волк
-    const monsterSpeed = 0.7 * 0.5;
+    const packSpeed = 0.7 * 0.5;
+    const monsterSpeed = packSpeed * 0.97 ** equippedCardCount('silkworm');
 
     // ---- v0.20: ручной режим — пока игрок выбирает действие, бой на паузе ----
     if (!state.battle.autoBattle && state.battle.manualWait) {
@@ -242,7 +244,7 @@ function gameLoop() {
       state.battle.playerATB += playerSpeed * dt;
       // v0.23: у каждого моба своя шкала. Пока скорость у всех одинаковая.
       // monstersATB остался как «часы стаи» — по ним идут тики дебаффов (следующий шаг).
-      state.battle.monstersATB += monsterSpeed * dt;
+      state.battle.monstersATB += packSpeed * dt;
       for (const m of state.battle.monsters) {
         if (m.hp > 0) m.atb = (m.atb || 0) + monsterSpeed * dt * (m.atbMult || 1) * (typeof subclassMonsterAtbMult === 'function' ? subclassMonsterAtbMult(m) : 1);   // v0.38: корни Тернового стража   // v0.36: Стремительный, Неповоротливый
       }

@@ -26,6 +26,7 @@ const SAVE_PLAYER_DEFAULTS = {
   gold: 1000,
   cheatRate: 1,
   inventory: [],
+  cardAlbum: {},
   equipment: {
     earring1: null, earring2: null, necklace: null,
     helmet: null, armorTop: null, armorBottom: null,
@@ -108,7 +109,7 @@ function saveIsPlainObject(v) {
 // из-под чужого клиента. Ломать загрузку из-за одного поля нельзя.
 function saveNormalizePlayer(p) {
   // объекты
-  ['equipment', 'learnedSkills', 'weaponSkills', 'elements', 'monsterKills', 'encounteredMonsters', 'huntRewardChoices',
+  ['equipment', 'cardAlbum', 'learnedSkills', 'weaponSkills', 'elements', 'monsterKills', 'encounteredMonsters', 'huntRewardChoices',
    'guildBuffs', 'tavernBuffs', 'quests', 'expeditionKills', 'expeditionKillRemainders', 'huntPace', 'huntVariant'].forEach(k => {
     if (!saveIsPlainObject(p[k])) p[k] = saveClone(SAVE_PLAYER_DEFAULTS[k]);
   });

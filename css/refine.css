@@ -478,3 +478,42 @@
   .refine-btn-main { min-width: 0; width: 100%; }
   .refine-btn-batch { flex: 1; min-width: 0; padding: calc(6 * var(--u)) calc(8 * var(--u)); }
 }
+/* Б3. Компоновка зависит от ширины панели, в том числе в узком окне. */
+.refine-panel { min-width: 0; }
+.refine-preview { container-type:inline-size; gap:8px; }
+.medal-hint { color:#b39d85; font-weight:400; text-transform:none; letter-spacing:0; }
+.medal-rack { display:grid; grid-template-columns:minmax(0,1fr) 225px; align-items:center; gap:10px; }
+.medal-prices { display:flex; flex-direction:column; gap:8px; min-width:0; }
+.medal-prices .refine-stats-row { height:auto; flex-wrap:wrap; gap:3px; }
+.medal-prices .refine-btn-main { min-width:0; width:100%; padding-inline:4px; }
+.medal-prices .refine-btn-batch { flex:auto; min-width:0; padding-inline:4px; }
+.medal-prices .refine-btn-reset { padding-inline:9px; }
+.armor-ledger,.armor-detail { background:linear-gradient(145deg,#191615,#0b0a0d); border:1px solid #55442b; color:#e4cc9d; padding:10px 6px; border-radius:6px; text-align:center; font-size:14px; }
+.armor-ledger > small { color:#bba88e; display:block; margin-top:7px; }
+.armor-pairs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px 10px; margin-top:7px; }
+.armor-medal { position:relative; display:flex; align-items:center; text-align:left; color:#ead3a5; min-width:0; min-height:44px; padding:1px; gap:5px; background:#1a1714; border:1px solid #55442b; border-radius:22px 4px 4px 22px; cursor:pointer; font:14px var(--font-text); }
+.armor-medal:nth-child(odd):not(:last-child)::after { content:'';position:absolute;right:-11px;width:10px;height:2px;background:#997648; }
+.armor-medal i { flex:none; display:grid; place-items:center; overflow:hidden; width:38px; height:38px; border-radius:50%; border:3px ridge #cca467; color:#9fe2ff; background:radial-gradient(#253844,#030608); font:23px Georgia; box-shadow:0 2px 6px #000; }
+.armor-medal.quality i { background:radial-gradient(#915527,#311400); }
+.armor-medal.socket i { border-color:#82b0bd; }
+.armor-medal img { width:100%; height:100%; object-fit:cover; }
+.armor-medal span { min-width:0; }
+.armor-medal small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; }
+.armor-medal.inactive { filter:grayscale(1); opacity:.66; }
+.armor-medal.inactive:not(.locked) i::after { content:'🔒'; position:absolute; font-size:14px; text-shadow:0 0 3px black; }
+.armor-medal.locked i { font-size:16px; }
+.armor-medal:is(:hover,:focus-visible):enabled { box-shadow:0 0 10px #ffc66365; border-color:#ffcf77; }
+.armor-detail { margin:auto; width:min(340px,92vw); padding:22px; line-height:1.45; font-size:16px; }
+.armor-detail::backdrop { background:#050306bd; }
+.armor-detail img { width:120px;height:140px;object-fit:cover;border:2px solid #c99554;border-radius:8px; }
+.armor-detail p,.armor-detail h3 { margin:10px 0; }
+@container (max-width:480px) {
+  .medal-rack { grid-template-columns:minmax(0,1fr) 122px; gap:5px; }
+  .armor-ledger { padding:7px 2px; font-size:12px; }
+  .armor-pairs { gap:5px 7px; }
+  .armor-medal { flex-direction:column; justify-content:center; background:none; border:none; gap:1px; font-size:12px; }
+  .armor-medal small { display:none; }
+  .armor-medal:nth-child(odd):not(:last-child)::after { top:19px; right:-9px; }
+  .medal-prices .refine-btn-reset { width:100%; }
+  .medal-prices .refine-stats-row :is(.label,.value) { font-size:12px; }
+}

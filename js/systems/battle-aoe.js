@@ -88,7 +88,7 @@ function aoeMagHit(m, mult, elemId) {
 // hits: [{ m, dmg, miss, type, fx }] — по порядку.
 // Наносит урон, показывает цифры, по очереди обрабатывает смерти.
 // Возвращает { total, kills }.
-function aoeApply(hits) {
+function aoeApply(hits, heroHit = true) {
   let total = 0;
   const pending = new Map();   // моб → суммарный урон (у одного моба может быть несколько попаданий)
 
@@ -105,6 +105,7 @@ function aoeApply(hits) {
   const lethal = [];
   pending.forEach((dmg, m) => {
     if (m.hp <= 0) return;
+    if (heroHit && heroCardAction) dmg = heroCardDamage(m, dmg);
     const real = Math.min(dmg, m.hp);
     total += real;
     if (m.hp - dmg <= 0) lethal.push(m);

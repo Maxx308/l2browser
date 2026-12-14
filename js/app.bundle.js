@@ -1,4 +1,4 @@
-// L2 BROWSER — СБОРКА v0.47 (build.js; правки — в js/**, а не сюда). Файлов: 110
+// L2 BROWSER — СБОРКА v0.48 (build.js; правки — в js/**, а не сюда). Файлов: 112
 // ==== ФАЙЛ js/data/config.js ====
 const CHEAT_MULTIPLIER = 10;
 const MP_COST_PER_ATTACK = 5;
@@ -223,6 +223,19 @@ return REFINE_PRICE_BY_TIER[t] || 500;
 function isMilestoneLevel(level) {
 return level > 0 && level % 5 === 0;
 }
+function isMedallionArmor(item) {
+return ['helmet','armorTop','armorBottom','gloves','boots'].includes(item?.type);
+}
+function hasOldArmorMilestones(item) {
+return isMedallionArmor(item) && item.refineLevel >= 5 && !item.armorMilestones?.length;
+}
+function activeArmorMilestones(item) {
+if (!isMedallionArmor(item)) return [];
+return (item.armorMilestones || []).slice(0, Math.floor((item.refineLevel || 0) / 5));
+}
+function armorQualityBonus(item) {
+return activeArmorMilestones(item).filter(m => m.kind === 'quality').length * 2;
+}
 function getMilestoneBonus(item, milestoneIndex) {
 const idx = milestoneIndex || 1;
 const type = item.type;
@@ -233,8 +246,7 @@ return { key: 'mAtkFlat', value: idx, label: `+${idx} Маг. атака (вех
 }
 return { key: 'pAtkFlat', value: idx, label: `+${idx} Атака (веха ${idx})` };
 }
-if (type === 'shield' || type === 'helmet' || type === 'armorTop' ||
-type === 'armorBottom' || type === 'gloves' || type === 'boots') {
+if (type === 'shield' || isMedallionArmor(item)) {
 return { key: 'pDefFlat', value: idx, label: `+${idx} Защита (веха ${idx})` };
 }
 if (type === 'ring' || type === 'earring' || type === 'necklace') {
@@ -447,7 +459,7 @@ return Number.isInteger(quality) && quality >= 0 && quality <= MAX_CRAFT_QUALITY
 function getItemStat(item, stat) {
 const base = item && item.stats ? item.stats[stat] || 0 : 0;
 const value = base + getRarityStatBonus(item, stat);
-const quality = getCraftQuality(item);
+const quality = (getCraftQuality(item) || 0) + (stat === 'pDef' ? armorQualityBonus(item) : 0);
 return quality && getCraftQualityStat(item) === stat
 ? Math.round((value + base * quality / 100) * 100) / 100
 : value;
@@ -6410,6 +6422,17 @@ return Math.min(50, total);
 // ==== ФАЙЛ js/data/changelog.js ====
 const CHANGELOG = [
 {
+version: 'v0.48',
+date: '14.12.2026',
+title: 'Карты монстров и подгонка брони',
+changes: [
+{ icon: '📖', text: 'В первой ячейке сумки появился альбом. Карты с охоты и из экспедиций сразу попадают в него и не занимают места' },
+{ icon: '🛡️', text: 'Каждые пять уровней подгонки броня получает +2% качества или гнездо. Чтобы открыть гнездо вместо качества, пожертвуйте любую карту' },
+{ icon: '🃏', text: 'Вставляйте карты в броню, чтобы получать бонусы. Одинаковые карты можно сочетать. При распылении брони вставленные карты вернутся в альбом' },
+{ icon: '🔨', text: 'Для перехода со старых вех сбросьте подгонку. Новые вехи и карты сохраняются при сбросе и снова работают при достижении нужного уровня' }
+]
+},
+{
 version: 'v0.47',
 date: '14.12.2026',
 title: 'Лунная сталь и обновлённая охота',
@@ -8608,10 +8631,11 @@ rows: chanceRows },
 rows: tiers.map(t => [`Тир ${t}`, `${REFINE_PRICE_BY_TIER[t].toLocaleString('ru-RU')} Оболов`]) },
 { key: 'refine.bonus', label: 'Бонус подгонки', text: 'Обычная подгонка даёт один случайный бонус: HP, MP, реген HP или MP вне боя, +1 точности, +1 уворота, +1% опыта, владения, Оболов или дропа. Оружию и бижутерии может выпасть +0.5% крита, щиту — +1% блока. HP, MP и реген тем больше, чем выше тир вещи.',
 rows: tiers.map(t => { const v = getRefineFlatValues(t); return [`Тир ${t}`, `+${v.hp} HP · +${v.mp} MP · +${v.regen}/сек`]; }) },
-{ key: 'refine.milestone', label: 'Вехи', text: 'Каждая пятая подгонка (+5, +10, +15…) — веха. Вместо случайного бонуса вещь получает свой, гарантированный. Вехи оружия и доспехов растут: на первой +1, на второй ещё +2, на третьей ещё +3.',
+{ key: 'refine.milestone', label: 'Вехи', text: 'Каждая пятая подгонка (+5, +10, +15…) — веха. Вместо случайного бонуса вещь получает свой, гарантированный. На броне медальон качества можно навсегда превратить в гнездо, пожертвовав карту. Установленные карты возвращаются при распылении. После сброса вехи снова действуют по достижении их уровней.',
 rows: [
 ['Оружие', 'Атака +1, +2, +3… (посох — маг. атака)'],
-['Щит и доспехи', 'Защита +1, +2, +3…'],
+['Щит', 'Защита +1, +2, +3…'],
+['Доспехи', '85% — качество +2%, 15% — гнездо'],
 ['Ожерелье', `Опыт ${jv('necklace')} за веху (тир ${jt.join(' / ')})`],
 ['Кольцо', `Мастерство ${jv('ring')} за веху`],
 ['Серьга', `Опыт ${jv('earringXp')} или мастерство ${jv('earringProf')} — что выпадет на первой вехе`],
@@ -9443,6 +9467,7 @@ STR: 0, DEX: 0, CON: 0, INT: 0, WIT: 0, MEN: 0,
 gold: 1000,
 cheatRate: 1,
 inventory: [],
+cardAlbum: {},
 equipment: {
 earring1: null, earring2: null, necklace: null,
 helmet: null, armorTop: null, armorBottom: null,
@@ -9931,6 +9956,141 @@ applyChatFilter();
 
 ;
 
+// ==== ФАЙЛ js/systems/card-effects.js ====
+const equippedCardCache = new WeakMap();
+function refreshEquippedCards(player) {
+const counts = Object.create(null);
+for (const slot of ['helmet', 'armorTop', 'armorBottom', 'gloves', 'boots']) {
+for (const medal of activeArmorMilestones(player.equipment?.[slot])) {
+if (medal.kind !== 'socket' || !medal.cardId) continue;
+counts[medal.cardId] = (counts[medal.cardId] || 0) + 1;
+}
+}
+equippedCardCache.set(player, counts);
+return counts;
+}
+function equippedCardCount(id, player = state.player) {
+const cards = equippedCardCache.get(player) || refreshEquippedCards(player);
+return cards[id] || 0;
+}
+function applyCardAttackStats(p, cards) {
+const golems = cards.golem || 0;
+if (golems) {
+const pct = 100 + 5 * golems;
+p.pAtk = Math.floor(p.pAtk * pct / 100);
+p.mAtk = Math.floor(p.mAtk * pct / 100);
+p.offhandPAtk = Math.floor(p.offhandPAtk * pct / 100);
+}
+p.atbSpeed *= (1 + (cards.caveBat || 0) * 0.02) * 0.97 ** golems;
+}
+function tickEntCards(dt) {
+const n = equippedCardCount('ent');
+const b = state.battle, p = state.player;
+if (!n || !b.active || p.hp <= 0) return;
+b.entSeconds = (b.entSeconds || 0) + dt;
+while (b.entSeconds + 1e-9 >= 1) {
+b.entSeconds = Math.max(0, b.entSeconds - 1);
+if (p.hp >= p.maxHp) continue;
+const amount = (b.entRemainder || 0) + p.hp * n;
+b.entRemainder = amount % 100;
+const heal = Math.min(Math.floor(amount / 100), p.maxHp - p.hp);
+if (!heal) continue;
+p.hp += heal;
+REGEN_SHOW.hp += heal;
+subclassOnHeroHeal(heal, 0);
+}
+}
+let heroCardAction = null;
+function beginHeroCardAction() {
+const frogs = equippedCardCount('frog'), ghouls = equippedCardCount('ghoul');
+heroCardAction = frogs || ghouls ? { frogs, ghouls, drained: 0 } : null;
+}
+function heroCardDamage(m, damage) {
+const action = heroCardAction;
+if (!action || m.hp <= 0) return damage;
+let extra = 0;
+if (action.frogs) {
+const copies = action.frogs;
+action.frogs = 0;
+const elements = ['fire', 'ice', 'lightning'];
+for (let i = 0; i < copies; i++) {
+const element = elements[Math.floor(Math.random() * elements.length)];
+const level = getElementLevel(element);
+if (level && m.hp > damage + extra) {
+const before = m.hp;
+m.hp -= damage + extra;
+try {
+extra += monsterTagDmg(m, level, ['magic', element]);
+} finally {
+m.hp = before;
+}
+}
+addElementXP(element);
+}
+if (extra) {
+spawnFloatDamage('fighter-monster', extra, 'magic', {mon:m});
+logCombat('🐸 Жаба · +' + extra + ' стихийного урона', 'log-entry player-magic');
+}
+}
+const total = damage + extra;
+if (action.ghouls && !m.tags?.some(t => ['dead','construct','ethereal','wood'].includes(t))) {
+action.drained += Math.min(m.hp, total);
+}
+return total;
+}
+function finishHeroCardAction() {
+const action = heroCardAction;
+heroCardAction = null;
+if (!action?.drained) return;
+const p = state.player;
+const cap = getElementLevel('death') * action.ghouls;
+for (let i = 0; i < action.ghouls; i++) addElementXP('death');
+const heal = Math.min(cap, action.drained, p.maxHp - p.hp);
+if (p.hp <= 0 || heal <= 0) return;
+p.hp += heal;
+spawnFloatDamage('fighter-player', heal, 'heal');
+logCombat('🩸 Гуль · +' + heal + ' HP', 'log-entry potion');
+subclassOnHeroHeal(heal, 0);
+updateTopStatus();
+updateBattleUI();
+}
+function tryMilitiaCard() {
+const b = state.battle, p = state.player;
+if (!b.active || p.hp > 0) return false;
+const spent = b.militiaSpent || 0;
+const left = equippedCardCount('undeadMilitia') - spent;
+for (let i = 0; i < left; i++) {
+if (Math.random() >= 0.05) continue;
+b.militiaSpent = spent + 1;
+p.hp = 1;
+spawnFloatDamage('fighter-player', 0, 'block', {text:'ОПОЛЧЕНЕЦ'});
+logCombat('💀 Ополченец оставляет 1 HP. Доступно спасений: ' + (left-1), 'log-entry player-skill');
+updateTopStatus();
+updateBattleUI();
+return true;
+}
+return false;
+}
+function boneHoundThorns(attacker) {
+const p = state.player;
+const damage = Math.max(0, p.effCON - p.CON) * equippedCardCount('boneHound');
+if (!damage || p.hp <= 0 || attacker.hp <= 0 || !state.battle.active) return false;
+const hit = aoeApply([{m:attacker, dmg:damage, type:'dmg', fx:'slash-green'}], false);
+logCombat('🦴 Костяная гончая · ' + hit.total + ' чистого урона', 'log-entry player-skill');
+return attacker.hp <= 0;
+}
+function withGoblinCopies(drop, original) {
+if (!original || drop.type !== 'material' || drop.soulGem || getSoulGemDef(drop)) return original;
+const n = equippedCardCount('goblin');
+let count = original;
+for (let i = 0; i < n; i++) {
+for (let j = 0; j < original; j++) if (Math.random() < 0.05) count++;
+}
+return count;
+}
+
+;
+
 // ==== ФАЙЛ js/core/stats.js ====
 function isSetRefinedTo(set, lvl, equipment = state.player.equipment) {
 const eq = Object.values(equipment).filter(e => e && set.pieces.includes(e.name));
@@ -9941,6 +10101,7 @@ if (typeof applySubclassSkills === 'function') applySubclassSkills();
 calculatePlayerStats(state.player);
 }
 function calculatePlayerStats(p) {
+const cards = refreshEquippedCards(p);
 const t5SetEffects = p.t5SetEffects = {};
 if (!p.classId) {
 p.maxHp = 0; p.maxMp = 0; p.pAtk = 0; p.mAtk = 0;
@@ -9979,8 +10140,8 @@ const sealBonus = p.guildBuffs.sixfoldSeal?.timer > 0 ? GUILD_BUFFS.sixfoldSeal.
 const hunt = huntRewardStatBonuses(p);
 const effSTR = p.STR + bonusSTR + sealBonus + hunt.STR;
 const effDEX = p.DEX + bonusDEX + sealBonus + hunt.DEX;
-const effCON = p.CON + bonusCON + sealBonus + hunt.CON;
-const effINT = p.INT + bonusINT + sealBonus + hunt.INT;
+const effCON = p.CON + bonusCON + sealBonus + hunt.CON + 5 * (cards.boneColossus || 0);
+const effINT = p.INT + bonusINT + sealBonus + hunt.INT + 5 * (cards.lich || 0);
 const effWIT = p.WIT + bonusWIT + sealBonus + hunt.WIT;
 const effMEN = p.MEN + bonusMEN + sealBonus + hunt.MEN;
 p.effSTR = effSTR;
@@ -10167,7 +10328,7 @@ if (jewelryMiniSet) {
 p.setBonuses.push({ name: `Бижутерия тира ${jewelryMiniSet.tier}+`, text: `${jewelryMiniSet.count} ${jewelryMiniSet.count >= 5 ? 'вещей' : 'вещи'}: +${jewelryMiniSet.bonus} маг. защиты` });
 }
 p.skillFlatDamage = 0;
-p.critMultBonus = 0;
+p.critMultBonus = (cards.bandit || 0) / 10;
 p.executeBonus = 0;
 p.buffTurnsBonus = 0;
 let setAccuracyBonus = 0;
@@ -10297,6 +10458,7 @@ if (dish.atbPercent) p.atbSpeed *= 1 + dish.atbPercent / 100;
 if (dish.maxHpPercent) p.maxHp = Math.floor(p.maxHp * (1 + dish.maxHpPercent / 100));
 p.buffBonuses.push(`${dish.name}: ${dish.text}`);
 }
+applyCardAttackStats(p, cards);
 const guildHpRegen = guildHpRegenFlat + p.maxHp * guildHpRegenMaxHpPercent / 100;
 p.hpRegenIn += guildHpRegen;
 p.hpRegenOutBonus += guildHpRegen;
@@ -10568,6 +10730,7 @@ STR: 0, DEX: 0, CON: 0, INT: 0, WIT: 0, MEN: 0,
 gold: 1000,
 cheatRate: 1,
 inventory: [],
+cardAlbum: {},
 equipment: {
 earring1: null, earring2: null, necklace: null,
 helmet: null, armorTop: null, armorBottom: null,
@@ -10634,7 +10797,7 @@ function saveIsPlainObject(v) {
 return !!v && typeof v === 'object' && !Array.isArray(v);
 }
 function saveNormalizePlayer(p) {
-['equipment', 'learnedSkills', 'weaponSkills', 'elements', 'monsterKills', 'encounteredMonsters', 'huntRewardChoices',
+['equipment', 'cardAlbum', 'learnedSkills', 'weaponSkills', 'elements', 'monsterKills', 'encounteredMonsters', 'huntRewardChoices',
 'guildBuffs', 'tavernBuffs', 'quests', 'expeditionKills', 'expeditionKillRemainders', 'huntPace', 'huntVariant'].forEach(k => {
 if (!saveIsPlainObject(p[k])) p[k] = saveClone(SAVE_PLAYER_DEFAULTS[k]);
 });
@@ -13684,6 +13847,7 @@ state.player.gold = 1000;
 state.player.cheatRate = 1;
 state.player.usedCheat = false;
 state.player.inventory = [];
+state.player.cardAlbum = {};
 state.player.equipment = {
 earring1: null, earring2: null, necklace: null,
 helmet: null, armorTop: null, armorBottom: null,
@@ -14427,6 +14591,14 @@ if (rb.goldBonusPercent) lines.push(`<div class="tt-line" style="color: #d4b060;
 if (rb.dropBonusPercent) lines.push(`<div class="tt-line" style="color: #a0e080;">Дроп: +${rb.dropBonusPercent}%</div>`);
 } else if (itemRefine > 0) {
 lines.push(`<div class="tt-line refine-title">🔧 Подгонка +${itemRefine}</div>`);
+}
+if (isMedallionArmor(item) && item.armorMilestones?.length) {
+const extra = armorQualityBonus(item);
+lines.push(`<div class="tt-line refine-title">Качество +${(getCraftQuality(item) || 0) + extra}% · от вех +${extra}%</div>`);
+item.armorMilestones.forEach((medal, i) => {
+const level = (i+1)*5;
+lines.push(`<div class="tt-line stat">${itemRefine >= level ? '✓' : '🔒'} +${level} · ${armorMedalLabel(medal)}</div>`);
+});
 }
 if (item.effect) lines.push(`<div class="tt-line effect">${item.effect}</div>`);
 if (item.food && item.food.dish && DISHES[item.food.dish]) {
@@ -16781,9 +16953,338 @@ return gold;
 
 ;
 
+// ==== ФАЙЛ js/systems/card-album.js ====
+const ALBUM_EFFECTS = {
+silkworm: 'Скорость действий противников снижается на 3% от оставшейся.',
+ent: 'Каждую секунду в бою восстанавливает 1% текущего здоровья.',
+bandit: 'Множитель критического урона увеличивается на 0,1.',
+frog: 'Раз за атакующее действие наносит урон Огнём, Льдом или Молнией по уровню владения. Даёт опыт стихии.',
+wolf: '10% шанс ещё одного врага в начале боя. Шанс подкрепления +5 п. п. «Тихий шаг» отключает карту.',
+goblin: '5% шанс получить копию материала, в том числе редкого. Копии повторно не дублируются.',
+kobold: 'Урон всех приспешников увеличивается на 5%.',
+arachnid: 'Бонус магии Смерти увеличивается на 5 процентных пунктов.',
+caveBat: 'Скорость действий героя увеличивается на 2%.',
+golem: 'Физическая и магическая атака +5%. Скорость действий −3% от оставшейся.',
+undeadMilitia: '5% шанс пережить смертельный удар с 1 HP. Каждая карта спасает один раз за бой.',
+boneHound: 'За каждое физическое попадание по герою враг получает чистый урон в размере бонусного КОН.',
+ghoul: 'Раз за атаку восстанавливает HP по уровню Смерти и даёт опыт стихии. Не действует на мёртвых, конструкты, бесплотных и древа.',
+weeper: '1% шанс избежать физического или магического удара независимо от точности врага.',
+boneColossus: 'КОН +5.',
+melkari: 'Общий лимит врагов за бой +1. Одновременный лимит прежний. «Тихий шаг» отключает карту.',
+sinewWeaver: 'Бонус магии Жизни увеличивается на 5 процентных пунктов.',
+deathKnight: 'Максимальное здоровье всех приспешников увеличивается на 10%.',
+lich: 'Интеллект +5.',
+};
+const ALBUM_LAYOUT = `<style>
+
+*{box-sizing:border-box}.album{margin:0;color:#f8e6bf;background:radial-gradient(ellipse at 50% 45%,var(--glow),#100e10 75%);font:16px Georgia,serif;min-height:100dvh;display:grid;align-content:safe center;justify-items:center;gap:12px;padding:12px 0;--glow:#664736;--paper:#e2c99a;--ink:#54351f;--hide:#602e19;--gold:#eab968;--accent:#925329;--round:5%;--light:#ffcc69}
+
+
+button{color:inherit;font:inherit;cursor:pointer;background:none;border:none;padding:0;touch-action:manipulation}
+button:focus-visible{outline:2px solid #fff;outline-offset:3px}
+footer,header{display:flex;align-items:center;justify-content:center;gap:12px}
+
+
+
+header{width:100%;color:var(--gold);gap:18px}h1{font-size:clamp(20px,3vh,30px);font-weight:normal;letter-spacing:.04em;margin:0}header span{font-size:14px;border-left:1px solid;padding-left:16px}
+main{width:min(94vw,calc((100svh - 174px)*1.57),1150px);min-width:min(94vw,608px);aspect-ratio:1.57;display:flex;position:relative;padding:1.15%;padding:min(1.05vw,12px);background:linear-gradient(90deg,#0004,transparent 4% 46%,#0007 50%,transparent 54% 96%,#0004),var(--hide);box-shadow:0 20px 34px #000b,inset 0 0 0 2px #ffffff21,inset 0 0 0 5px #0003;border:1px solid var(--accent);border-radius:2%;perspective:1600px;touch-action:pan-y}
+section{width:50%;position:relative;container-type:inline-size;color:var(--ink);background:linear-gradient(90deg,#0002,transparent 6% 88%,#0004),url("data:image/svg+xml,%3Csvg viewBox='0 0 170 170' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23888' filter='url(%23n)' opacity='.16' d='M0 0H170V170H0z'/%3E%3C/svg%3E") 0 0/160px,var(--paper);box-shadow:inset 0 0 22px #210e0966,0 2px #8c6747,0 4px #bc9867,0 6px #402115;border-radius:2% 5% 4% 1% / 1% 2% 2% 1%}
+section+section{transform-origin:left;background-image:linear-gradient(90deg,#0005,transparent 12% 94%,#0002),linear-gradient(115deg,#ffffff0a,#0001);border-left:1px solid #0008}
+section:before{content:'';position:absolute;inset:1.7%;border:1px solid var(--accent);outline:1px solid var(--accent);outline-offset:3px;opacity:.55;pointer-events:none}
+.grid{position:absolute;inset:8% 6% 7%;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);gap:2.6% 4%}
+h2,.folio{position:absolute;width:100%;margin:0;text-align:center;top:3%;font:small-caps 3.6cqw Georgia;letter-spacing:.12em}
+.folio{top:auto;bottom:2.6%;font-size:3cqw}
+.slot,.face{position:relative;min-height:0;min-width:0;overflow:hidden;border-radius:var(--round);box-shadow:0 2px 5px #10090aba,0 0 0 1px #311b0d;background:radial-gradient(ellipse at 50% 35%,#886347,#20161b 80%);isolation:isolate;transition:box-shadow .2s,transform .2s}
+
+
+.slot:after,.face:after{content:'';position:absolute;inset:2.5%;border:1px solid var(--gold);border-radius:inherit;box-shadow:inset 0 0 9px #0008,0 0 0 2px #0004;pointer-events:none}
+
+.slot:hover,.slot.chosen{z-index:2;transform:translateY(-3%) scale(1.045);box-shadow:0 0 0 2px var(--gold),0 0 18px 4px var(--light)}
+img{width:100%;height:100%;object-fit:cover;position:absolute;inset:0;z-index:-1}
+.slot strong{position:absolute;bottom:0;left:0;width:100%;background:linear-gradient(transparent,#100b12ee 40%);padding:16% 1% 7%;color:#fff1cf;font:3cqw Georgia;text-shadow:0 1px 3px #000}
+.slot i{position:absolute;right:5%;top:5%;border:1px solid var(--gold);border-radius:50%;padding:3%;background:#22151c;color:var(--gold);font:3.1cqw Georgia;z-index:1}
+.slot.empty{background:#140e1820;box-shadow:inset 0 2px 7px #130a1b55;border:1px dashed var(--accent)}
+.empty img{opacity:.34;filter:grayscale(1) contrast(1.6);mask-image:linear-gradient(black 55%,transparent 90%)}
+.empty:after{border-color:var(--accent);opacity:.4;box-shadow:none}
+.empty strong{background:none;color:var(--ink);text-shadow:none;font-size:3.6cqw}
+.spent img{filter:grayscale(1);opacity:.65}
+.end{grid-area:1/1/4/4;display:grid;place-content:center;text-align:center;gap:3cqw;font-size:4cqw}
+.end b{font:12cqw Georgia}.end img{position:relative;height:45cqw;width:45cqw;object-fit:contain;opacity:.35;filter:sepia(1);margin:auto}
+footer{color:var(--gold);gap:20px;font-size:15px}footer button,.close{width:40px;height:40px;border:1px solid #ffffff40;border-radius:50%;font-size:25px;background:#0004}button:disabled{opacity:.25;cursor:default}
+dialog{background:transparent;border:none;overflow:visible;padding:0;width:min(80vw,44svh,380px);color:#ffebc5}
+dialog::backdrop{background:#080610ce;backdrop-filter:blur(5px)}
+.face{aspect-ratio:.66;box-shadow:0 0 35px color-mix(in srgb,var(--light) 44%,transparent),0 0 0 2px var(--gold);container-type:inline-size}
+.face img{height:65%;object-position:center}
+.info{position:absolute;inset:48% 0 0;background:linear-gradient(transparent,#100b16 21%);padding:11% 7% 5%;text-align:center;display:flex;flex-direction:column;justify-content:space-evenly}
+.info h3{margin:0;font:7.8cqw Georgia;color:var(--gold)}.info p{margin:0;font:4.65cqw/1.26 Georgia}.info small{font:3.8cqw Georgia;color:var(--gold)}
+.close{position:absolute;top:-18px;right:-18px;background:#21171d;color:var(--gold)}
+@media(max-width:680px),(max-aspect-ratio:4/5){main{width:min(96vw,calc((100svh - 168px)*.79));min-width:min(96vw,300px);aspect-ratio:.79;padding:7px}section{width:100%}nav button{padding:8px 10px;font-size:13px}header{gap:9px}header span{padding-left:9px;font-size:12px}.album{gap:10px}}
+
+:host{all:initial}
+#cover{padding:0;border:0;max-width:none;max-height:none;width:100%;height:100%;background:#100e10;overscroll-behavior:contain}
+.album{--u:1px}
+.exit{color:var(--gold);border:1px solid #ffffff50;border-radius:20px;padding:8px 18px;font-size:15px}
+.album .empty img{opacity:.42;filter:grayscale(1) contrast(1.7)}
+button:hover:not(:disabled){color:white}
+@media(max-height:500px){.album{gap:4px;padding:4px 0}main{min-width:0;width:min(94vw,calc((100svh - 140px)*1.57))}}
+
+.choosing { gap:7px; padding:7px 0; }
+.intent { text-align:center; font-size:15px; color:var(--gold); max-width:94vw; }
+.intent p { margin:3px 0; color:#edd9b8; font-size:14px; }
+.choosing .slot:is(.empty,.spent) { opacity:.62; }
+.choosing #detail { width:min(80vw,40svh,360px); }
+.decision { position:relative; width:min(91vw,430px); left:50%; transform:translateX(-50%); text-align:center; color:#ffe0b0; font-size:15px; }
+.decision p { margin:10px 0; }
+.decision button { border:1px solid #bc9456; border-radius:6px; padding:10px; background:#221914; margin:2px; }
+.decision .commit { color:#291807; background:linear-gradient(#ffdf9a,#bd8341); font-weight:bold; }
+.decision .burn { background:linear-gradient(#b6583e,#72291e); color:#fff1d2; }
+@media(max-height:520px) and (orientation:landscape) {
+  .choosing #detail[open] { display:flex; align-items:center; width:85vw; gap:15px; }
+  .choosing .face { width:37svh; flex:none; }
+  .decision { width:auto; left:auto; transform:none; }
+}
+</style>
+<dialog id="cover" aria-label="Альбом карт монстров"><div class="album">
+<header><h1>Альбом монстров</h1><span id="score"></span></header>
+<main></main>
+<footer><button id="prev" aria-label="Назад">‹</button><span id="pages" aria-live="polite"></span><button id="next" aria-label="Далее">›</button></footer>
+<button class="exit">Закрыть альбом</button>
+<dialog id="detail" aria-labelledby="name"><div class="face"></div><button class="close" aria-label="Закрыть">×</button></dialog>
+</div></dialog>`;
+function createAlbumSlot() {
+const button = document.createElement('button');
+button.type = 'button';
+button.className = 'inv-slot album-slot';
+button.title = 'Альбом карт монстров';
+button.setAttribute('aria-label', button.title);
+button.style.width = '100%';
+button.innerHTML = `<svg viewBox="0 0 64 64" width="100%" height="100%" aria-hidden="true">
+    <g transform="rotate(-9 32 32)" stroke-linejoin="round">
+      <path d="M11 8H54V58H13Q7 57 9 50V13Z" fill="#34170e" stroke="#180d0a" stroke-width="3"/>
+      <path d="M13 46H52V56H13Q7 51 13 46" fill="#efd29a" stroke="#a06a34"/>
+      <path d="M13 52H51M14 54H51" stroke="#ba9057"/>
+      <path d="M35 52V63L39 59L43 63V52" fill="#b12829"/>
+      <rect x="9" y="5" width="45" height="44" rx="4" fill="#71341c" stroke="#ffda84" stroke-width="2"/>
+      <path d="M15 6V48" stroke="#391707" stroke-width="5"/>
+      <path d="M10 13H18M10 17H18M10 38H18M10 42H18" stroke="#e9b65b" stroke-width="2"/>
+      <rect x="20" y="9" width="30" height="36" rx="2" fill="#47201a" stroke="#e4ab58"/>
+      <path fill="#f3c567" d="M20 9h9l-9 9M50 9h-9l9 9M20 45h9l-9-9M50 45h-9l9-9"/>
+      <g transform="rotate(10 34 27)" stroke="#ffda79"><rect x="27" y="17" width="14" height="20" rx="2" fill="#461f32"/>
+      <path d="M34 20L38 27L34 34L30 27Z" fill="#ce872b"/></g>
+      <rect x="45" y="23" width="12" height="9" rx="2" fill="#c38431" stroke="#ffe8aa"/>
+      <circle cx="49" cy="27.5" r="2" fill="#71311a"/>
+    </g></svg>`;
+if (Object.values(state.player.cardAlbum || {}).some(entry => entry?.unread)) {
+button.style.boxShadow = 'inset 0 0 12px #ffd058, 0 0 10px #ffc14e';
+button.title += ' · Новые карты';
+}
+button.onclick = () => openMonsterAlbum();
+return button;
+}
+function openMonsterAlbum(picker = null) {
+if (document.getElementById('monster-album')) return;
+const host = document.createElement('div');
+host.id = 'monster-album';
+document.body.append(host);
+const root = host.attachShadow({mode:'open'});
+root.innerHTML = ALBUM_LAYOUT;
+const find = selector => root.querySelector(selector);
+const cover = find('#cover'), detail = find('#detail'), face = find('.face'), book = find('main');
+const single = matchMedia('(max-width:680px),(max-aspect-ratio:4/5)');
+const motion = matchMedia('(prefers-reduced-motion: reduce)');
+const collection = state.player.cardAlbum || {};
+const decision = document.createElement('div');
+if (picker) {
+find('.album').classList.add('choosing');
+const intent = document.createElement('div');
+intent.className = 'intent';
+intent.textContent = picker.heading;
+const hint = document.createElement('p');
+hint.textContent = picker.hint;
+intent.append(hint);
+find('header').before(intent);
+find('.exit').textContent = 'В мастерскую';
+decision.className = 'decision';
+detail.append(decision);
+}
+const cards = Object.keys(ALBUM_EFFECTS).map(id => ALL_HUNT_MONSTERS.find(m => m.id === id));
+const places = ['Зелёная поляна','Копи','Окраины Ильграда','Чрево зверя'];
+const num = i => String(i+1).padStart(3,'0');
+const pages = Math.ceil(cards.length / 9);
+let page = 0, selected, closing = false;
+find('#score').textContent = 'Собрано ' + cards.filter(m => collection[m.id]).length + ' / ' + cards.length;
+let unread = false;
+for (const entry of Object.values(collection)) {
+if (entry?.unread) { entry.unread = false; unread = true; }
+}
+if (unread) {
+document.querySelectorAll('.album-slot').forEach(slot => slot.replaceWith(createAlbumSlot()));
+saveCurrentSlot();
+}
+function draw(direction = 0) {
+const step = single.matches ? 1 : 2;
+book.replaceChildren();
+for (let j = page; j < page + step; j++) {
+const section = document.createElement('section');
+const first = j*9, end = Math.min(first+9, cards.length);
+const label = first >= end ? 'Конец коллекции' :
+'Карты ' + num(first) + (end-first > 1 ? ' – ' + num(end-1) : '');
+section.innerHTML = `<h2>✧ ${label} ✧</h2><div class="grid"></div><div class="folio">──── ✦ ${j+1} ✦ ────</div>`;
+const grid = section.querySelector('.grid');
+if (first >= end) {
+const mimic = ALL_HUNT_MONSTERS.find(m => m.id === 'shapeshifter');
+grid.innerHTML = `<div class="end"><img alt="" src="${mimic.art}"><span>Перевёртыш</span>
+          <small>Вместо собственной карты оставляет<br>случайную карту другого монстра.</small></div>`;
+} else for (let i=first; i<first+9; i++) {
+const m = cards[i];
+if (!m) {
+const blank = document.createElement('div');
+blank.className = 'slot empty';
+blank.style.pointerEvents = 'none';
+grid.append(blank);
+continue;
+}
+const entry = collection[m.id];
+const count = Math.max(0, Math.floor(Number(entry?.count) || 0));
+const button = document.createElement('button');
+button.className = 'slot ' + (!entry ? 'empty' : count ? '' : 'spent');
+button.setAttribute('aria-label', m.name + (entry ? ' ×'+count : ' — не найдена'));
+button.innerHTML = `<img alt="" src="${m.art}"><strong>${entry ? m.name : '№ '+num(i)}</strong>` +
+(entry ? '<i>×'+count+'</i>' : '');
+button.onclick = () => {
+selected = button;
+button.classList.add('chosen');
+face.innerHTML = `<img alt="" style="${!entry ? 'filter:brightness(.16)' : !count ? 'filter:grayscale(1)' : ''}" src="${m.art}">
+            <div class="info"><small>№ ${num(i)} · ${places[Math.floor(i/5)]}</small>
+            <h3 id="name">${m.name}</h3><p>${ALBUM_EFFECTS[m.id]}</p>
+            <small>${entry ? 'В наличии · '+count : 'Ещё не найдена'}</small></div>`;
+if (picker) {
+decision.innerHTML = '<p></p><button class="back">Назад</button>';
+decision.querySelector('p').textContent = count ? picker.warning : 'Нет свободных экземпляров. Выберите другую карту.';
+decision.querySelector('.back').onclick = dismiss;
+if (count) {
+const commit = document.createElement('button');
+commit.className = picker.burn ? 'commit burn' : 'commit';
+commit.textContent = picker.burn ? 'Пожертвовать ×1' : 'Установить ×1';
+commit.onclick = () => {
+if (closing || commit.disabled) return;
+commit.disabled = true;
+if (!picker.commit(m.id)) {
+decision.querySelector('p').textContent = 'Выбор устарел. Откройте веху заново.';
+return;
+}
+detail.close();
+closeAlbum();
+};
+decision.append(commit);
+}
+}
+detail.showModal();
+zoom(false);
+};
+grid.append(button);
+}
+book.append(section);
+}
+find('#pages').textContent = step === 1 ? 'Страница '+(page+1)+' из '+pages :
+'Страницы '+(page+1)+'–'+(page+2)+' из '+(pages+pages%2);
+find('#prev').disabled = page === 0;
+find('#next').disabled = page+step >= pages;
+if (direction && !motion.matches) {
+const leaf = direction > 0 ? book.lastChild : book.firstChild;
+leaf.style.transformOrigin = direction > 0 ? 'left' : 'right';
+leaf.animate([{transform:'rotateY('+direction*70+'deg)',opacity:.25},{transform:'none',opacity:1}],
+{duration:380,easing:'ease-out'});
+}
+}
+function turn(direction) {
+const target = page + direction*(single.matches ? 1 : 2);
+if (!detail.open && target >= 0 && target < pages) { page = target; draw(direction); }
+}
+function zoom(reverse) {
+face.getAnimations().forEach(a => a.finish());
+const r = selected.getBoundingClientRect(), f = face.getBoundingClientRect();
+const x = r.x+r.width/2-f.x-f.width/2, y = r.y+r.height/2-f.y-f.height/2;
+return face.animate([{transform:`translate(${x}px,${y}px) scale(${r.width/f.width})`},{transform:'none'}],
+{direction:reverse?'reverse':'normal',duration:motion.matches?0:280,easing:'ease-in-out'});
+}
+async function dismiss() {
+if (closing) return;
+closing = true;
+if (selected.isConnected) await zoom(true).finished;
+detail.close();
+selected.classList.remove('chosen');
+closing = false;
+}
+detail.onclick = e => { if (!face.contains(e.target) && !decision.contains(e.target)) dismiss(); };
+detail.oncancel = e => { e.preventDefault(); dismiss(); };
+function closeAlbum() {
+cover.close();
+single.onchange = null;
+host.remove();
+}
+find('.exit').onclick = closeAlbum;
+find('#prev').onclick = () => turn(-1);
+find('#next').onclick = () => turn(1);
+cover.onkeydown = e => {
+e.stopPropagation();
+if (e.key === 'ArrowRight') turn(1);
+if (e.key === 'ArrowLeft') turn(-1);
+};
+let start;
+book.ontouchstart = e => { start = e.touches[0]; };
+book.ontouchend = e => {
+if (!start) return;
+const t = e.changedTouches[0], dx = start.clientX-t.clientX;
+if (Math.abs(dx)>45 && Math.abs(dx)>Math.abs(start.clientY-t.clientY)) {
+if (e.cancelable) e.preventDefault();
+turn(Math.sign(dx));
+}
+};
+single.onchange = () => { if (!single.matches) page -= page%2; draw(); };
+cover.oncancel = e => { e.preventDefault(); closeAlbum(); };
+draw();
+cover.showModal();
+}
+const ALBUM_DROP_RATE = { normal: 0.00005, ancient: 0.000065, bloody: 0.00008 };
+const ALBUM_CARD_IDS = Object.keys(ALBUM_EFFECTS);
+const ALBUM_DROP_ICON = `<svg class="svg-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+  <g transform="rotate(10 12 12)" stroke="#ffda88">
+    <rect x="4" y="1" width="16" height="22" rx="2" fill="#38203d"/>
+    <rect x="6" y="3" width="12" height="18" rx="1" fill="#57345e"/>
+    <path d="M12 5l2 5 3 2-3 2-2 5-2-5-3-2 3-2Z" fill="#f3bd61"/>
+  </g></svg>`;
+function albumDropRow(monster, unlocked) {
+const rate = ALBUM_DROP_RATE[monster.variantId];
+const mimic = monster.id === 'shapeshifter';
+if (!rate || (!mimic && !Object.hasOwn(ALBUM_EFFECTS, monster.id))) return '';
+const label = mimic ? 'Случайная карта' : 'Карта монстра';
+const percent = (rate * 100).toLocaleString('ru-RU', { maximumFractionDigits: 4 });
+return `<div class="row" title="Сразу в альбом. Бонусы добычи не влияют на шанс.">${ALBUM_DROP_ICON}<span>${label}</span>
+    <span class="chance${unlocked ? '' : ' chance-hidden'}">${unlocked ? percent : '???'}%</span></div>`;
+}
+function rollAlbumCard(monster) {
+if (monster.fled || monster.summoned) return null;
+const rate = ALBUM_DROP_RATE[monster.variantId];
+if (!rate || Math.random() >= rate) return null;
+const id = monster.id === 'shapeshifter'
+? ALBUM_CARD_IDS[Math.floor(Math.random() * ALBUM_CARD_IDS.length)]
+: monster.id;
+if (!Object.hasOwn(ALBUM_EFFECTS, id)) return null;
+const card = ALL_HUNT_MONSTERS.find(m => m.id === id);
+if (!card) return null;
+const album = state.player.cardAlbum ||= {};
+const entry = album[id] ||= { count: 0, unread: true };
+entry.count++;
+document.querySelectorAll('.album-slot').forEach(slot => slot.replaceWith(createAlbumSlot()));
+return card;
+}
+
+;
+
 // ==== ФАЙЛ js/systems/inventory.js ====
 const INVENTORY_MAX_SLOTS = 60;
-const INVENTORY_PAGE_SIZE = 30;
+const INVENTORY_PAGE_SIZE = 29;
 function invMaxSlots() {
 return INVENTORY_MAX_SLOTS + (typeof bagSlotBonus === 'function' ? bagSlotBonus() : 0);
 }
@@ -17209,6 +17710,7 @@ const page = Math.min(state.currentInventoryPage || 0, pages - 1);
 state.currentInventoryPage = page;
 const startIdx = page * INVENTORY_PAGE_SIZE;
 const maxSlots = invMaxSlots();
+grid.appendChild(createAlbumSlot());
 if (filtered && !list.length) {
 const empty = document.createElement('p');
 empty.className = 'inv-no-results';
@@ -18061,7 +18563,8 @@ const rb = item.refineBonuses || {};
 const refineStr = refine > 0
 ? '|+' + refine + ':' + Object.keys(rb).sort().map(k => k + '=' + rb[k]).join(',')
 : '';
-return item.name + '|' + rarity + '|' + bonusStr + refineStr;
+const medals = item.armorMilestones?.map(m => m.cardId || m.kind).join(',');
+return item.name + '|' + rarity + '|' + bonusStr + refineStr + (medals ? '|' + medals : '');
 }
 function getRarityColor(rarityId) {
 if (typeof RARITIES === 'undefined' || !RARITIES[rarityId]) return '';
@@ -19376,6 +19879,7 @@ const grid = document.getElementById('storage-inv-grid');
 if (!grid) return;
 grid.innerHTML = '';
 const inv = state.player.inventory;
+grid.appendChild(createAlbumSlot());
 const PAGE_SIZE = INVENTORY_PAGE_SIZE;
 const pages = invPages();
 storageInvPage = Math.max(0, Math.min(storageInvPage, pages - 1));
@@ -19612,13 +20116,20 @@ newLevel: currentLevel,
 chance,
 };
 }
+const oldMilestones = hasOldArmorMilestones(item);
 const newLevel = currentLevel + 1;
 item.refineLevel = newLevel;
 const isMilestone = isMilestoneLevel(newLevel);
 let bonus;
 if (isMilestone) {
 const milestoneIndex = Math.floor(newLevel / 5);
+if (isMedallionArmor(item) && !oldMilestones) {
+const ledger = item.armorMilestones ||= [];
+const medal = ledger[milestoneIndex - 1] ||= { kind: Math.random() < 0.15 ? 'socket' : 'quality' };
+bonus = { label: armorMedalLabel(medal) };
+} else {
 bonus = getMilestoneBonus(item, milestoneIndex);
+}
 } else {
 const pool = getRefineRollPool(item);
 bonus = typeof subclassRefinePick === 'function' ? subclassRefinePick(pool) : pool[Math.floor(Math.random() * pool.length)];
@@ -19626,9 +20137,10 @@ if (strikeExtra > 0) p.gold -= strikeExtra;
 }
 const paid = price + (isMilestone ? 0 : strikeExtra);
 if (!item.refineBonuses) item.refineBonuses = {};
+if (bonus.key) {
 const key = bonus.key;
-if (!item.refineBonuses[key]) item.refineBonuses[key] = 0;
-item.refineBonuses[key] = Math.round((item.refineBonuses[key] + bonus.value) * 100) / 100;
+item.refineBonuses[key] = Math.round(((item.refineBonuses[key] || 0) + bonus.value) * 100) / 100;
+}
 item.refineFlatV = REFINE_FLAT_VERSION;
 if (typeof annalsFirst === 'function') annalsFirst('refine');
 if (isMilestone && typeof markDeed === 'function') markDeed('refine.milestone');
@@ -19665,6 +20177,10 @@ if (typeof saveCurrentSlot === 'function') saveCurrentSlot();
 return true;
 }
 function getMilestonePreviewText(item, idx) {
+if (isMedallionArmor(item) && !hasOldArmorMilestones(item)) {
+const medal = item.armorMilestones?.[idx - 1];
+return medal ? armorMedalLabel(medal) : '+2% или гнездо';
+}
 const t = item.type;
 if (t !== 'ring' && t !== 'earring' && t !== 'necklace') return `Гарантированный +${idx}`;
 const skillBonus = getJewelrySkillMilestone(item, idx * 5);
@@ -19680,6 +20196,8 @@ function getRefineBonusLines(item) {
 if (!item || !item.refineBonuses) return [];
 const rb = item.refineBonuses;
 const lines = [];
+const quality = armorQualityBonus(item);
+if (quality) lines.push({text: '+' + quality + '% к качеству', milestone: true});
 if (rb.pAtkFlat)         lines.push({ text: `+${rb.pAtkFlat} Атака (вехи)`, milestone: true });
 if (rb.mAtkFlat)         lines.push({ text: `+${rb.mAtkFlat} Маг. атака (вехи)`, milestone: true });
 if (rb.pDefFlat)         lines.push({ text: `+${rb.pDefFlat} Защита (вехи)`, milestone: true });
@@ -19865,6 +20383,7 @@ cont.innerHTML = `
     <div class="refine-preview-name" style="color:${(RARITIES[item.rarity] || RARITIES.white).color}">${item.name}</div>
     <div class="refine-preview-tier">${(RARITIES[item.rarity] || RARITIES.white).name} · Тир ${tier} · Максимум +${maxRef}</div>
 
+    ${isMedallionArmor(item) ? '<div class="medal-rack"><div class="medal-prices">' : ''}
     <div class="refine-preview-levels">
       <span>+${lvl}</span>
       ${isMax ? '' : `<span class="arrow">→</span><span class="next">+${nextLevel}</span>`}
@@ -19885,6 +20404,7 @@ cont.innerHTML = `
       ${resetBtnHtml}
     </div>
 
+    ${isMedallionArmor(item) ? '</div>' + renderArmorMedals(item, !!batch) + '</div>' : ''}
     ${isMax ? '' : renderRefineStrikes(item, !!batch)}
     ${renderRefineJewelrySkills(item, !!batch)}
 
@@ -19946,7 +20466,7 @@ const left = pool.length - strikes.length;
 const multStr = String(mult).replace('.', ',');
 const note = strikes.length
 ? `Вычеркнуто ${strikes.length} из ${pool.length}. Удачный бросок дороже в ×${multStr} — неудача и вехи по обычной цене.`
-: 'Нажмите на бонус, чтобы вычеркнуть. Платить больше придётся только при удаче.';
+: '';
 const chips = pool.map(b => {
 const off = strikes.includes(b.key);
 const last = !off && left <= 1;
@@ -19954,9 +20474,9 @@ const dis = locked || last;
 return `<button class="refine-strike-chip${off ? ' off' : ''}" ${dis ? 'disabled' : `onclick="toggleRefineStrike('${b.key}')"`} title="${off ? 'Вернуть в список' : (last ? 'Должен остаться хотя бы один' : 'Вычеркнуть')}">${b.label}</button>`;
 }).join('');
 return `
-    <div class="refine-bonus-title">ЧТО МОЖЕТ ВЫПАСТЬ</div>
+    <div class="refine-bonus-title">ЧТО МОЖЕТ ВЫПАСТЬ <i class="medal-hint">— вычеркните лишнее</i></div>
     <div class="refine-strike-chips">${chips}</div>
-    <div class="refine-strike-note">${note}</div>
+    ${note ? `<div class="refine-strike-note">${note}</div>` : ''}
   `;
 }
 function toggleRefineStrike(key) {
@@ -20059,7 +20579,9 @@ const lvl = item.refineLevel || 0;
 if (lvl <= 0) return;
 const ok = confirm(
 `Точно сбросить подгонку?\n\n` +
-`${item.name} +${lvl} будет потерян.\n` +
+`${item.name} +${lvl} → +0. Бонусы подгонки будут сброшены.\n` +
+(item.armorMilestones?.length ? 'Вехи и карты сохранятся и снова заработают на своих уровнях.\n' : '') +
+(hasOldArmorMilestones(item) ? 'Старая защита вех исчезнет. При новой подгонке откроются медальоны.\n' : '') +
 `Оболы, потраченные на подгонку, НЕ возвращаются.`
 );
 if (!ok) return;
@@ -20167,6 +20689,102 @@ else if (b.userStopped) showToast('⏹', `Остановлено на +${toLevel
 else showToast('⏩', `${itemName}: +${b.fromLevel} → +${toLevel} (−${b.gold} 🪙)`);
 if (typeof saveCurrentSlot === 'function') saveCurrentSlot();
 renderRefineWindow();
+}
+function armorMedalCard(medal) {
+return medal?.cardId && ALL_HUNT_MONSTERS.find(m => m.id === medal.cardId);
+}
+function armorMedalLabel(medal) {
+if (!medal) return 'Закрыто';
+if (medal.kind === 'quality') return '+2% качества';
+return armorMedalCard(medal)?.name || 'Гнездо';
+}
+function renderArmorMedals(item, busy) {
+if (hasOldArmorMilestones(item)) {
+return '<div class="armor-ledger">Старые вехи защиты. Для перехода на медальоны сбросьте подгонку до +0. Все прежние бонусы подгонки исчезнут.</div>';
+}
+const base = getCraftQuality(item) || 0;
+const bonus = armorQualityBonus(item);
+const coins = Array.from({length: getItemTier(item)}, (_, i) => {
+const level = (i+1)*5;
+const medal = item.armorMilestones?.[i];
+const active = medal && item.refineLevel >= level;
+const card = armorMedalCard(medal);
+const kind = card ? 'filled' : medal?.kind || 'locked';
+const label = armorMedalLabel(medal);
+const title = '+' + level + ' · ' + label + (!active && medal ? ' · Неактивно' : '');
+const image = card ? `<img src="${card.art}" alt="">` :
+kind === 'quality' ? '<img src="img/materials/cut_topaz.webp" alt="">' :
+kind === 'socket' ? '+' : '🔒';
+return `<button type="button" class="armor-medal ${kind} ${active ? '' : 'inactive'}"
+      title="${title}" aria-label="${title}" onclick="inspectArmorMedal(${i})" ${busy ? 'disabled' : ''}>
+      <i>${image}</i><span>+${level}<small>${kind === 'quality' ? '+2%' : label}</small></span></button>`;
+}).join('');
+return `<div class="armor-ledger"><b>Качество +${base+bonus}%</b><div class="armor-pairs">${coins}</div>
+    <small>Ковка +${base}% · Вехи +${bonus}%</small></div>`;
+}
+function inspectArmorMedal(index) {
+const item = state.player.equipment[__refineSelectedSlot];
+if (!isMedallionArmor(item) || __refineBatch) return;
+const level = (index+1)*5;
+const medal = item.armorMilestones?.[index];
+const card = armorMedalCard(medal);
+const canDisenchant = item.rarity && item.rarity !== 'white' &&
+(!isGemTier(getItemTier(item)) || getTierGemName(getItemTier(item), item.rarity));
+if (!medal || item.refineLevel < level || card) {
+const note = document.createElement('dialog');
+note.className = 'armor-detail';
+const status = !medal ? '85% — качество +2%. 15% — пустое гнездо.' :
+item.refineLevel < level ? 'Снова станет активна при подгонке до +' + level + '.' : 'Карта активна.';
+note.innerHTML = `${card ? '<img alt="" src="'+card.art+'">' : ''}
+      <h3>Веха +${level} · ${armorMedalLabel(medal)}</h3>
+      <p>${status}</p>${card ? '<p>'+ALBUM_EFFECTS[card.id]+'</p><p>'+(canDisenchant ? 'Карта вернётся в альбом только при распылении брони.' : 'Эту броню сейчас нельзя распылить. Карта закреплена за ней.')+'</p>' : ''}
+      <button class="btn">Закрыть</button>`;
+document.body.append(note);
+note.querySelector('button').onclick = () => note.close();
+note.onclose = () => note.remove();
+note.showModal();
+return;
+}
+const burn = medal.kind === 'quality';
+const quality = (getCraftQuality(item) || 0) + armorQualityBonus(item);
+openMonsterAlbum({
+heading: (burn ? 'Жертва для гнезда' : 'Установка карты') + ' · +' + level,
+hint: item.name + (burn ? ' · Качество +' + quality + '% → +' + (quality-2) + '%' : ' · Пустое гнездо'),
+burn,
+warning: burn ? 'Карта исчезнет навсегда. Взамен откроется пустое гнездо. Качество ковки сохранится.' :
+!canDisenchant ? 'Заменить карту нельзя. Эта броня сейчас не распыляется, вернуть карту не получится.' :
+'Заменить карту нельзя. Она вернётся в альбом только при распылении брони.',
+commit: id => applyArmorCard(item, index, medal, burn, id)
+});
+}
+function applyArmorCard(item, index, medal, burn, id) {
+const entry = state.player.cardAlbum?.[id];
+if (__refineBatch || item !== state.player.equipment[__refineSelectedSlot] ||
+!medal || activeArmorMilestones(item)[index] !== medal || medal.cardId ||
+medal.kind !== (burn ? 'quality' : 'socket') || !Object.hasOwn(ALBUM_EFFECTS, id) ||
+!Number.isInteger(entry?.count) || entry.count < 1) return false;
+entry.count--;
+if (burn) medal.kind = 'socket';
+else medal.cardId = id;
+recalcStats();
+saveCurrentSlot();
+updateTopStatus();
+updateCharacterPanel();
+renderInventory();
+renderEquipSlots();
+renderRefineWindow();
+showToast('✦', burn ? 'Гнездо открыто. Карта уничтожена.' : 'Установлена карта «' + armorMedalLabel(medal) + '»');
+return true;
+}
+function returnArmorCards(item) {
+if (!isMedallionArmor(item)) return;
+for (const medal of item.armorMilestones || []) {
+if (!medal.cardId) continue;
+const album = state.player.cardAlbum ||= {};
+const entry = album[medal.cardId] ||= {count:0};
+entry.count++;
+delete medal.cardId;
+}
 }
 
 ;
@@ -20436,9 +21054,11 @@ const qtySuffix = qty > 1 ? ` ×${qty}` : '';
 const ok = confirm(
 `Распылить «${item.name}${refineSuffix}${qtySuffix}»?\n\n` +
 `Получите: ${disenchantYieldText(yieldData, qty)}.\n` +
+(item.armorMilestones?.some(m => m.cardId) ? 'Установленные карты вернутся в альбом.\n' : '') +
 `Предмет будет уничтожен.`
 );
 if (!ok) return;
+returnArmorCards(item);
 if (yieldData.gem) {
 p.inventory.splice(idx, 1);
 const got = addSoulGems(yieldData.gem, qty);
@@ -20877,6 +21497,7 @@ const qty = item.qty || 1;
 const first = getDisenchantYield(item);
 if (first && first.gem) {
 p.inventory.splice(idx, 1);
+returnArmorCards(item);
 gainedGems[first.gem] = (gainedGems[first.gem] || 0) + qty;
 return;
 }
@@ -20888,6 +21509,7 @@ if (one) { sum += one.sample; color = one.color; }
 if (!color) return;
 if (sum <= 0) sum = 1;
 p.inventory.splice(idx, 1);
+returnArmorCards(item);
 gained[color] = (gained[color] || 0) + sum;
 });
 const parts = [];
@@ -20975,8 +21597,9 @@ return lvl;
 }
 function getElementDamageBonus(elementId) {
 const lvl = getElementLevel(elementId);
-if (lvl === 0) return 0;
-return ELEMENT_DMG_BONUS[lvl - 1];
+const bonus = elementId === 'death' ? equippedCardCount('arachnid') :
+elementId === 'life' ? equippedCardCount('sinewWeaver') : 0;
+return (lvl ? ELEMENT_DMG_BONUS[lvl - 1] : 0) + 5 * bonus;
 }
 function getElementNextThreshold(elementId) {
 const lvl = getElementLevel(elementId);
@@ -20992,7 +21615,7 @@ p.elements[elementId].xp += 1;
 const newLvl = getElementLevel(elementId);
 if (newLvl > oldLvl) {
 const el = ELEMENTS[elementId];
-const bonus = ELEMENT_DMG_BONUS[newLvl - 1];
+const bonus = getElementDamageBonus(elementId);
 showToast('🔥', `${el.name} → ${newLvl} ур! +${bonus}% урона`);
 saveCurrentSlot();
 }
@@ -25679,6 +26302,7 @@ const iconHtml = getDropIconHtml(d);
 const rowClass = d.name === highlightDrop ? 'row drop-highlight' : 'row';
 dropRows += `<div class="${rowClass}">${iconHtml}<span>${d.name}</span>${chanceHtml(d.chance, unlockedDrop, titleMult * huntDropMult)}</div>`;
 });
+dropRows += albumDropRow(monster, unlockedDrop);
 const statHtml = (key, open, val, dataStat) => {
 const def = MONSTER_STAT_ICONS[key];
 const icon = `<img class="stat-ico" src="img/tags/${def.img}.webp" alt="${def.name}" title="${def.name}">`;
@@ -26415,8 +27039,8 @@ const mult = getWoundDamageMult(m);
 return mult > 1 ? Math.ceil(dmg * mult) : dmg;
 }
 function getCritMultiplier(weaponCategory) {
-return (weaponCategory === 'daggers' ? 2.2 : 1.8) + (state.player.critMultBonus || 0)
-+ (typeof subclassCritMultBonus === 'function' ? subclassCritMultBonus(weaponCategory) : 0);
+return Math.round(((weaponCategory === 'daggers' ? 2.2 : 1.8) + (state.player.critMultBonus || 0)
++ (typeof subclassCritMultBonus === 'function' ? subclassCritMultBonus(weaponCategory) : 0)) * 10000) / 10000;
 }
 function getCritChance(weaponCategory) {
 const base = state.player.critChance || 10;
@@ -26578,6 +27202,7 @@ function playerAttack() {
 try {
 performPlayerAttack();
 } finally {
+finishHeroCardAction();
 finishT5Action();
 }
 }
@@ -26607,6 +27232,7 @@ const skill = tryUseActiveSkill();
 if (typeof subclassOnHeroAction === 'function') subclassOnHeroAction(skill ? 'skill' : 'weapon', skill);
 const data = skill ? getSkillData(skill.id) : null;
 beginT5Action(m, skill, data);
+beginHeroCardAction();
 if (skill) {
 if ((skill.id === 'fireball' || skill.id === 'iceArrow') && getDebuff('player', 'resonance')) {
 removeDebuff('player', 'resonance');
@@ -26686,7 +27312,7 @@ if (typeof subclassStrikeFlat === 'function') dmg += subclassStrikeFlat(skill, m
 if (typeof subclassOnWeaponHit === 'function') dmg += subclassOnWeaponHit(m);
 dmg = applyWoundMult(m, dmg);
 dmg = monsterTagDmg(m, applyT5HitDamage(m, dmg, false), heroPhysKinds(weaponCategory).concat(skill.id === 'orcRage' ? ['death'] : []));
-m.hp -= dmg; totalDamage += dmg;
+m.hp -= heroCardDamage(m, dmg); totalDamage += dmg;
 thornsTaken += monsterThorns(m, weaponCategory);
 spawnFloatDamage('fighter-monster', dmg, isCrit ? 'crit' : 'dmg');
 parts.push(dmg + (isCrit ? ' (крит!)' : ''));
@@ -26726,7 +27352,7 @@ spawnFloatDamage('fighter-monster', 0, 'miss');
 logCombat(`🌿 ${skill.name} — промах.`, 'log-entry');
 } else {
 const dmg = monsterTagDmg(m, applyT5HitDamage(m, rollHealAmount(data.multiplier), true), ['magic', 'life']);
-m.hp -= dmg;
+m.hp -= heroCardDamage(m, dmg);
 spawnFloatDamage('fighter-monster', dmg, 'magic');
 logCombat(`🌿 ${skill.name} обжигает мёртвого: ${dmg}`, 'log-entry player-magic');
 addLifeXP();
@@ -26763,7 +27389,7 @@ const gripB = getTwoHandGripBonus();
 if (gripB > 0) dmg = Math.floor(dmg * (1 + gripB / 100));
 if (mixtureAtkMult > 1.0) dmg = Math.floor(dmg * mixtureAtkMult);
 dmg = monsterTagDmg(m, applyT5HitDamage(m, withSkillFlat(Math.max(1, dmg)), true), ['magic', 'lightning']);
-m.hp -= dmg;
+m.hp -= heroCardDamage(m, dmg);
 const mixtureData = getActiveMixtureData();
 if (mixtureData && mixtureData.chargeType === 'playerAttacks') tickMixtureCharge();
 let atbReduction = data.atbReduction / 100;
@@ -26805,7 +27431,7 @@ dmg = withSkillFlat(Math.max(1, dmg));
 if (skill.id === 'spiritWrath') dmg += deathMagicMaxHpBonus(m, 1);
 if (typeof subclassSpellDmg === 'function') dmg = subclassSpellDmg(skill, m, dmg);
 dmg = monsterTagDmg(m, applyT5HitDamage(m, dmg, true), ['magic', elemId]);
-m.hp -= dmg;
+m.hp -= heroCardDamage(m, dmg);
 const mixtureData = getActiveMixtureData();
 if (mixtureData && mixtureData.chargeType === 'playerAttacks') tickMixtureCharge();
 if (typeof subclassSpellAfter === 'function' && subclassSpellAfter(skill, m, dmg)) {
@@ -26904,7 +27530,7 @@ const fullDmg = dmg;
 if (cleave && cleave.mainMult < 1) dmg = Math.max(1, Math.floor(dmg * cleave.mainMult));
 dmg = applyWoundMult(m, dmg);
 dmg = monsterTagDmg(m, applyT5HitDamage(m, dmg, isMage()), isMage() ? ['magic'] : heroPhysKinds(weaponCategory));
-m.hp -= dmg;
+m.hp -= heroCardDamage(m, dmg);
 const thorns = monsterThorns(m, weaponCategory);
 if (thorns > 0) notes.push(`🌵 шипы −${thorns} HP`);
 let dmgText = String(dmg);
@@ -26987,7 +27613,7 @@ if (mix > 1) dmg = Math.floor(dmg * mix);
 const hit = applyT5HitDamage(m, withSkillFlat(Math.max(1, dmg)), true);
 return { miss: false, dmg: monsterTagDmg(m, hit, ['magic', elemId]) };
 }
-function aoeApply(hits) {
+function aoeApply(hits, heroHit = true) {
 let total = 0;
 const pending = new Map();
 hits.forEach(h => {
@@ -27001,6 +27627,7 @@ pending.set(h.m, (pending.get(h.m) || 0) + h.dmg);
 const lethal = [];
 pending.forEach((dmg, m) => {
 if (m.hp <= 0) return;
+if (heroHit && heroCardAction) dmg = heroCardDamage(m, dmg);
 const real = Math.min(dmg, m.hp);
 total += real;
 if (m.hp - dmg <= 0) lethal.push(m);
@@ -27506,7 +28133,8 @@ if (!state.battle.allies) state.battle.allies = [];
 if (!alliesHasRoom()) return null;
 a.uid = ++ALLY_UID;
 const gear = applySetBonus ? state.player.t5SetEffects : null;
-const hpMult = 1 + (gear?.allyHpPct || 0) / 100;
+const hpMult = (1 + (gear?.allyHpPct || 0) / 100) *
+(applySetBonus ? 1 + equippedCardCount('deathKnight') / 10 : 1);
 const atkMult = 1 + (gear?.allyAtkPct || 0) / 100;
 a.maxHp = Math.max(1, Math.floor((a.maxHp || a.hp) * hpMult));
 a.hp = Math.max(1, Math.floor(a.hp * hpMult));
@@ -27536,7 +28164,7 @@ alliesRender(true);
 }
 function allyStrikeDamage(m, raw, mult, tags, source) {
 const base = Math.max(1, Math.floor(raw - (m.pDef || 0) * ALLY_PDEF_FACTOR));
-return monsterTagDmg(m, Math.floor(base * mult), tags, source);
+return monsterTagDmg(m, Math.floor(base * mult * (100 + 5 * equippedCardCount('kobold')) / 100), tags, source);
 }
 function alliesAct() {
 const b = state.battle;
@@ -27575,7 +28203,7 @@ parts.push(dmg);
 if (typeof subclassOnAllyHit === 'function') subclassOnAllyHit(a, m, mult);
 });
 if (!hits.length) return;
-const r = aoeApply(hits);
+const r = aoeApply(hits, false);
 const who = list.some(a => a.totem) ? 'Тотемы' : list.some(a => a.spider) ? 'Пауки' : list.some(a => a.elemental) ? 'Элементали' : (list.length === 1 && list[0].druid ? list[0].name : 'Слуги');
 logCombat(`👥 ${who}: ${parts.length > 1 ? parts.join(' + ') + ' = ' + r.total : r.total}`, 'log-entry player', r.kills ? `убито: ${r.kills}` : '');
 }
@@ -29835,7 +30463,7 @@ if (!sp || !m || m.hp <= 0) return 0;
 const raw = sp.atk * mult;
 const dmg = allyStrikeDamage(m, raw, takeAllyMixtureMult(), ['physical']);
 if (sp.atbCut) cutMonstersATB(sp.atbCut / 100);
-const r = aoeApply([{ m, miss: false, dmg, type: 'dmg', fx: 'slash' }]);
+const r = aoeApply([{ m, miss: false, dmg, type: 'dmg', fx: 'slash' }], false);
 logCombat(`🐾 ${sp.name}${why ? ` (${why})` : ''}: ${r.total}`, 'log-entry player', r.kills ? 'добыча!' : '');
 return r.total;
 }
@@ -30462,7 +31090,7 @@ return a;
 function spiderBite(s, m, why) {
 if (!s || !m || m.hp <= 0) return;
 const dmg = allyStrikeDamage(m, s.atk, takeAllyMixtureMult(), ['physical', 'poison']);
-const r = aoeApply([{ m, miss: false, dmg, type: 'dmg', fx: 'slash' }]);
+const r = aoeApply([{ m, miss: false, dmg, type: 'dmg', fx: 'slash' }], false);
 subclassOnAllyHit(s, m);
 logCombat(`🕷 ${s.name}${why ? ` (${why})` : ''}: ${r.total}`, 'log-entry player');
 }
@@ -30885,7 +31513,7 @@ if (!e || !m || m.hp <= 0) return;
 const mixtureMult = takeAllyMixtureMult();
 const dmg = allyStrikeDamage(m, e.atk * mult, mixtureMult, ['physical']);
 dwarfOnAllyHit(e, m, mixtureMult);
-const r = aoeApply([{ m, miss: false, dmg, type: 'dmg', fx: 'slash' }]);
+const r = aoeApply([{ m, miss: false, dmg, type: 'dmg', fx: 'slash' }], false);
 logCombat(`🗿 ${e.name}${why ? ` (${why})` : ''}: ${r.total}`, 'log-entry player');
 }
 function dwarfOnAllyHit(a, m, mixtureMult = 1) {
@@ -30897,7 +31525,7 @@ if (a.vein) {
 m._veinTouched = true;
 const other = aoeAlive().find(x => x !== m);
 if (other) {
-const dmg = monsterTagDmg(other, Math.max(1, Math.floor(a.atk * 0.5 * mixtureMult)), ['physical']);
+const dmg = monsterTagDmg(other, Math.max(1, Math.floor(a.atk * 0.5 * mixtureMult * (1 + equippedCardCount('kobold') / 20))), ['physical']);
 const dealt = Math.max(0, Math.min(dmg, other.hp - 1));
 other.hp -= dealt;
 other._veinTouched = true;
@@ -30914,7 +31542,7 @@ if (!alive.length) return;
 const el = a.kind === 'fire' ? 'fire' : 'ice';
 const per = Math.max(1, Math.floor(p.mAtk * d.pct / 100));
 const hits = alive.map(m => ({ m, miss: false, dmg: monsterTagDmg(m, per, ['magic', el]), type: el === 'fire' ? 'fire' : 'magic', fx: 'slash' }));
-const r = aoeApply(hits);
+const r = aoeApply(hits, false);
 logCombat(`💥 Осколки: ${a.name} взрывается — ${r.total}`, 'log-entry player-magic');
 }
 function dwarfAbsorbHit(dmg) {
@@ -31958,7 +32586,9 @@ return;
 const entangleMult = (typeof getEntangleAccMult === 'function') ? getEntangleAccMult(m) : 1;
 const monsterAcc = getMonsterAccuracy(m) * entangleMult;
 const playerEva = getPlayerEvasion(m);
-const monsterHit = rollHit(monsterAcc, playerEva, MONSTER_MIN_HIT_CHANCE);
+const ghosts = equippedCardCount('weeper');
+const monsterHit = (!ghosts || Math.random() < 0.99 ** ghosts) &&
+rollHit(monsterAcc, playerEva, MONSTER_MIN_HIT_CHANCE);
 if (entangleMult < 1 && typeof tickEntangle === 'function') tickEntangle(m);
 if (!monsterHit) {
 if (!raidHit) spawnFloatDamage('fighter-player', 0, 'dodge');
@@ -32132,7 +32762,11 @@ if (msAbsorbed > 0) logCombat(`🔷 Мана-щит: ${msAbsorbed} урона у
 if (raidHit) {
 raidHit.damage = hitDamageForBleed;
 raidHit.thornAbsorbed = thornAbsorbed;
-} else if (reflectT5Thorns(m, thornAbsorbed)) {
+}
+if (!hitIsMagic && boneHoundThorns(m)) {
+updateTopStatus(); updateBattleUI(); return;
+}
+if (!raidHit && reflectT5Thorns(m, thornAbsorbed)) {
 updateTopStatus(); updateBattleUI(); return;
 }
 if (!skill?.noWeapon && m.poison && p.hp > 0) {
@@ -32277,6 +32911,7 @@ const scRare = d.chance <= 2 ? scLoot.rare : 1;
 let count = rollDropCount(dropChance * scMat * scRare);
 for (let k = 0; k < scLoot.rolls; k++) count += rollDropCount(dropChance * scMat * scRare);
 if (count <= 0) return;
+count = withGoblinCopies(d, count);
 for (let i = 0; i < count; i++) {
 if (CAPPED_TYPES.includes(d.type) && CAPPED_COPIES > 0) {
 const already = countItemCopies(d.name);
@@ -32355,6 +32990,12 @@ if (typeof subclassOnMonsterDeath === 'function') subclassOnMonsterDeath(m);
 let firstLootEarned = false;
 if (m.summoned) logCombat(`☠ ${m.name} рассыпается.`, 'log-entry kill');
 else firstLootEarned = awardMonsterDeath(m);
+const card = rollAlbumCard(m);
+if (card) {
+const message = 'Карта «' + card.name + '» добавлена в альбом';
+logLoot('🃏 ' + message, 'log-loot', m.id === 'shapeshifter' ? 'Перевёртыш' : '');
+showToast('🃏', message);
+}
 updateBattleKillsCounter(m);
 updateTopStatus();
 uiLazy('charPanel', updateCharacterPanel);
@@ -32368,7 +33009,7 @@ if (typeof clearMonsterDebuffs === 'function') {
 clearMonsterDebuffs(m.index);
 }
 monsterTagsOnDeath(m);
-if (firstLootEarned) saveCurrentSlot();
+if (firstLootEarned || card) saveCurrentSlot();
 else saveCurrentSlotSoon();
 const aliveLeft = state.battle.monsters.filter(x => x.hp > 0).length;
 if (aliveLeft > 0) {
@@ -32490,6 +33131,7 @@ function onPlayerDeath() {
 const p = state.player;
 if (state.battle.breakthrough) { breakthroughOnHeroDown(); return; }
 if (typeof subclassTryLastStand === 'function' && subclassTryLastStand()) return;
+if (tryMilitiaCard()) return;
 const lostXp = Math.floor(p.xp * 0.1);
 p.xp = Math.max(0, p.xp - lostXp);
 logCombat(`☠ ${p.name} погиб. Потеряно ${lostXp} опыта (10%).`, 'log-entry loss');
@@ -32819,6 +33461,9 @@ state.battle.t5Action = null;
 state.battle.t5SwingCharges = 0;
 state.battle.t5RaidHits = 0;
 state.battle.t5SecondLifeSpent = false;
+state.battle.militiaSpent = 0;
+state.battle.entSeconds = 0;
+state.battle.entRemainder = 0;
 state.battle.activeEffects.healPotionUsed = false;
 state.battle.activeEffects.steadfastSealUsed = false;
 state.battle.skillCooldowns = {};
@@ -33081,6 +33726,7 @@ REGEN_SHOW.mp += state.player.mp - before;
 }
 }
 const scRg = typeof subclassRegen === 'function' ? subclassRegen() : { mult: 1, add: 0 };
+tickEntCards(dt);
 const regenIn = (state.player.hpRegenIn || 0) * scRg.mult + scRg.add;
 if (regenIn > 0) {
 state.battle.hpRegenAccum = (state.battle.hpRegenAccum || 0) + dt * regenIn;
@@ -33127,13 +33773,14 @@ const p = state.player;
 const locMult = (LOCATION_PLAYER_ATB_MULT && LOCATION_PLAYER_ATB_MULT[p.currentLocation]) || 1.0;
 const slowMult = Math.min(getDebuff('player', 'web')?.atbMult || 1, getDebuff('player', 'trip')?.atbMult || 1);
 const playerSpeed = p.atbSpeed * 0.5 * locMult * slowMult * (typeof subclassAtbMult === 'function' ? subclassAtbMult() : 1);
-const monsterSpeed = 0.7 * 0.5;
+const packSpeed = 0.7 * 0.5;
+const monsterSpeed = packSpeed * 0.97 ** equippedCardCount('silkworm');
 if (!state.battle.autoBattle && state.battle.manualWait) {
 setText(document.getElementById('battle-status'), 'Ваш ход');
 manualTick(dt);
 } else {
 state.battle.playerATB += playerSpeed * dt;
-state.battle.monstersATB += monsterSpeed * dt;
+state.battle.monstersATB += packSpeed * dt;
 for (const m of state.battle.monsters) {
 if (m.hp > 0) m.atb = (m.atb || 0) + monsterSpeed * dt * (m.atbMult || 1) * (typeof subclassMonsterAtbMult === 'function' ? subclassMonsterAtbMult(m) : 1);
 }
@@ -33386,7 +34033,8 @@ const phase = worldTime(true).phase.id;
 return template.night ? phase === 'night' : phase === 'day';
 }
 function getPackMaxTotal() {
-return state.battle.packPrime ? PACK_PRIME_MAX_TOTAL : PACK_MAX_TOTAL;
+const base = state.battle.packPrime ? PACK_PRIME_MAX_TOTAL : PACK_MAX_TOTAL;
+return base + (getPackBuffMode() === 'quiet' ? 0 : equippedCardCount('melkari'));
 }
 const PACK_BUFF_MODS = {
 quiet:   { reinforceMult: 0.2, startRoll: 'min' },
@@ -33421,6 +34069,12 @@ const n2 = rollPackWeights(nature.weights);
 n = mod.startRoll === 'min' ? Math.min(n, n2) : Math.max(n, n2);
 }
 if (isPackPrimeTime(template)) n += PACK_PRIME_START_BONUS;
+if (mod !== PACK_BUFF_MODS.quiet) {
+const wolves = equippedCardCount('wolf');
+for (let i = 0; i < wolves && n < nature.maxAlive; i++) {
+if (Math.random() < 0.1) n++;
+}
+}
 return Math.min(n, nature.maxAlive);
 }
 function getPackTemplate() {
@@ -33440,7 +34094,8 @@ if (alive <= 0 || alive >= nature.maxAlive) return 0;
 if (pack.length >= getPackMaxTotal()) return 0;
 const mod = PACK_BUFF_MODS[getPackBuffMode()];
 const base = PACK_REINFORCE_CHANCE[alive] || 0;
-return base * nature.reinforceMult * (mod ? mod.reinforceMult : 1);
+const extra = mod === PACK_BUFF_MODS.quiet ? 0 : 5 * equippedCardCount('wolf');
+return Math.min(100, base * nature.reinforceMult * (mod ? mod.reinforceMult : 1) + extra);
 }
 function packOnBattleStart(template, variantId) {
 state.battle.packTemplate = { id: template.id, variantId };
@@ -36353,7 +37008,7 @@ gold += g;
 const dm = (luck && k < luck.kills) ? dropMult + luck.value / 100 : dropMult;
 inst.drops.forEach(d => {
 if (d.soulGem) return;
-const n = rollDropCount(d.chance * m * dm * huntDropMult);
+const n = withGoblinCopies(d, rollDropCount(d.chance * m * dm * huntDropMult));
 for (let i = 0; i < n; i++) {
 if (EXP_RARITY_TYPES.includes(d.type)) {
 if (cap > 0 && copies(d.name) >= cap) continue;
@@ -36743,6 +37398,15 @@ if (!b.timer) recalc = true;
 if (recalc && typeof recalcStats === 'function') recalcStats();
 return any;
 }
+function expAwardCards(template, variantId, rewardRolls) {
+const counts = new Map();
+const target = { id: template.id, variantId };
+for (let i = 0; i < rewardRolls; i++) {
+const card = rollAlbumCard(target);
+if (card) counts.set(card.name, (counts.get(card.name) || 0) + 1);
+}
+return Array.from(counts, ([name, count]) => count > 1 ? name + ' ×' + count : name);
+}
 async function expResolve(early) {
 const p = state.player;
 const exp = p.expedition;
@@ -36808,6 +37472,7 @@ totalKills = p.expeditionKills[key] = (p.expeditionKills[key] || 0) + creditedKi
 }
 if (!Array.isArray(p.expeditionLoot)) p.expeditionLoot = [];
 loot.items.forEach(e => expPoolAdd(p.expeditionLoot, e.drop, e.qty));
+const cards = template ? expAwardCards(template, exp.variantId, rewardRolls) : [];
 checkLevelUp();
 const expired = (stages.at(-1)?.expires || []).map(key => `«${expEffectName(key)}»`).join(', ');
 const rep = {
@@ -36816,7 +37481,7 @@ kills, creditedKills, totalKills, xp: loot.xp, gold: loot.gold, supplyCost: exp.
 reason: sim.ranOut ? heroText(EXPEDITION_SUPPLY_OUT_REASON.replace('%name%', sim.ranOut.name))
 : sim.pacedOut ? `${expired ? `Закончилось действие ${expired}.` : 'Усиления из замера закончились.'} Для продолжения нужен подходящий замер автоохоты.`
 : full ? '' : expPickReason(exp.loc),
-supplies: supplyRep, burned,
+supplies: supplyRep, burned, cards,
 };
 rep.bagLine = expPickBagLine(rep);
 if (typeof annalsFirst === 'function') annalsFirst('expedition.hunt');
@@ -36851,6 +37516,9 @@ body += `<div class="exp-rep-supplies">Засчитано за этот похо
 body += '<div class="exp-rep-supplies">Герой делит победы со спутниками. В личный счёт идёт половина, а нечётный остаток переносится на следующий поход на ту же цель.</div>';
 const balanceNote = Number.isFinite(rep.supplyCost) ? 'Фактические расходы на подготовку' : 'Расходы на подготовку этого похода не записаны';
 body += huntBalanceHtml(rep.gold, rep.supplyCost, balanceNote);
+if (rep.cards?.length) {
+body += `<div class="exp-rep-bonus">🃏 В альбоме · ${rep.cards.join(' · ')}</div>`;
+}
 if (rep.full) body += '<div class="exp-rep-bonus">Полная награда за поход</div>';
 if (rep.levels > 0) body += `<div class="exp-rep-bonus">✦ Новый уровень: ${p.level}!</div>`;
 if (rep.supplies && rep.supplies.length) {

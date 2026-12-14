@@ -173,6 +173,7 @@ function awardMonsterDeath(m) {
     let count = rollDropCount(dropChance * scMat * scRare);
     for (let k = 0; k < scLoot.rolls; k++) count += rollDropCount(dropChance * scMat * scRare);
     if (count <= 0) return;
+    count = withGoblinCopies(d, count);
 
     for (let i = 0; i < count; i++) {
       if (CAPPED_TYPES.includes(d.type) && CAPPED_COPIES > 0) {
@@ -275,6 +276,12 @@ function onMonsterDeath(deadMonster) {
   let firstLootEarned = false;
   if (m.summoned) logCombat(`☠ ${m.name} рассыпается.`, 'log-entry kill');
   else firstLootEarned = awardMonsterDeath(m);
+  const card = rollAlbumCard(m);
+  if (card) {
+    const message = 'Карта «' + card.name + '» добавлена в альбом';
+    logLoot('🃏 ' + message, 'log-loot', m.id === 'shapeshifter' ? 'Перевёртыш' : '');
+    showToast('🃏', message);
+  }
 
   updateBattleKillsCounter(m);
   updateTopStatus();
@@ -295,8 +302,8 @@ function onMonsterDeath(deadMonster) {
 
   monsterTagsOnDeath(m);   // v0.36: Вор, Падальщик, Злопамятный
 
-  // Учебный шлем и первое убийство сохраняются вместе.
-  if (firstLootEarned) saveCurrentSlot();
+  // Редкую карту сохраняем сразу, как и первую учебную добычу.
+  if (firstLootEarned || card) saveCurrentSlot();
   else saveCurrentSlotSoon();   // v0.36.2: не чаще раза в несколько секунд (slots.js)
 
   // ========================================================
@@ -466,6 +473,7 @@ function onPlayerDeath() {
   const p = state.player;
   if (state.battle.breakthrough) { breakthroughOnHeroDown(); return; }   // v0.36: в прорыве нельзя проиграть
   if (typeof subclassTryLastStand === 'function' && subclassTryLastStand()) return;   // v0.38: Последний рубеж
+  if (tryMilitiaCard()) return;
   const lostXp = Math.floor(p.xp * 0.1);
   p.xp = Math.max(0, p.xp - lostXp);
   logCombat(`☠ ${p.name} погиб. Потеряно ${lostXp} опыта (10%).`, 'log-entry loss');

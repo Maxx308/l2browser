@@ -92,6 +92,7 @@ function tryRefineItem(item) {
   }
 
   // --- Успех! ---
+  const oldMilestones = hasOldArmorMilestones(item);
   const newLevel = currentLevel + 1;
   item.refineLevel = newLevel;
 
@@ -101,7 +102,14 @@ function tryRefineItem(item) {
   if (isMilestone) {
     // Номер вехи: +5 → 1, +10 → 2, +15 → 3, +20 → 4, +25 → 5.
     const milestoneIndex = Math.floor(newLevel / 5);
-    bonus = getMilestoneBonus(item, milestoneIndex);
+    // У старых вещей не смешиваем плоскую защиту с новой системой до сброса.
+    if (isMedallionArmor(item) && !oldMilestones) {
+      const ledger = item.armorMilestones ||= [];
+      const medal = ledger[milestoneIndex - 1] ||= { kind: Math.random() < 0.15 ? 'socket' : 'quality' };
+      bonus = { label: armorMedalLabel(medal) };
+    } else {
+      bonus = getMilestoneBonus(item, milestoneIndex);
+    }
   } else {
     const pool = getRefineRollPool(item);   // v0.38: без вычеркнутого
     bonus = typeof subclassRefinePick === 'function' ? subclassRefinePick(pool) : pool[Math.floor(Math.random() * pool.length)];   // v0.38: Руническая вязь
@@ -111,9 +119,10 @@ function tryRefineItem(item) {
 
   // Применяем бонус к накопленным refineBonuses (СКЛАДЫВАЕТСЯ).
   if (!item.refineBonuses) item.refineBonuses = {};
-  const key = bonus.key;
-  if (!item.refineBonuses[key]) item.refineBonuses[key] = 0;
-  item.refineBonuses[key] = Math.round((item.refineBonuses[key] + bonus.value) * 100) / 100;   // 0.5% и 0.15/сек не копят хвосты
+  if (bonus.key) {
+    const key = bonus.key;
+    item.refineBonuses[key] = Math.round(((item.refineBonuses[key] || 0) + bonus.value) * 100) / 100;
+  }
   item.refineFlatV = REFINE_FLAT_VERSION;   // v0.25: HP/MP/реген уже по таблице тиров — миграция не тронет
   if (typeof annalsFirst === 'function') annalsFirst('refine');   // v0.32: летопись — первая подгонка
   if (isMilestone && typeof markDeed === 'function') markDeed('refine.milestone');   // v0.31: тема у мастерицы
@@ -163,6 +172,10 @@ function resetRefineItem(item) {
 
 // v0.25: что даст следующая веха (без броска — тип серьги ещё может быть не выбран).
 function getMilestonePreviewText(item, idx) {
+  if (isMedallionArmor(item) && !hasOldArmorMilestones(item)) {
+    const medal = item.armorMilestones?.[idx - 1];
+    return medal ? armorMedalLabel(medal) : '+2% или гнездо';
+  }
   const t = item.type;
   if (t !== 'ring' && t !== 'earring' && t !== 'necklace') return `Гарантированный +${idx}`;
   const skillBonus = getJewelrySkillMilestone(item, idx * 5);
@@ -180,6 +193,8 @@ function getRefineBonusLines(item) {
   if (!item || !item.refineBonuses) return [];
   const rb = item.refineBonuses;
   const lines = [];
+  const quality = armorQualityBonus(item);
+  if (quality) lines.push({text: '+' + quality + '% к качеству', milestone: true});
 
   if (rb.pAtkFlat)         lines.push({ text: `+${rb.pAtkFlat} Атака (вехи)`, milestone: true });
   if (rb.mAtkFlat)         lines.push({ text: `+${rb.mAtkFlat} Маг. атака (вехи)`, milestone: true });
@@ -433,6 +448,7 @@ function renderRefinePreview() {
     <div class="refine-preview-name" style="color:${(RARITIES[item.rarity] || RARITIES.white).color}">${item.name}</div>
     <div class="refine-preview-tier">${(RARITIES[item.rarity] || RARITIES.white).name} · Тир ${tier} · Максимум +${maxRef}</div>
 
+    ${isMedallionArmor(item) ? '<div class="medal-rack"><div class="medal-prices">' : ''}
     <div class="refine-preview-levels">
       <span>+${lvl}</span>
       ${isMax ? '' : `<span class="arrow">→</span><span class="next">+${nextLevel}</span>`}
@@ -453,6 +469,7 @@ function renderRefinePreview() {
       ${resetBtnHtml}
     </div>
 
+    ${isMedallionArmor(item) ? '</div>' + renderArmorMedals(item, !!batch) + '</div>' : ''}
     ${isMax ? '' : renderRefineStrikes(item, !!batch)}
     ${renderRefineJewelrySkills(item, !!batch)}
 
@@ -521,7 +538,7 @@ function renderRefineStrikes(item, locked) {
   const multStr = String(mult).replace('.', ',');
   const note = strikes.length
     ? `Вычеркнуто ${strikes.length} из ${pool.length}. Удачный бросок дороже в ×${multStr} — неудача и вехи по обычной цене.`
-    : 'Нажмите на бонус, чтобы вычеркнуть. Платить больше придётся только при удаче.';
+    : '';
   const chips = pool.map(b => {
     const off = strikes.includes(b.key);
     const last = !off && left <= 1;   // последний оставшийся вычеркнуть нельзя
@@ -529,9 +546,9 @@ function renderRefineStrikes(item, locked) {
     return `<button class="refine-strike-chip${off ? ' off' : ''}" ${dis ? 'disabled' : `onclick="toggleRefineStrike('${b.key}')"`} title="${off ? 'Вернуть в список' : (last ? 'Должен остаться хотя бы один' : 'Вычеркнуть')}">${b.label}</button>`;
   }).join('');
   return `
-    <div class="refine-bonus-title">ЧТО МОЖЕТ ВЫПАСТЬ</div>
+    <div class="refine-bonus-title">ЧТО МОЖЕТ ВЫПАСТЬ <i class="medal-hint">— вычеркните лишнее</i></div>
     <div class="refine-strike-chips">${chips}</div>
-    <div class="refine-strike-note">${note}</div>
+    ${note ? `<div class="refine-strike-note">${note}</div>` : ''}
   `;
 }
 
@@ -661,7 +678,9 @@ function confirmResetRefine() {
 
   const ok = confirm(
     `Точно сбросить подгонку?\n\n` +
-    `${item.name} +${lvl} будет потерян.\n` +
+    `${item.name} +${lvl} → +0. Бонусы подгонки будут сброшены.\n` +
+    (item.armorMilestones?.length ? 'Вехи и карты сохранятся и снова заработают на своих уровнях.\n' : '') +
+    (hasOldArmorMilestones(item) ? 'Старая защита вех исчезнет. При новой подгонке откроются медальоны.\n' : '') +
     `Оболы, потраченные на подгонку, НЕ возвращаются.`
   );
   if (!ok) return;
@@ -802,3 +821,108 @@ function finishRefineBatch() {
   renderRefineWindow();
 }
 
+
+// Парные медальоны брони. Порядок в массиве соответствует +5, +10 и т. д.
+function armorMedalCard(medal) {
+  return medal?.cardId && ALL_HUNT_MONSTERS.find(m => m.id === medal.cardId);
+}
+
+function armorMedalLabel(medal) {
+  if (!medal) return 'Закрыто';
+  if (medal.kind === 'quality') return '+2% качества';
+  return armorMedalCard(medal)?.name || 'Гнездо';
+}
+
+function renderArmorMedals(item, busy) {
+  if (hasOldArmorMilestones(item)) {
+    return '<div class="armor-ledger">Старые вехи защиты. Для перехода на медальоны сбросьте подгонку до +0. Все прежние бонусы подгонки исчезнут.</div>';
+  }
+  const base = getCraftQuality(item) || 0;
+  const bonus = armorQualityBonus(item);
+  const coins = Array.from({length: getItemTier(item)}, (_, i) => {
+    const level = (i+1)*5;
+    const medal = item.armorMilestones?.[i];
+    const active = medal && item.refineLevel >= level;
+    const card = armorMedalCard(medal);
+    const kind = card ? 'filled' : medal?.kind || 'locked';
+    const label = armorMedalLabel(medal);
+    const title = '+' + level + ' · ' + label + (!active && medal ? ' · Неактивно' : '');
+    const image = card ? `<img src="${card.art}" alt="">` :
+      kind === 'quality' ? '<img src="img/materials/cut_topaz.webp" alt="">' :
+      kind === 'socket' ? '+' : '🔒';
+    return `<button type="button" class="armor-medal ${kind} ${active ? '' : 'inactive'}"
+      title="${title}" aria-label="${title}" onclick="inspectArmorMedal(${i})" ${busy ? 'disabled' : ''}>
+      <i>${image}</i><span>+${level}<small>${kind === 'quality' ? '+2%' : label}</small></span></button>`;
+  }).join('');
+  return `<div class="armor-ledger"><b>Качество +${base+bonus}%</b><div class="armor-pairs">${coins}</div>
+    <small>Ковка +${base}% · Вехи +${bonus}%</small></div>`;
+}
+
+function inspectArmorMedal(index) {
+  const item = state.player.equipment[__refineSelectedSlot];
+  if (!isMedallionArmor(item) || __refineBatch) return;
+  const level = (index+1)*5;
+  const medal = item.armorMilestones?.[index];
+  const card = armorMedalCard(medal);
+  const canDisenchant = item.rarity && item.rarity !== 'white' &&
+    (!isGemTier(getItemTier(item)) || getTierGemName(getItemTier(item), item.rarity));
+  if (!medal || item.refineLevel < level || card) {
+    const note = document.createElement('dialog');
+    note.className = 'armor-detail';
+    const status = !medal ? '85% — качество +2%. 15% — пустое гнездо.' :
+      item.refineLevel < level ? 'Снова станет активна при подгонке до +' + level + '.' : 'Карта активна.';
+    note.innerHTML = `${card ? '<img alt="" src="'+card.art+'">' : ''}
+      <h3>Веха +${level} · ${armorMedalLabel(medal)}</h3>
+      <p>${status}</p>${card ? '<p>'+ALBUM_EFFECTS[card.id]+'</p><p>'+(canDisenchant ? 'Карта вернётся в альбом только при распылении брони.' : 'Эту броню сейчас нельзя распылить. Карта закреплена за ней.')+'</p>' : ''}
+      <button class="btn">Закрыть</button>`;
+    document.body.append(note);
+    note.querySelector('button').onclick = () => note.close();
+    note.onclose = () => note.remove();
+    note.showModal();
+    return;
+  }
+  const burn = medal.kind === 'quality';
+  const quality = (getCraftQuality(item) || 0) + armorQualityBonus(item);
+  openMonsterAlbum({
+    heading: (burn ? 'Жертва для гнезда' : 'Установка карты') + ' · +' + level,
+    hint: item.name + (burn ? ' · Качество +' + quality + '% → +' + (quality-2) + '%' : ' · Пустое гнездо'),
+    burn,
+    warning: burn ? 'Карта исчезнет навсегда. Взамен откроется пустое гнездо. Качество ковки сохранится.' :
+      !canDisenchant ? 'Заменить карту нельзя. Эта броня сейчас не распыляется, вернуть карту не получится.' :
+      'Заменить карту нельзя. Она вернётся в альбом только при распылении брони.',
+    commit: id => applyArmorCard(item, index, medal, burn, id)
+  });
+}
+
+function applyArmorCard(item, index, medal, burn, id) {
+  // Повторная проверка перед необратимым списанием, включая устаревший выбор.
+  const entry = state.player.cardAlbum?.[id];
+  if (__refineBatch || item !== state.player.equipment[__refineSelectedSlot] ||
+      !medal || activeArmorMilestones(item)[index] !== medal || medal.cardId ||
+      medal.kind !== (burn ? 'quality' : 'socket') || !Object.hasOwn(ALBUM_EFFECTS, id) ||
+      !Number.isInteger(entry?.count) || entry.count < 1) return false;
+
+  entry.count--;
+  if (burn) medal.kind = 'socket';
+  else medal.cardId = id;
+  recalcStats();
+  saveCurrentSlot();
+  updateTopStatus();
+  updateCharacterPanel();
+  renderInventory();
+  renderEquipSlots();
+  renderRefineWindow();
+  showToast('✦', burn ? 'Гнездо открыто. Карта уничтожена.' : 'Установлена карта «' + armorMedalLabel(medal) + '»');
+  return true;
+}
+
+function returnArmorCards(item) {
+  if (!isMedallionArmor(item)) return;
+  for (const medal of item.armorMilestones || []) {
+    if (!medal.cardId) continue;
+    const album = state.player.cardAlbum ||= {};
+    const entry = album[medal.cardId] ||= {count:0};
+    entry.count++;
+    delete medal.cardId;
+  }
+}

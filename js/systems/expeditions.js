@@ -518,7 +518,7 @@ function expRollHunt(template, variantId, kills, luck) {
     const dm = (luck && k < luck.kills) ? dropMult + luck.value / 100 : dropMult;
     inst.drops.forEach(d => {
       if (d.soulGem) return;
-      const n = rollDropCount(d.chance * m * dm * huntDropMult);
+      const n = withGoblinCopies(d, rollDropCount(d.chance * m * dm * huntDropMult));
       for (let i = 0; i < n; i++) {
         if (EXP_RARITY_TYPES.includes(d.type)) {
           if (cap > 0 && copies(d.name) >= cap) continue;
@@ -946,6 +946,17 @@ function expBurnTimers(sec) {
   return any;
 }
 
+// Только при выдаче наград. Карты сразу в альбоме, в отчёте — сводка.
+function expAwardCards(template, variantId, rewardRolls) {
+  const counts = new Map();
+  const target = { id: template.id, variantId };
+  for (let i = 0; i < rewardRolls; i++) {
+    const card = rollAlbumCard(target);
+    if (card) counts.set(card.name, (counts.get(card.name) || 0) + 1);
+  }
+  return Array.from(counts, ([name, count]) => count > 1 ? name + ' ×' + count : name);
+}
+
 // early = true — досрочный возврат (или вошли раньше). Финал — по времени сервера.
 async function expResolve(early) {
   const p = state.player;
@@ -1017,6 +1028,7 @@ async function expResolve(early) {
     }
     if (!Array.isArray(p.expeditionLoot)) p.expeditionLoot = [];
     loot.items.forEach(e => expPoolAdd(p.expeditionLoot, e.drop, e.qty));
+    const cards = template ? expAwardCards(template, exp.variantId, rewardRolls) : [];
     checkLevelUp();
 
     const expired = (stages.at(-1)?.expires || []).map(key => `«${expEffectName(key)}»`).join(', ');
@@ -1026,7 +1038,7 @@ async function expResolve(early) {
       reason: sim.ranOut ? heroText(EXPEDITION_SUPPLY_OUT_REASON.replace('%name%', sim.ranOut.name))
         : sim.pacedOut ? `${expired ? `Закончилось действие ${expired}.` : 'Усиления из замера закончились.'} Для продолжения нужен подходящий замер автоохоты.`
         : full ? '' : expPickReason(exp.loc),
-      supplies: supplyRep, burned,
+      supplies: supplyRep, burned, cards,
     };
     rep.bagLine = expPickBagLine(rep);
     if (typeof annalsFirst === 'function') annalsFirst('expedition.hunt');
@@ -1066,6 +1078,9 @@ function expShowReport(rep) {
     body += '<div class="exp-rep-supplies">Герой делит победы со спутниками. В личный счёт идёт половина, а нечётный остаток переносится на следующий поход на ту же цель.</div>';
     const balanceNote = Number.isFinite(rep.supplyCost) ? 'Фактические расходы на подготовку' : 'Расходы на подготовку этого похода не записаны';
     body += huntBalanceHtml(rep.gold, rep.supplyCost, balanceNote);
+    if (rep.cards?.length) {
+      body += `<div class="exp-rep-bonus">🃏 В альбоме · ${rep.cards.join(' · ')}</div>`;
+    }
     if (rep.full) body += '<div class="exp-rep-bonus">Полная награда за поход</div>';
     if (rep.levels > 0) body += `<div class="exp-rep-bonus">✦ Новый уровень: ${p.level}!</div>`;
     if (rep.supplies && rep.supplies.length) {

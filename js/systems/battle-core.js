@@ -90,6 +90,9 @@ function startBattle(template, variantId) {
   state.battle.t5SwingCharges = 0;
   state.battle.t5RaidHits = 0;
   state.battle.t5SecondLifeSpent = false;
+  state.battle.militiaSpent = 0;
+  state.battle.entSeconds = 0;
+  state.battle.entRemainder = 0;
 
   state.battle.activeEffects.healPotionUsed = false;
   state.battle.activeEffects.steadfastSealUsed = false;

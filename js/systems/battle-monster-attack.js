@@ -126,7 +126,9 @@ function monsterStrike(attacker, skill, raidHit) {
   const entangleMult = (typeof getEntangleAccMult === 'function') ? getEntangleAccMult(m) : 1;
   const monsterAcc = getMonsterAccuracy(m) * entangleMult;
   const playerEva = getPlayerEvasion(m);   // v0.19.1: перевес в уровнях — максимум 3
-  const monsterHit = rollHit(monsterAcc, playerEva, MONSTER_MIN_HIT_CHANCE);   // v0.27: уворот не выше 65%
+  const ghosts = equippedCardCount('weeper');
+  const monsterHit = (!ghosts || Math.random() < 0.99 ** ghosts) &&
+    rollHit(monsterAcc, playerEva, MONSTER_MIN_HIT_CHANCE);   // v0.27: уворот не выше 65%
   if (entangleMult < 1 && typeof tickEntangle === 'function') tickEntangle(m);
 
   if (!monsterHit) {
@@ -340,7 +342,11 @@ function monsterStrike(attacker, skill, raidHit) {
   if (raidHit) {
     raidHit.damage = hitDamageForBleed;
     raidHit.thornAbsorbed = thornAbsorbed;
-  } else if (reflectT5Thorns(m, thornAbsorbed)) {
+  }
+  if (!hitIsMagic && boneHoundThorns(m)) {
+    updateTopStatus(); updateBattleUI(); return;
+  }
+  if (!raidHit && reflectT5Thorns(m, thornAbsorbed)) {
     updateTopStatus(); updateBattleUI(); return;
   }
 

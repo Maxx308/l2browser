@@ -678,6 +678,7 @@ function resetStateToFresh() {
   state.player.cheatRate = 1;
   state.player.usedCheat = false;   // v0.26
   state.player.inventory = [];
+  state.player.cardAlbum = {};
   state.player.equipment = {
     earring1: null, earring2: null, necklace: null,
     helmet: null, armorTop: null, armorBottom: null,

@@ -363,7 +363,7 @@ function renderStorageInventoryPanel() {
 
   const inv = state.player.inventory;
 
-  // Сумка листается страницами по 30 ячеек, как в обычном инвентаре.
+  grid.appendChild(createAlbumSlot()); // Та же нумерация вещей, что и в сумке.
   // Раньше тут были видны только первые 30 — вещи со 2-й и 3-й страницы на склад было не положить.
   const PAGE_SIZE = INVENTORY_PAGE_SIZE;
   const pages = invPages();

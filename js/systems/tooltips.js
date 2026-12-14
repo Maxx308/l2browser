@@ -221,6 +221,15 @@ function showItemTooltip(e, item) {
     lines.push(`<div class="tt-line refine-title">🔧 Подгонка +${itemRefine}</div>`);
   }
 
+  if (isMedallionArmor(item) && item.armorMilestones?.length) {
+    const extra = armorQualityBonus(item);
+    lines.push(`<div class="tt-line refine-title">Качество +${(getCraftQuality(item) || 0) + extra}% · от вех +${extra}%</div>`);
+    item.armorMilestones.forEach((medal, i) => {
+      const level = (i+1)*5;
+      lines.push(`<div class="tt-line stat">${itemRefine >= level ? '✓' : '🔒'} +${level} · ${armorMedalLabel(medal)}</div>`);
+    });
+  }
+
   // ---- РАСХОДНИКИ / ЕДА / СВИТКИ ----
   if (item.effect) lines.push(`<div class="tt-line effect">${item.effect}</div>`);
   // v0.35.1: блюдо — только бонус; еда — сытость своего вида (FOOD_KINDS)

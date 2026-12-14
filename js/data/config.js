@@ -351,6 +351,24 @@ function isMilestoneLevel(level) {
   return level > 0 && level % 5 === 0;
 }
 
+function isMedallionArmor(item) {
+  return ['helmet','armorTop','armorBottom','gloves','boots'].includes(item?.type);
+}
+
+// Старая защита остаётся до обычного сброса. Новые вехи записываются один раз.
+function hasOldArmorMilestones(item) {
+  return isMedallionArmor(item) && item.refineLevel >= 5 && !item.armorMilestones?.length;
+}
+
+function activeArmorMilestones(item) {
+  if (!isMedallionArmor(item)) return [];
+  return (item.armorMilestones || []).slice(0, Math.floor((item.refineLevel || 0) / 5));
+}
+
+function armorQualityBonus(item) {
+  return activeArmorMilestones(item).filter(m => m.kind === 'quality').length * 2;
+}
+
 function getMilestoneBonus(item, milestoneIndex) {
   const idx = milestoneIndex || 1;
   const type = item.type;
@@ -362,8 +380,7 @@ function getMilestoneBonus(item, milestoneIndex) {
     }
     return { key: 'pAtkFlat', value: idx, label: `+${idx} Атака (веха ${idx})` };
   }
-  if (type === 'shield' || type === 'helmet' || type === 'armorTop' ||
-      type === 'armorBottom' || type === 'gloves' || type === 'boots') {
+  if (type === 'shield' || isMedallionArmor(item)) {
     return { key: 'pDefFlat', value: idx, label: `+${idx} Защита (веха ${idx})` };
   }
   if (type === 'ring' || type === 'earring' || type === 'necklace') {
@@ -649,7 +666,7 @@ function getCraftQuality(item) {
 function getItemStat(item, stat) {
   const base = item && item.stats ? item.stats[stat] || 0 : 0;
   const value = base + getRarityStatBonus(item, stat);
-  const quality = getCraftQuality(item);
+  const quality = (getCraftQuality(item) || 0) + (stat === 'pDef' ? armorQualityBonus(item) : 0);
   return quality && getCraftQualityStat(item) === stat
     ? Math.round((value + base * quality / 100) * 100) / 100
     : value;

@@ -56,6 +56,7 @@ function playerAttack() {
   try {
     performPlayerAttack();
   } finally {
+    finishHeroCardAction();
     finishT5Action();
   }
 }
@@ -96,6 +97,7 @@ function performPlayerAttack() {
   if (typeof subclassOnHeroAction === 'function') subclassOnHeroAction(skill ? 'skill' : 'weapon', skill);   // v0.38: Песнь (Певец клинка)
   const data = skill ? getSkillData(skill.id) : null;
   beginT5Action(m, skill, data);
+  beginHeroCardAction();
   if (skill) {
     // v0.19.1: Стихийный резонанс (Стихийный залп человека) — один Шар / Ледяная стрела без маны
     if ((skill.id === 'fireball' || skill.id === 'iceArrow') && getDebuff('player', 'resonance')) {
@@ -189,7 +191,7 @@ function performPlayerAttack() {
         if (typeof subclassOnWeaponHit === 'function') dmg += subclassOnWeaponHit(m);   // v0.38: Печать света, Равновесие
         dmg = applyWoundMult(m, dmg);   // v0.36.3: зарубка — последней, по этой цели
         dmg = monsterTagDmg(m, applyT5HitDamage(m, dmg, false), heroPhysKinds(weaponCategory).concat(skill.id === 'orcRage' ? ['death'] : []));   // v0.36: теги твари
-        m.hp -= dmg; totalDamage += dmg;
+        m.hp -= heroCardDamage(m, dmg); totalDamage += dmg;
         thornsTaken += monsterThorns(m, weaponCategory);   // v0.36: шипы
         spawnFloatDamage('fighter-monster', dmg, isCrit ? 'crit' : 'dmg');
         parts.push(dmg + (isCrit ? ' (крит!)' : ''));
@@ -232,7 +234,7 @@ function performPlayerAttack() {
         logCombat(`🌿 ${skill.name} — промах.`, 'log-entry');
       } else {
         const dmg = monsterTagDmg(m, applyT5HitDamage(m, rollHealAmount(data.multiplier), true), ['magic', 'life']);
-        m.hp -= dmg;
+        m.hp -= heroCardDamage(m, dmg);
         spawnFloatDamage('fighter-monster', dmg, 'magic');
         logCombat(`🌿 ${skill.name} обжигает мёртвого: ${dmg}`, 'log-entry player-magic');
         addLifeXP();
@@ -276,7 +278,7 @@ function performPlayerAttack() {
       if (gripB > 0) dmg = Math.floor(dmg * (1 + gripB / 100));
       if (mixtureAtkMult > 1.0) dmg = Math.floor(dmg * mixtureAtkMult);
       dmg = monsterTagDmg(m, applyT5HitDamage(m, withSkillFlat(Math.max(1, dmg)), true), ['magic', 'lightning']);   // v0.36: теги твари
-      m.hp -= dmg;
+      m.hp -= heroCardDamage(m, dmg);
 
       const mixtureData = getActiveMixtureData();
       if (mixtureData && mixtureData.chargeType === 'playerAttacks') tickMixtureCharge();
@@ -326,7 +328,7 @@ function performPlayerAttack() {
       if (skill.id === 'spiritWrath') dmg += deathMagicMaxHpBonus(m, 1);   // v0.36: Гнев — % от макс. HP врага
       if (typeof subclassSpellDmg === 'function') dmg = subclassSpellDmg(skill, m, dmg);   // v0.38: Раскол, Кара по нежити
       dmg = monsterTagDmg(m, applyT5HitDamage(m, dmg, true), ['magic', elemId]);   // v0.36: теги твари
-      m.hp -= dmg;
+      m.hp -= heroCardDamage(m, dmg);
       const mixtureData = getActiveMixtureData();
       if (mixtureData && mixtureData.chargeType === 'playerAttacks') tickMixtureCharge();
       // v0.31: одна строка на навык, эффекты (заморозка, поджог, метка) — припиской
@@ -441,7 +443,7 @@ function performPlayerAttack() {
   if (cleave && cleave.mainMult < 1) dmg = Math.max(1, Math.floor(dmg * cleave.mainMult));
   dmg = applyWoundMult(m, dmg);   // v0.36.3: зарубка своей цели; вторая цель считает свою (applyWeaponCleave)
   dmg = monsterTagDmg(m, applyT5HitDamage(m, dmg, isMage()), isMage() ? ['magic'] : heroPhysKinds(weaponCategory));   // v0.36: теги твари
-  m.hp -= dmg;
+  m.hp -= heroCardDamage(m, dmg);
   const thorns = monsterThorns(m, weaponCategory);   // v0.36: шипы
   if (thorns > 0) notes.push(`🌵 шипы −${thorns} HP`);
   // Парное: показываем вклад каждой руки (по доле атаки второй руки в общей).

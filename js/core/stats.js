@@ -27,6 +27,7 @@ function recalcStats() {
 
 // Для сравнения можно передать копию текущего героя с другим комплектом.
 function calculatePlayerStats(p) {
+  const cards = refreshEquippedCards(p);
   const t5SetEffects = p.t5SetEffects = {};
   if (!p.classId) {
     p.maxHp = 0; p.maxMp = 0; p.pAtk = 0; p.mAtk = 0;
@@ -69,8 +70,8 @@ function calculatePlayerStats(p) {
   const hunt = huntRewardStatBonuses(p);
   const effSTR = p.STR + bonusSTR + sealBonus + hunt.STR;
   const effDEX = p.DEX + bonusDEX + sealBonus + hunt.DEX;
-  const effCON = p.CON + bonusCON + sealBonus + hunt.CON;
-  const effINT = p.INT + bonusINT + sealBonus + hunt.INT;
+  const effCON = p.CON + bonusCON + sealBonus + hunt.CON + 5 * (cards.boneColossus || 0);
+  const effINT = p.INT + bonusINT + sealBonus + hunt.INT + 5 * (cards.lich || 0);
   const effWIT = p.WIT + bonusWIT + sealBonus + hunt.WIT;
   const effMEN = p.MEN + bonusMEN + sealBonus + hunt.MEN;
 
@@ -296,7 +297,7 @@ function calculatePlayerStats(p) {
   }
   p.skillFlatDamage = 0;   // v0.25: ступени Т3-брони — плоский урон навыков и ДОТов
   // v0.37: бонусы сетов Т4
-  p.critMultBonus = 0;
+  p.critMultBonus = (cards.bandit || 0) / 10;
   p.executeBonus = 0;
   p.buffTurnsBonus = 0;   // сработает, когда у героя появятся усиления на ходы
   let setAccuracyBonus = 0;
@@ -452,6 +453,8 @@ function calculatePlayerStats(p) {
     if (dish.maxHpPercent) p.maxHp = Math.floor(p.maxHp * (1 + dish.maxHpPercent / 100));
     p.buffBonuses.push(`${dish.name}: ${dish.text}`);
   }
+
+  applyCardAttackStats(p, cards);
 
   // Регенерация гильдии считается от максимума HP со всеми бонусами.
   const guildHpRegen = guildHpRegenFlat + p.maxHp * guildHpRegenMaxHpPercent / 100;

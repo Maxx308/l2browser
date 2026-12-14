@@ -38,7 +38,7 @@
 // v0.35.1: ячеек в сумке — 60 + уровень Заплечника (каждое его поручение — +1, js/systems/bag.js).
 // Страниц столько, сколько нужно; на последней неоткрытые ячейки видны с замочком.
 const INVENTORY_MAX_SLOTS = 60;   // базовое число ячеек
-const INVENTORY_PAGE_SIZE = 30;
+const INVENTORY_PAGE_SIZE = 29; // 30 ячеек на странице, первая всегда отведена альбому.
 function invMaxSlots() {
   return INVENTORY_MAX_SLOTS + (typeof bagSlotBonus === 'function' ? bagSlotBonus() : 0);
 }
@@ -565,6 +565,7 @@ function renderInventory() {
   const startIdx = page * INVENTORY_PAGE_SIZE;
   const maxSlots = invMaxSlots();
 
+  grid.appendChild(createAlbumSlot());
   if (filtered && !list.length) {
     const empty = document.createElement('p');
     empty.className = 'inv-no-results';

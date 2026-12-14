@@ -77,7 +77,8 @@ function isPackPrimeTime(template) {
 
 // Сколько мобов может быть за бой (вместе с подмогой). Своё время запоминается в начале боя.
 function getPackMaxTotal() {
-  return state.battle.packPrime ? PACK_PRIME_MAX_TOTAL : PACK_MAX_TOTAL;
+  const base = state.battle.packPrime ? PACK_PRIME_MAX_TOTAL : PACK_MAX_TOTAL;
+  return base + (getPackBuffMode() === 'quiet' ? 0 : equippedCardCount('melkari'));
 }
 
 // Бафы Гильдии магов.
@@ -123,6 +124,12 @@ function rollPackSize(template) {
     n = mod.startRoll === 'min' ? Math.min(n, n2) : Math.max(n, n2);
   }
   if (isPackPrimeTime(template)) n += PACK_PRIME_START_BONUS;   // v0.34.1: своё время суток
+  if (mod !== PACK_BUFF_MODS.quiet) {
+    const wolves = equippedCardCount('wolf');
+    for (let i = 0; i < wolves && n < nature.maxAlive; i++) {
+      if (Math.random() < 0.1) n++;
+    }
+  }
   return Math.min(n, nature.maxAlive);
 }
 
@@ -146,7 +153,8 @@ function getPackReinforceChance() {
   if (pack.length >= getPackMaxTotal()) return 0;
   const mod = PACK_BUFF_MODS[getPackBuffMode()];
   const base = PACK_REINFORCE_CHANCE[alive] || 0;
-  return base * nature.reinforceMult * (mod ? mod.reinforceMult : 1);
+  const extra = mod === PACK_BUFF_MODS.quiet ? 0 : 5 * equippedCardCount('wolf');
+  return Math.min(100, base * nature.reinforceMult * (mod ? mod.reinforceMult : 1) + extra);
 }
 
 // --------------------------------------------------------

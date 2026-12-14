@@ -70,8 +70,9 @@ function getElementLevel(elementId) {
 
 function getElementDamageBonus(elementId) {
   const lvl = getElementLevel(elementId);
-  if (lvl === 0) return 0;
-  return ELEMENT_DMG_BONUS[lvl - 1];
+  const bonus = elementId === 'death' ? equippedCardCount('arachnid') :
+    elementId === 'life' ? equippedCardCount('sinewWeaver') : 0;
+  return (lvl ? ELEMENT_DMG_BONUS[lvl - 1] : 0) + 5 * bonus;
 }
 
 function getElementNextThreshold(elementId) {
@@ -91,7 +92,7 @@ function addElementXP(elementId) {
 
   if (newLvl > oldLvl) {
     const el = ELEMENTS[elementId];
-    const bonus = ELEMENT_DMG_BONUS[newLvl - 1];
+    const bonus = getElementDamageBonus(elementId);
     showToast('🔥', `${el.name} → ${newLvl} ур! +${bonus}% урона`);
     saveCurrentSlot();
   }

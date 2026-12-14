@@ -528,6 +528,8 @@ function buildMonsterCard(template, variantId, fromMine = false, { preview = fal
     dropRows += `<div class="${rowClass}">${iconHtml}<span>${d.name}</span>${chanceHtml(d.chance, unlockedDrop, titleMult * huntDropMult)}</div>`;
   });
 
+  dropRows += albumDropRow(monster, unlockedDrop);
+
   // ---- СТАТЫ: значок сверху, число снизу ----
   // data-stat / data-val — для подсказки «+N / −N» при смене подтипа в стопке (только у открытых статов).
   // HP видно сразу (v0.34.1). Пороги: атака и физ. защита 50, маг. защита 150, уворот 400.

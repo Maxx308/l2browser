@@ -89,7 +89,8 @@ function getSellGroupKey(item) {
   const refineStr = refine > 0
     ? '|+' + refine + ':' + Object.keys(rb).sort().map(k => k + '=' + rb[k]).join(',')
     : '';
-  return item.name + '|' + rarity + '|' + bonusStr + refineStr;
+  const medals = item.armorMilestones?.map(m => m.cardId || m.kind).join(',');
+  return item.name + '|' + rarity + '|' + bonusStr + refineStr + (medals ? '|' + medals : '');
 }
 
 // Цвет имени по редкости.
