@@ -687,6 +687,7 @@ function resetStateToFresh() {
   };
   state.player.potionSlot = null;
   state.player.mixtureSlot = null;
+  state.player.shareAttackMixture = false;
   state.player.potionThreshold = 40;
 
   state.player.stopHpPercent   = 0;

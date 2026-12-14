@@ -180,16 +180,7 @@ function startBattle(template, variantId) {
 
   syncAutoStopUI();
 
-  const btnAuto = document.getElementById('btn-autobattle');
-  if (btnAuto) {
-    btnAuto.textContent = `⚔ Автобой: ${state.battle.autoBattle ? 'ВКЛ' : 'ВЫКЛ'}`;
-    btnAuto.classList.toggle('active', state.battle.autoBattle);
-  }
-  const btnRepeat = document.getElementById('btn-repeat');
-  if (btnRepeat) {
-    btnRepeat.textContent = `🔁 Повторять бой: ${state.battle.repeatBattle ? 'ВКЛ' : 'ВЫКЛ'}`;
-    btnRepeat.classList.toggle('active', state.battle.repeatBattle);
-  }
+  renderBattleSwitches();
 }
 
 // --------------------------------------------------------
@@ -204,11 +195,7 @@ function closeBattle() {
   // ---- НОВОЕ: при закрытии боя — выключаем автобой-повтор ----
   if (state.battle.repeatBattle) {
     state.battle.repeatBattle = false;
-    const btnRepeat = document.getElementById('btn-repeat');
-    if (btnRepeat) {
-      btnRepeat.textContent = '🔁 Повторять бой: ВЫКЛ';
-      btnRepeat.classList.remove('active');
-    }
+    renderBattleSwitches();
   }
 
   state.battle.active = false;
@@ -243,21 +230,27 @@ function closeBattle() {
 
 // manualStrike() и весь ручной режим — в battle-manual.js (v0.20)
 
+function renderBattleSwitches() {
+  const update = (id, on) => {
+    const btn = document.getElementById(id);
+    btn.classList.toggle('active', on);
+    btn.setAttribute('aria-pressed', String(on));
+  };
+  update('btn-autobattle', state.battle.autoBattle);
+  update('btn-repeat', state.battle.repeatBattle);
+}
+
 function toggleAuto() {
   state.battle.autoBattle = !state.battle.autoBattle;
   // v0.20: включили автобой посреди ожидания — ход сделает автобой, ручная цель сбрасывается
   if (state.battle.autoBattle) { state.battle.manualWait = null; state.battle.manualTarget = null; }
   if (typeof renderManualPanel === 'function') renderManualPanel(true);
-  const btn = document.getElementById('btn-autobattle');
-  btn.textContent = `⚔ Автобой: ${state.battle.autoBattle ? 'ВКЛ' : 'ВЫКЛ'}`;
-  btn.classList.toggle('active', state.battle.autoBattle);
+  renderBattleSwitches();
   updateBattleUI();
 }
 
 function toggleRepeat() {
   state.battle.repeatBattle = !state.battle.repeatBattle;
   state.player.repeatPref = state.battle.repeatBattle;   // v0.36.4: следующий бой начнётся так же
-  const btn = document.getElementById('btn-repeat');
-  btn.textContent = `🔁 Повторять бой: ${state.battle.repeatBattle ? 'ВКЛ' : 'ВЫКЛ'}`;
-  btn.classList.toggle('active', state.battle.repeatBattle);
+  renderBattleSwitches();
 }

@@ -82,6 +82,7 @@ function loadStorage() {
       storageDustRescaled = true;
       try { localStorage.setItem(storageKey(), JSON.stringify(arr)); } catch (e) {}
     }
+    arr.forEach(syncT5ArmorDefense);
     arr.forEach(refreshT5MaterialIcon);
     // v0.33: старые рубины и сапфиры (обычный дроп) изъяты — со склада тоже
     return typeof isRetiredGem === 'function' ? arr.filter(i => !isRetiredGem(i)) : arr;
@@ -183,6 +184,7 @@ function pullStorageFromCloud() {
 
     const cloud = res.data && Array.isArray(res.data.items) ? res.data : null;
     // v0.36.3: облачный склад тоже в новом масштабе пыли — до слияния с локальным
+    if (cloud) cloud.items.forEach(syncT5ArmorDefense);
     if (cloud && typeof migrateDustScale === 'function') migrateDustScale(cloud.items);
     const local = loadStorage();
     const localAt = getStorageLocalUpdatedAt();

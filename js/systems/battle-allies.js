@@ -58,6 +58,11 @@ function alliesReap() {
   alliesRender(true);
 }
 
+function allyStrikeDamage(m, raw, mult, tags, source) {
+  const base = Math.max(1, Math.floor(raw - (m.pDef || 0) * ALLY_PDEF_FACTOR));
+  return monsterTagDmg(m, Math.floor(base * mult), tags, source);
+}
+
 // Ход союзников: каждый бьёт текущую цель героя. Медленные — через ход.
 function alliesAct() {
   const b = state.battle;
@@ -89,11 +94,12 @@ function alliesAct() {
     if (!m || m.hp <= 0) return;
     const variance = Math.floor(a.atk * 0.2);
     const raw = a.atk + Math.floor(Math.random() * variance * 2) - variance;
-    const dmg = monsterTagDmg(m, Math.max(1, Math.floor(raw - (m.pDef || 0) * ALLY_PDEF_FACTOR)), ['physical'], a);
+    const mult = takeAllyMixtureMult();
+    const dmg = allyStrikeDamage(m, raw, mult, ['physical'], a);
     const rage = a.totem && a.kind === 'rage';
     hits.push({ m, miss: false, dmg, type: 'dmg', fx: rage ? 'proj:fire' : 'slash', sourceAlly: rage ? a.uid : null });
     parts.push(dmg);
-    if (typeof subclassOnAllyHit === 'function') subclassOnAllyHit(a, m);   // v0.38: паутина и яд пауков
+    if (typeof subclassOnAllyHit === 'function') subclassOnAllyHit(a, m, mult);
   });
   if (!hits.length) return;
   const r = aoeApply(hits);

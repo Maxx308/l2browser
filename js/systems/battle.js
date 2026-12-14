@@ -85,21 +85,22 @@ function renderConsumablesPanel() {
   const hasItems = stock > 0;
   const inSlot = !!p.potionSlot;
 
-  const el = document.createElement('div');
+  const el = document.createElement('button');
+  el.type = 'button';
   let cls = 'consumable-toggle';
   if (enabled && hasItems && inSlot) cls += ' on';
   if (!hasItems) cls += ' no-items';
   if (!inSlot) cls += ' not-in-slot';
   el.className = cls;
 
-  let stateText = '';
-  if (!inSlot) stateText = '— (нет в слоте)';
-  else if (!hasItems) stateText = '—';
-  else stateText = enabled ? 'ВКЛ' : 'ВЫКЛ';
-
-  const label = inSlot ? `Зелье ${getPotionThresholdResource(p.potionSlot)}` : 'Зелье';
-  el.innerHTML = `<span class="ct-icon">🧪</span>${label}: ${stateText}<span class="ct-count">×${stock}</span>`;
-
+  const item = SHOP_ITEMS.find(i => i.id === p.potionSlot);
+  const label = inSlot ? 'Зелье ' + getPotionThresholdResource(p.potionSlot) : 'Зелье';
+  const status = !inSlot ? 'Нет в слоте' : !hasItems ? 'Нет в сумке' :
+    enabled ? 'Авто ' + (p.potionThreshold || 40) + '%' : 'Выкл';
+  el.disabled = !hasItems || !inSlot;
+  el.setAttribute('aria-pressed', String(enabled && !el.disabled));
+  el.innerHTML = `<span class="ct-icon">${item && SVG[item.icon] || '🧪'}</span>
+    <span>${label} ×${stock}<span class="ct-state">${status}</span></span>`;
   if (hasItems && inSlot) {
     el.onclick = () => toggleConsumable('healPotion');
   }

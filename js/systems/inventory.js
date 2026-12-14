@@ -393,6 +393,163 @@ function refreshItemIcons(list) {
   });
 }
 
+// Цвет интерфейса хранится в браузере отдельно от сохранений героев.
+(function setupInventoryTheme() {
+  const panel = document.getElementById('panel-inventory');
+  const dialog = document.getElementById('inv-theme');
+  const options = dialog.querySelector('.inv-theme-options');
+  const custom = document.getElementById('inv-theme-color');
+  const key = 'l2browser_inventory_color';
+  const presets = [
+    ['Лунная сталь', '#527eb9'],
+    ['Изумрудный лес', '#169866'],
+    ['Кровавый бархат', '#c43146'],
+    ['Магический аметист', '#9954d6'],
+    ['Состаренная бронза', '#b86b37'],
+    ['Королевское золото', '#dfac2a'],
+    ['Обсидиан', '#21212b'],
+    ['Серебряный туман', '#b2bdc9'],
+  ];
+  const standard = presets[0][1];
+  let applied = standard;
+  try {
+    const saved = localStorage.getItem(key);
+    if (/^#[0-9a-f]{6}$/i.test(saved)) applied = saved.toLowerCase();
+  } catch { /* В приватном режиме доступна настройка на время сессии. */ }
+
+  function paint(color) {
+    document.body.toggleAttribute('data-inv-tinted', color !== standard);
+    document.body.style.setProperty('--inv-tint', color);
+  }
+
+  function preview(color) {
+    paint(color);
+    custom.value = color;
+    dialog.querySelector('output').value = color.toUpperCase();
+    let preset = false;
+    for (const button of options.children) {
+      const current = button.value === color;
+      button.setAttribute('aria-pressed', current);
+      if (current) preset = true;
+    }
+    custom.parentElement.classList.toggle('chosen', !preset);
+  }
+
+  for (const [name, color] of presets) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.value = color;
+    button.textContent = name;
+    button.style.setProperty('--sample', color);
+    button.onclick = () => preview(color);
+    options.appendChild(button);
+  }
+
+  function open() {
+    if (dialog.open) return;
+    hideTooltip();
+    preview(applied);
+    dialog.showModal();
+  }
+
+  // Пропускаем все интерактивные ячейки, в том числе пустые слоты навыков.
+  // Проверяем начало жеста, чтобы перетаскивание предмета на фон не открывало окно.
+  const background = '.inv-container, .inv-heading, .inv-gear, .items-panel, .inv-belt, .inv-filters, .inventory-grid, .inv-slot.empty, .inventory-pagination';
+  let origin;
+  panel.addEventListener('pointerdown', e => { origin = e.target.matches(background) ? e.target : null; });
+  panel.addEventListener('click', e => {
+    if (e.target.matches(background) && (!e.detail || e.target === origin)) open();
+    origin = null;
+  });
+  document.getElementById('inv-theme-open').onclick = open;
+  custom.oninput = () => preview(custom.value);
+  document.getElementById('inv-theme-default').onclick = () => preview(standard);
+  function dismiss() {
+    paint(applied);
+    dialog.close();
+  }
+  document.getElementById('inv-theme-close').onclick = dismiss;
+  document.getElementById('inv-theme-cancel').onclick = dismiss;
+  dialog.onclick = e => { if (e.target === dialog) dismiss(); };
+  dialog.oncancel = () => paint(applied);
+  document.getElementById('inv-theme-apply').onclick = () => {
+    applied = custom.value;
+    try {
+      localStorage.setItem(key, applied);
+    } catch {
+      showToast('🎨', 'Не удалось сохранить цвет. Он действует до перезагрузки.');
+    }
+    dialog.close();
+  };
+  paint(applied);
+})();
+
+// Панель героя использует тот же облик и расчёты, что и лист персонажа.
+function renderInventoryHero() {
+  const p = state.player;
+  if (!p.classId || !document.getElementById('panel-inventory').classList.contains('active')) return;
+  const portrait = document.getElementById('inv-portrait-img');
+  const src = vipHeroPortrait(p);
+  if (portrait.getAttribute('src') !== src) portrait.src = src;
+  setText(document.getElementById('inv-hero-name'), p.name);
+  const role = getPlayerSubclass()?.name || CLASSES[p.classId].name;
+  setText(document.getElementById('inv-hero-class'), `${role} · ${p.level} ур.`);
+  const attack = document.getElementById('inv-stat-atk');
+  attack.parentElement.title = p.classId === 'mage' ? 'Магическая атака' : 'Физическая атака';
+  attack.previousElementSibling.alt = attack.parentElement.title;
+  setText(attack, Math.floor(p.classId === 'mage' ? p.mAtk : p.pAtk));
+  setText(document.getElementById('inv-stat-pdef'), Math.floor(p.pDef));
+  setText(document.getElementById('inv-stat-mdef'), Math.floor(p.mDef));
+  setText(document.getElementById('inv-stat-eva'), getPlayerEvasion(null, p));
+}
+
+// Поиск и фильтры применяются ко всей сумке до разбиения на страницы.
+// В выдаче сохраняются ссылки на предметы, включая одинаковые вещи с разными id.
+function resetInventorySearch() {
+  const search = document.getElementById('inv-search');
+  search.value = '';
+  search.hidden = true;
+  document.getElementById('inv-find').setAttribute('aria-expanded', 'false');
+  for (const btn of document.querySelectorAll('.inv-filters button')) {
+    btn.setAttribute('aria-pressed', btn.dataset.kind === 'all');
+  }
+}
+
+function toggleInventorySearch() {
+  const search = document.getElementById('inv-search');
+  if (search.hidden) {
+    search.hidden = false;
+    document.getElementById('inv-find').setAttribute('aria-expanded', 'true');
+    search.focus();
+  } else {
+    resetInventorySearch();
+    setInventoryPage(0);
+  }
+}
+
+function chooseInventoryFilter(event) {
+  const button = event.target.closest('button[data-kind]');
+  if (!button) return;
+  for (const btn of event.currentTarget.children) btn.setAttribute('aria-pressed', btn === button);
+  setInventoryPage(0);
+}
+
+function inventoryView(items) {
+  const kind = document.querySelector('.inv-filters [aria-pressed="true"]').dataset.kind;
+  const normalize = s => String(s).toLowerCase().replace(/ё/g, 'е');
+  const query = normalize(document.getElementById('inv-search').value.trim());
+  if (!query && kind === 'all') return { list: items, pages: invPages(), filtered: false };
+
+  const list = items.filter(item => {
+    if (!item || !normalize(item.name || '').includes(query)) return false;
+    if (kind === 'all') return true;
+    if (kind === 'gear') return !!getEquipSlotForType(item.type);
+    if (kind === 'material') return item.type === 'material' || isDustItem(item) || !!getSoulGemDef(item);
+    return item.type === kind;
+  });
+  return { list, pages: Math.max(1, Math.ceil(list.length / INVENTORY_PAGE_SIZE)), filtered: true };
+}
+
 function renderInventory() {
   const grid = document.getElementById('inventory-grid');
   if (!grid) return;
@@ -401,14 +558,23 @@ function renderInventory() {
   const p = state.player;
   refreshItemIcons(p.inventory);
 
-  const page = Math.min(state.currentInventoryPage || 0, invPages() - 1);
+  updateInventoryFooter();
+  const { list, pages, filtered } = inventoryView(p.inventory);
+  const page = Math.min(state.currentInventoryPage || 0, pages - 1);
   state.currentInventoryPage = page;
   const startIdx = page * INVENTORY_PAGE_SIZE;
   const maxSlots = invMaxSlots();
 
-  for (let i = 0; i < INVENTORY_PAGE_SIZE; i++) {
+  if (filtered && !list.length) {
+    const empty = document.createElement('p');
+    empty.className = 'inv-no-results';
+    empty.textContent = 'Вещей не найдено';
+    grid.appendChild(empty);
+  }
+  const count = filtered ? Math.min(INVENTORY_PAGE_SIZE, list.length - startIdx) : INVENTORY_PAGE_SIZE;
+  for (let i = 0; i < count; i++) {
     const globalIdx = startIdx + i;
-    const item = p.inventory[globalIdx];
+    const item = list[globalIdx];
     const slot = document.createElement('div');
 
     if (!item && globalIdx >= maxSlots) {
@@ -429,7 +595,9 @@ function renderInventory() {
       const reqLocked = reqLevel && !canWearByLevel(item);
       slot.className = 'inv-slot' + (isConsumable ? ' consumable' : '') + (isFood ? ' food' : '') + rarityClass + (reqLocked ? ' req-locked' : '');
       slot.dataset.itemId = item.id;
-      slot.innerHTML = `${item.icon}<div class="item-name">${item.name}${refineSuffix}</div>${item.qty > 1 ? `<div class="qty">${item.qty}</div>` : ''}` +
+      slot.setAttribute('aria-label', item.name + refineSuffix);
+      const badge = item.qty > 1 ? item.qty : refineSuffix.trim();
+      slot.innerHTML = item.icon + (badge ? `<div class="qty">${badge}</div>` : '') +
         (reqLocked ? `<div class="inv-req" title="Надеть можно с ${reqLevel} уровня">🔒${reqLevel}</div>` : '');
 
       // ---- Левый клик: использовать / надеть ----
@@ -454,19 +622,19 @@ function renderInventory() {
     grid.appendChild(slot);
   }
 
-  renderInventoryPagination();
+  renderInventoryPagination(pages);
   renderInventoryFullMessage();
 }
 
 // ---------- ПАГИНАЦИЯ ----------
-function renderInventoryPagination() {
+function renderInventoryPagination(pages) {
   const cont = document.getElementById('inventory-pagination');
   if (!cont) return;
   cont.innerHTML = '';
 
   // v0.18: переключатель страниц виден ВСЕГДА. Раньше он прятался, когда вещей
   // становилось ≤ 30, и игрок застревал на пустой второй странице.
-  for (let i = 0; i < invPages(); i++) {
+  for (let i = 0; i < pages; i++) {
     const btn = document.createElement('button');
     btn.className = 'inventory-page-btn' + (state.currentInventoryPage === i ? ' active' : '');
     btn.dataset.page = i;
@@ -601,7 +769,6 @@ function typeLabel(type) {
 
 function updateInventoryFooter() {
   const p = state.player;
-  document.getElementById('inv-gold').textContent = p.gold;
   document.getElementById('inv-weight').textContent = p.inventory.length;
   const maxEl = document.getElementById('inv-max');   // v0.35.1: ячеек — по уровню Заплечника
   if (maxEl) maxEl.textContent = invMaxSlots();

@@ -185,6 +185,13 @@ function bsessUpdateBag() {
 // --------------------------------------------------------
 //  МИНИ-ПАНЕЛЬ «ДОБЫЧА ЗА СЕССИЮ»
 // --------------------------------------------------------
+function bsessSetOpen(open) {
+  BSESS.panelOpen = open;
+  const btn = document.querySelector('#bx-loot-column .bx-bag-btn');
+  btn.setAttribute('aria-expanded', String(open));
+  btn.querySelector('.bx-bag-action').textContent = open ? 'Закрыть ×' : 'Открыть ›';
+}
+
 function toggleSessionPanel() {
   if (BSESS.panelOpen) closeSessionPanel();
   else openSessionPanel();
@@ -194,7 +201,7 @@ function openSessionPanel() {
   const el = document.getElementById('bx-session');
   if (!el) return;
   if (typeof hideTooltip === 'function') hideTooltip();
-  BSESS.panelOpen = true;
+  bsessSetOpen(true);
   el.style.display = 'flex';
   document.getElementById('bx-loot-column')?.classList.add('bx-bag-open');
   renderSessionPanel();
@@ -291,7 +298,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 else bsessInitPanelDrag();
 
 function closeSessionPanel() {
-  BSESS.panelOpen = false;
+  bsessSetOpen(false);
   const el = document.getElementById('bx-session');
   if (el) el.style.display = 'none';
   document.getElementById('bx-loot-column')?.classList.remove('bx-bag-open');

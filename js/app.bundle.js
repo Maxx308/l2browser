@@ -1,4 +1,4 @@
-// L2 BROWSER — СБОРКА v0.46 (build.js; правки — в js/**, а не сюда). Файлов: 110
+// L2 BROWSER — СБОРКА v0.47 (build.js; правки — в js/**, а не сюда). Файлов: 110
 // ==== ФАЙЛ js/data/config.js ====
 const CHEAT_MULTIPLIER = 10;
 const MP_COST_PER_ATTACK = 5;
@@ -6020,10 +6020,24 @@ materials: [
 });
 });
 const T5_WEIGHTS = {
-light: { material: 'Шовное полотно', pDef: [23, 23, 18, 18, 17], mDef: [11, 11, 6, 5, 5], hpBonus: [125, 125, 60, 55, 55] },
-medium: { material: 'Выделанная многоликая кожа', pDef: [30, 30, 21, 21, 21], mDef: [8, 8, 4, 3, 3], hpBonus: [155, 155, 74, 68, 68] },
-heavy: { material: 'Панцирная сталь', pDef: [37, 37, 24, 23, 23], mDef: [5, 5, 2, 2, 2], hpBonus: [195, 195, 92, 84, 84] },
+light: { material: 'Шовное полотно', pDef: [8, 8, 6, 6, 5], mDef: [11, 11, 6, 5, 5], hpBonus: [125, 125, 60, 55, 55] },
+medium: { material: 'Выделанная многоликая кожа', pDef: [10, 10, 7, 7, 7], mDef: [8, 8, 4, 3, 3], hpBonus: [155, 155, 74, 68, 68] },
+heavy: { material: 'Панцирная сталь', pDef: [12, 12, 8, 8, 8], mDef: [5, 5, 2, 2, 2], hpBonus: [195, 195, 92, 84, 84] },
 };
+const T5_PREVIOUS_PDEF = {
+light: [23, 23, 18, 18, 17],
+medium: [30, 30, 21, 21, 21],
+heavy: [37, 37, 24, 23, 23],
+};
+function syncT5ArmorDefense(item) {
+if (item?.tier !== 5 || !item.stats) return;
+const set = T5_SETS.find(s => s.id === item.setId);
+if (!set) return;
+const index = T4_PIECES.findIndex(piece => piece.type === item.type);
+if (index >= 0 && item.stats.pDef === T5_PREVIOUS_PDEF[set.weight][index]) {
+item.stats.pDef = T5_WEIGHTS[set.weight].pDef[index];
+}
+}
 const T5_PIECE_COSTS = [[28, 12, 4], [22, 8, 2], [14, 4, 2], [12, 4, 0], [12, 4, 0]];
 const T5_MANA_SHIELD = { manaShield: 50 };
 const T5_MANA_SHIELD_TEXT = 'Мана-щит поглощает 50% входящего урона за счёт маны.';
@@ -6395,6 +6409,20 @@ return Math.min(50, total);
 
 // ==== ФАЙЛ js/data/changelog.js ====
 const CHANGELOG = [
+{
+version: 'v0.47',
+date: '14.12.2026',
+title: 'Лунная сталь и обновлённая охота',
+changes: [
+{ icon: '🎒', text: 'Обновлены экипировка и сумка. Поиск и фильтры работают на всех страницах. В палитре доступны восемь тем и свой цвет' },
+{ icon: '⚔', text: 'В бою можно отдельно свернуть чат, усиления и настройки. Добыча доступна и при закрытом чате' },
+{ icon: '📖', text: 'На охоте видны список добычи и шансы. Нажмите на золотую шкалу изучения, чтобы посмотреть этапы и награды' },
+{ icon: '✒', text: 'Новый шрифт по умолчанию «Летопись · 110%». Ранее выбранный шрифт сохранён' },
+{ icon: '🐾', text: 'Кнопка с лапкой у микстуры разрешает союзникам использовать общие заряды микстуры атаки. По умолчанию выключено' },
+{ icon: '🧭', text: 'Перед прерыванием обычной экспедиции игра попросит подтверждение' },
+{ icon: '🛡', text: 'Временно снижена базовая физическая защита доспехов Т5, включая уже созданные. За пять вещей лёгкий комплект даёт 33, средний 41, тяжёлый 48. Здоровье, магическая защита, редкость, качество и подгонка сохранены' },
+],
+},
 {
 version: 'v0.46',
 date: '10.12.2026',
@@ -9424,6 +9452,7 @@ weapon: null, shield: null,
 },
 potionSlot: null,
 mixtureSlot: null,
+shareAttackMixture: false,
 potionThreshold: 40,
 stopHpPercent:   0,
 stopMpPercent:   0,
@@ -10348,6 +10377,7 @@ else badge.innerHTML = `НАВЫКИ <b>${p.skillPoints}</b>`;
 
 // ==== ФАЙЛ js/core/tabs.js ====
 function switchTab(tab) {
+if (tab !== 'inventory' && document.getElementById('inv-theme')?.open) document.getElementById('inv-theme-cancel').click();
 if (tab !== 'inventory' && document.getElementById('equip-compare')?.open) closeEquipmentComparison();
 if (typeof hideTooltip === 'function') hideTooltip();
 if (typeof closeHuntSheet === 'function') closeHuntSheet();
@@ -10358,9 +10388,12 @@ document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.da
 document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + tab));
 if (tab === 'character') updateCharacterPanel();
 if (tab === 'inventory') {
+resetInventorySearch();
+renderInventoryHero();
+window.scrollTo(0, 0);
+state.currentInventoryPage = 0;
 renderInventory();
 renderEquipSlots();
-updateInventoryFooter();
 if (typeof renderSkillLoadout === 'function') renderSkillLoadout();
 }
 if (tab === 'map') updateMapUI();
@@ -10488,6 +10521,7 @@ chips.push(`<div class="effect-chip tavern"><span class="ec-icon">${icon}</span>
 const html = chips.length === 0
 ? ''
 : '<div class="effects-panel-title">ЭФФЕКТЫ</div>' + chips.join('');
+setText(document.getElementById('bx-boost-count'), String(chips.length));
 ['effects-panel', 'effects-panel-battle'].forEach(id => {
 const panel = document.getElementById(id);
 if (!panel) return;
@@ -10543,6 +10577,7 @@ weapon: null, shield: null,
 },
 potionSlot: null,
 mixtureSlot: null,
+shareAttackMixture: false,
 potionThreshold: 40,
 stopHpPercent: 0,
 stopMpPercent: 0,
@@ -10625,6 +10660,7 @@ const v = Number(p[k]);
 if (!Number.isFinite(v)) p[k] = saveClone(SAVE_PLAYER_DEFAULTS[k]);
 else p[k] = v;
 });
+p.shareAttackMixture = p.shareAttackMixture === true;
 ['usedCheat', 'ilgradOpen', 'underwoodFallen', 'hideProfile', 'repeatPref'].forEach(k => {
 p[k] = !!p[k];
 });
@@ -10660,6 +10696,8 @@ try { step(payload); } catch (e) { console.error('[save] миграция ' + v 
 }
 }
 saveNormalizePlayer(payload.player);
+payload.player.inventory.forEach(syncT5ArmorDefense);
+Object.values(payload.player.equipment).forEach(syncT5ArmorDefense);
 if (typeof migrateDustScale === 'function') {
 const n = migrateDustScale(payload.player.inventory);
 if (n > 0) Object.defineProperty(payload, '_dustRescaled', { value: n, enumerable: false });
@@ -13655,6 +13693,7 @@ weapon: null, shield: null,
 };
 state.player.potionSlot = null;
 state.player.mixtureSlot = null;
+state.player.shareAttackMixture = false;
 state.player.potionThreshold = 40;
 state.player.stopHpPercent   = 0;
 state.player.stopMpPercent   = 0;
@@ -17018,6 +17057,145 @@ else if (i.isDust) { const d = Object.values(ALCHEMY_DUST).find(x => x.rarity ==
 if (key && SVG[key] && i.icon !== SVG[key]) i.icon = SVG[key];
 });
 }
+(function setupInventoryTheme() {
+const panel = document.getElementById('panel-inventory');
+const dialog = document.getElementById('inv-theme');
+const options = dialog.querySelector('.inv-theme-options');
+const custom = document.getElementById('inv-theme-color');
+const key = 'l2browser_inventory_color';
+const presets = [
+['Лунная сталь', '#527eb9'],
+['Изумрудный лес', '#169866'],
+['Кровавый бархат', '#c43146'],
+['Магический аметист', '#9954d6'],
+['Состаренная бронза', '#b86b37'],
+['Королевское золото', '#dfac2a'],
+['Обсидиан', '#21212b'],
+['Серебряный туман', '#b2bdc9'],
+];
+const standard = presets[0][1];
+let applied = standard;
+try {
+const saved = localStorage.getItem(key);
+if (/^#[0-9a-f]{6}$/i.test(saved)) applied = saved.toLowerCase();
+} catch {  }
+function paint(color) {
+document.body.toggleAttribute('data-inv-tinted', color !== standard);
+document.body.style.setProperty('--inv-tint', color);
+}
+function preview(color) {
+paint(color);
+custom.value = color;
+dialog.querySelector('output').value = color.toUpperCase();
+let preset = false;
+for (const button of options.children) {
+const current = button.value === color;
+button.setAttribute('aria-pressed', current);
+if (current) preset = true;
+}
+custom.parentElement.classList.toggle('chosen', !preset);
+}
+for (const [name, color] of presets) {
+const button = document.createElement('button');
+button.type = 'button';
+button.value = color;
+button.textContent = name;
+button.style.setProperty('--sample', color);
+button.onclick = () => preview(color);
+options.appendChild(button);
+}
+function open() {
+if (dialog.open) return;
+hideTooltip();
+preview(applied);
+dialog.showModal();
+}
+const background = '.inv-container, .inv-heading, .inv-gear, .items-panel, .inv-belt, .inv-filters, .inventory-grid, .inv-slot.empty, .inventory-pagination';
+let origin;
+panel.addEventListener('pointerdown', e => { origin = e.target.matches(background) ? e.target : null; });
+panel.addEventListener('click', e => {
+if (e.target.matches(background) && (!e.detail || e.target === origin)) open();
+origin = null;
+});
+document.getElementById('inv-theme-open').onclick = open;
+custom.oninput = () => preview(custom.value);
+document.getElementById('inv-theme-default').onclick = () => preview(standard);
+function dismiss() {
+paint(applied);
+dialog.close();
+}
+document.getElementById('inv-theme-close').onclick = dismiss;
+document.getElementById('inv-theme-cancel').onclick = dismiss;
+dialog.onclick = e => { if (e.target === dialog) dismiss(); };
+dialog.oncancel = () => paint(applied);
+document.getElementById('inv-theme-apply').onclick = () => {
+applied = custom.value;
+try {
+localStorage.setItem(key, applied);
+} catch {
+showToast('🎨', 'Не удалось сохранить цвет. Он действует до перезагрузки.');
+}
+dialog.close();
+};
+paint(applied);
+})();
+function renderInventoryHero() {
+const p = state.player;
+if (!p.classId || !document.getElementById('panel-inventory').classList.contains('active')) return;
+const portrait = document.getElementById('inv-portrait-img');
+const src = vipHeroPortrait(p);
+if (portrait.getAttribute('src') !== src) portrait.src = src;
+setText(document.getElementById('inv-hero-name'), p.name);
+const role = getPlayerSubclass()?.name || CLASSES[p.classId].name;
+setText(document.getElementById('inv-hero-class'), `${role} · ${p.level} ур.`);
+const attack = document.getElementById('inv-stat-atk');
+attack.parentElement.title = p.classId === 'mage' ? 'Магическая атака' : 'Физическая атака';
+attack.previousElementSibling.alt = attack.parentElement.title;
+setText(attack, Math.floor(p.classId === 'mage' ? p.mAtk : p.pAtk));
+setText(document.getElementById('inv-stat-pdef'), Math.floor(p.pDef));
+setText(document.getElementById('inv-stat-mdef'), Math.floor(p.mDef));
+setText(document.getElementById('inv-stat-eva'), getPlayerEvasion(null, p));
+}
+function resetInventorySearch() {
+const search = document.getElementById('inv-search');
+search.value = '';
+search.hidden = true;
+document.getElementById('inv-find').setAttribute('aria-expanded', 'false');
+for (const btn of document.querySelectorAll('.inv-filters button')) {
+btn.setAttribute('aria-pressed', btn.dataset.kind === 'all');
+}
+}
+function toggleInventorySearch() {
+const search = document.getElementById('inv-search');
+if (search.hidden) {
+search.hidden = false;
+document.getElementById('inv-find').setAttribute('aria-expanded', 'true');
+search.focus();
+} else {
+resetInventorySearch();
+setInventoryPage(0);
+}
+}
+function chooseInventoryFilter(event) {
+const button = event.target.closest('button[data-kind]');
+if (!button) return;
+for (const btn of event.currentTarget.children) btn.setAttribute('aria-pressed', btn === button);
+setInventoryPage(0);
+}
+function inventoryView(items) {
+const kind = document.querySelector('.inv-filters [aria-pressed="true"]').dataset.kind;
+const normalize = s => String(s).toLowerCase().replace(/ё/g, 'е');
+const query = normalize(document.getElementById('inv-search').value.trim());
+if (!query && kind === 'all') return { list: items, pages: invPages(), filtered: false };
+const list = items.filter(item => {
+if (!item || !normalize(item.name || '').includes(query)) return false;
+if (kind === 'all') return true;
+if (kind === 'gear') return !!getEquipSlotForType(item.type);
+if (kind === 'material') return item.type === 'material' || isDustItem(item) || !!getSoulGemDef(item);
+return item.type === kind;
+});
+return { list, pages: Math.max(1, Math.ceil(list.length / INVENTORY_PAGE_SIZE)), filtered: true };
+}
 function renderInventory() {
 const grid = document.getElementById('inventory-grid');
 if (!grid) return;
@@ -17025,13 +17203,22 @@ UI_LAZY.jobs.delete('inventory');
 grid.innerHTML = '';
 const p = state.player;
 refreshItemIcons(p.inventory);
-const page = Math.min(state.currentInventoryPage || 0, invPages() - 1);
+updateInventoryFooter();
+const { list, pages, filtered } = inventoryView(p.inventory);
+const page = Math.min(state.currentInventoryPage || 0, pages - 1);
 state.currentInventoryPage = page;
 const startIdx = page * INVENTORY_PAGE_SIZE;
 const maxSlots = invMaxSlots();
-for (let i = 0; i < INVENTORY_PAGE_SIZE; i++) {
+if (filtered && !list.length) {
+const empty = document.createElement('p');
+empty.className = 'inv-no-results';
+empty.textContent = 'Вещей не найдено';
+grid.appendChild(empty);
+}
+const count = filtered ? Math.min(INVENTORY_PAGE_SIZE, list.length - startIdx) : INVENTORY_PAGE_SIZE;
+for (let i = 0; i < count; i++) {
 const globalIdx = startIdx + i;
-const item = p.inventory[globalIdx];
+const item = list[globalIdx];
 const slot = document.createElement('div');
 if (!item && globalIdx >= maxSlots) {
 slot.className = 'inv-slot locked';
@@ -17046,7 +17233,9 @@ const reqLevel = getItemReqLevel(item);
 const reqLocked = reqLevel && !canWearByLevel(item);
 slot.className = 'inv-slot' + (isConsumable ? ' consumable' : '') + (isFood ? ' food' : '') + rarityClass + (reqLocked ? ' req-locked' : '');
 slot.dataset.itemId = item.id;
-slot.innerHTML = `${item.icon}<div class="item-name">${item.name}${refineSuffix}</div>${item.qty > 1 ? `<div class="qty">${item.qty}</div>` : ''}` +
+slot.setAttribute('aria-label', item.name + refineSuffix);
+const badge = item.qty > 1 ? item.qty : refineSuffix.trim();
+slot.innerHTML = item.icon + (badge ? `<div class="qty">${badge}</div>` : '') +
 (reqLocked ? `<div class="inv-req" title="Надеть можно с ${reqLevel} уровня">🔒${reqLevel}</div>` : '');
 slot.onclick = () => {
 if (slot._skipClick) { slot._skipClick = false; return; }
@@ -17063,14 +17252,14 @@ slot.className = 'inv-slot empty';
 }
 grid.appendChild(slot);
 }
-renderInventoryPagination();
+renderInventoryPagination(pages);
 renderInventoryFullMessage();
 }
-function renderInventoryPagination() {
+function renderInventoryPagination(pages) {
 const cont = document.getElementById('inventory-pagination');
 if (!cont) return;
 cont.innerHTML = '';
-for (let i = 0; i < invPages(); i++) {
+for (let i = 0; i < pages; i++) {
 const btn = document.createElement('button');
 btn.className = 'inventory-page-btn' + (state.currentInventoryPage === i ? ' active' : '');
 btn.dataset.page = i;
@@ -17180,7 +17369,6 @@ return map[type] || type;
 }
 function updateInventoryFooter() {
 const p = state.player;
-document.getElementById('inv-gold').textContent = p.gold;
 document.getElementById('inv-weight').textContent = p.inventory.length;
 const maxEl = document.getElementById('inv-max');
 if (maxEl) maxEl.textContent = invMaxSlots();
@@ -17731,6 +17919,13 @@ el.classList.remove('locked');
 if (item) {
 el.classList.add('filled');
 el.innerHTML = item.icon;
+const suffix = getInvRefineSuffix(item);
+if (suffix) {
+const badge = document.createElement('span');
+badge.className = 'inv-refine';
+badge.textContent = suffix.trim();
+el.appendChild(badge);
+}
 if (item.rarity && item.rarity !== 'white') {
 el.classList.add('rarity-' + item.rarity);
 }
@@ -17766,6 +17961,18 @@ potionEl.classList.remove('filled');
 potionEl.innerHTML = '🧪';
 }
 potionEl.onclick = () => openSlotPicker('potion');
+}
+const paw = document.getElementById('share-attack-mixture');
+if (paw) {
+paw.setAttribute('aria-pressed', String(!!p.shareAttackMixture));
+paw.onclick = () => {
+p.shareAttackMixture = !p.shareAttackMixture;
+paw.setAttribute('aria-pressed', String(p.shareAttackMixture));
+saveCurrentSlot();
+showToast('🐾', p.shareAttackMixture
+? 'Союзники тратят 1 заряд микстуры атаки за удар'
+: 'Микстура атаки только для героя');
+};
 }
 const mixtureEl = document.querySelector('.equip-slot[data-slot="mixtureSlot"]');
 if (mixtureEl) {
@@ -18952,6 +19159,7 @@ if (typeof migrateDustScale === 'function' && migrateDustScale(arr) > 0) {
 storageDustRescaled = true;
 try { localStorage.setItem(storageKey(), JSON.stringify(arr)); } catch (e) {}
 }
+arr.forEach(syncT5ArmorDefense);
 arr.forEach(refreshT5MaterialIcon);
 return typeof isRetiredGem === 'function' ? arr.filter(i => !isRetiredGem(i)) : arr;
 } catch (e) {
@@ -19033,6 +19241,7 @@ __storagePulling = (async () => {
 const res = await cloudFetchSlot(STORAGE_CLOUD_SLOT);
 if (!res || !res.ok) return false;
 const cloud = res.data && Array.isArray(res.data.items) ? res.data : null;
+if (cloud) cloud.items.forEach(syncT5ArmorDefense);
 if (cloud && typeof migrateDustScale === 'function') migrateDustScale(cloud.items);
 const local = loadStorage();
 const localAt = getStorageLocalUpdatedAt();
@@ -25399,6 +25608,47 @@ glorious:    { img: 'glorious',    css: 'glorious',    name: 'Прославле
 magnificent: { img: 'magnificent', css: 'magnificent', name: 'Великолепный охотник' },
 };
 const KILL_REVEAL_STEPS = [KILL_THRESHOLDS.atk, KILL_THRESHOLDS.drop, KILL_THRESHOLDS.gold, KILL_THRESHOLDS.title, HUNT_REWARD_KILLS];
+const HUNT_STEP_NAMES = ['Атака и физ. защита', 'Шансы добычи и маг. защита', 'Оболы и уворот', 'Титул «Охотник»', 'Награда за охоту'];
+const huntStudyHistory = new WeakMap();
+function openHuntStudy(template, variantId, kills) {
+const dialog = document.createElement('dialog');
+dialog.className = 'hunt-study-dialog';
+dialog.setAttribute('aria-label', 'Этапы изучения');
+const next = KILL_REVEAL_STEPS.find(goal => kills < goal);
+dialog.innerHTML = `<h3>${template.name} · ${HUNT_TAB_NAMES[variantId]}</h3>
+    <p>Побед — ${kills.toLocaleString('ru-RU')}</p>
+    <ol>${KILL_REVEAL_STEPS.map((goal, i) => `<li class="${kills >= goal ? 'done' : goal === next ? 'current' : ''}">
+      <b>${goal.toLocaleString('ru-RU')}</b>${HUNT_STEP_NAMES[i]}</li>`).join('')}</ol>
+    <p>${next ? 'Осталось побед до следующего этапа — ' + (next - kills).toLocaleString('ru-RU') : 'Все этапы пройдены'}</p>
+    <button class="btn" type="button">Закрыть</button>`;
+dialog.querySelector('button').onclick = () => dialog.close();
+dialog.onkeydown = e => { if (e.key === 'Escape') e.stopPropagation(); };
+dialog.onclose = () => dialog.remove();
+document.body.appendChild(dialog);
+dialog.showModal();
+}
+function bindHuntStudy(card, template, variantId, kills, goal) {
+const button = card.querySelector('.hunt-study');
+button.onclick = e => {
+e.stopPropagation();
+openHuntStudy(template, variantId, kills);
+};
+const player = state.player;
+if (!huntStudyHistory.has(player)) huntStudyHistory.set(player, new Map());
+const history = huntStudyHistory.get(player);
+const key = killKey(template.id, variantId);
+const before = history.get(key);
+history.set(key, kills);
+if (before == null || kills <= before || before >= HUNT_REWARD_KILLS) return;
+const crossed = KILL_REVEAL_STEPS.some(n => before < n && n <= kills);
+button.classList.toggle('hunt-revealed', crossed);
+button.style.setProperty('--study-from', (crossed ? 0 : before / goal * 100) + '%');
+button.classList.add('hunt-advanced');
+button.addEventListener('animationend', e => {
+if (e.animationName === 'huntFill') button.classList.remove('hunt-advanced');
+if (e.animationName === 'huntLight') button.classList.remove('hunt-revealed');
+});
+}
 function buildMonsterCard(template, variantId, fromMine = false, { preview = false, highlightDrop } = {}) {
 const monster = buildMonsterInstance(template, variantId);
 const variant = MONSTER_VARIANTS[variantId];
@@ -25409,7 +25659,6 @@ card.dataset.id = template.id;
 card.dataset.variant = variantId;
 if (!preview) card.onclick = () => selectMonster(template, variantId, fromMine);
 const kills = getMonsterKills(template.id, variantId);
-const unlockedHp    = isStatUnlocked(template.id, variantId, 'hp');
 const unlockedAtk   = isStatUnlocked(template.id, variantId, 'atk');
 const unlockedDrop  = isStatUnlocked(template.id, variantId, 'drop');
 const unlockedGold  = isStatUnlocked(template.id, variantId, 'gold');
@@ -25448,41 +25697,45 @@ const statsHtml = `<div class="monster-stats">${[
   ].join('')}</div>`;
 const titleDef = MONSTER_TITLE_ICONS[getMonsterTitle(template.id, variantId)];
 const titleIcon = titleDef ? `<img src="img/tags/${titleDef.img}.webp" alt="${titleDef.name}">` : '';
-const titleHtml = !titleDef ? '' : preview
-? `<span class="monster-hunter ${titleDef.css}" title="${titleDef.name}">${titleIcon}</span>`
-: `<button type="button" class="monster-hunter ${titleDef.css}" title="${titleDef.name} — нажмите, что это даёт" data-title-info>${titleIcon}</button>`;
+const titleHtml = titleDef ? `<span class="monster-hunter ${titleDef.css}" title="${titleDef.name}">${titleIcon}</span>` : '';
 const nextGoal = KILL_REVEAL_STEPS.find(n => kills < n);
-const killsText = nextGoal ? `${kills}/${nextGoal}` : `${kills}`;
+const killsText = kills.toLocaleString('ru-RU') + (nextGoal ? ' / ' + nextGoal.toLocaleString('ru-RU') : '');
 const metaHtml = (variant.name ? `<span class="monster-variant-word">${variant.name}</span>` : '') +
 (typeof primeTimeLineHtml === 'function' ? primeTimeLineHtml(template) : '');
-const toTitle = !preview && nextGoal === KILL_THRESHOLDS.title;
-const toReward = !preview && nextGoal === HUNT_REWARD_KILLS;
-const killsHint = toTitle ? `До титула «Охотник» — ${KILL_THRESHOLDS.title} убийств`
-: toReward ? 'До награды за охоту — 10 000 убийств' : 'Убито. Следующая цифра — порог награды';
-const killsHtml = `<div class="monster-kills${toTitle || toReward ? ' to-title' : ''}"${toTitle || toReward ? ' data-title-info' : ''} title="${killsHint}"><img class="kills-ico" src="img/tags/kills.webp" alt=""><span>${killsText}</span>${toTitle ? '<img class="kills-title-ico" src="img/tags/hunter.webp" alt="">' : ''}</div>`;
-const showTitleButton = !preview && huntDropMult > 1 && monster.drops.length > 0;
-const footerHtml = showTitleButton ? `
-    <div class="monster-title-footer">
-      <button type="button" class="monster-title-button" data-title-info>
-        <span class="monster-title-art"><img class="monster-title-portrait" src="${monster.art}" alt="">${titleIcon}</span>
-        <span class="monster-title-label">Титулы</span>
-      </button>
-      ${killsHtml}
-    </div>` : `${titleHtml}${killsHtml}`;
 const rewardArt = huntRewardPortrait(template.id, variantId);
 const rewardData = rewardArt ? ` data-hunt-reward-art="${rewardArt}" data-hunt-reward-id="${template.id}" data-hunt-reward-variant="${variantId}"` : '';
-card.innerHTML = `
-    <div class="monster-portrait-img" style="background-image:url('${rewardArt || monster.art}')"${rewardData}>${packBadgeHtml(template)}${monsterTagsHtml(monster)}</div>
-    <div class="monster-head">
-      <span class="monster-lvl" title="Уровень ${monster.level}">${monster.level}</span>
-      <div class="monster-name">${template.name}</div>
-    </div>
+const portrait = `<div class="monster-portrait-img" style="background-image:url('${rewardArt || monster.art}')"${rewardData}>${packBadgeHtml(template)}${monsterTagsHtml(monster)}</div>`;
+if (preview) {
+card.innerHTML = `${portrait}
+      <div class="monster-head"><span class="monster-lvl" title="Уровень ${monster.level}">${monster.level}</span>
+      <div class="monster-name">${template.name}</div></div>
+      ${metaHtml ? `<div class="monster-meta">${metaHtml}</div>` : ''}
+      ${monsterKitLineHtml(monster)}${statsHtml}<div class="drop-list">${dropRows}</div>
+      ${titleHtml}<div class="monster-kills"><img class="kills-ico" src="img/tags/kills.webp" alt="">${killsText}</div>`;
+return card;
+}
+card.classList.add('hunt-a1');
+const goal = nextGoal || HUNT_REWARD_KILLS;
+const caption = nextGoal ? 'Далее · ' + HUNT_STEP_NAMES[KILL_REVEAL_STEPS.indexOf(nextGoal)] : 'Все этапы пройдены';
+const showTitle = titleDef || huntDropMult > 1 || goal >= KILL_THRESHOLDS.title;
+const badge = showTitle ? `<button type="button" class="monster-hunter ${titleDef?.css || 'pending'}"
+    data-title-info title="${titleDef?.name || 'Титулы охотника'}">${titleIcon || '<img src="img/tags/hunter.webp" alt="Титулы охотника">'}</button>` : '';
+card.innerHTML = `${portrait}
+    <div class="monster-head"><span class="monster-lvl" title="Уровень ${monster.level}">${monster.level}</span>
+      <div class="monster-name">${template.name}</div></div>
     ${metaHtml ? `<div class="monster-meta">${metaHtml}</div>` : ''}
     ${monsterKitLineHtml(monster)}
     ${statsHtml}
     <div class="drop-list">${dropRows}</div>
-    ${footerHtml}
-  `;
+    <div class="hunt-footer">
+      ${badge}
+      <button class="hunt-study" type="button" aria-haspopup="dialog" title="${caption}">
+        <span class="hunt-meter"><i style="width:${Math.min(100, kills / goal * 100)}%"></i></span>
+        <img class="kills-ico" src="img/tags/kills.webp" alt="Изучение">
+        <span>${killsText}</span>
+      </button>
+    </div>`;
+bindHuntStudy(card, template, variantId, kills, goal);
 card.querySelectorAll('[data-title-info]').forEach(el => {
 el.onclick = (e) => { e.stopPropagation(); openTitleInfo(template.id, variantId); };
 });
@@ -25756,6 +26009,14 @@ const refill = p.mixtureSlot === data.id && p.inventory.some(i => i.shopId === d
 if (!refill) return 1.0;
 }
 return 1 + data.atkPercent / 100;
+}
+function takeAllyMixtureMult() {
+if (!state.player.shareAttackMixture) return 1;
+const data = getActiveMixtureData();
+if (data?.chargeType !== 'playerAttacks' || !data.atkPercent) return 1;
+const mult = getMixtureAtkMult();
+if (mult > 1) tickMixtureCharge();
+return mult;
 }
 function getMixtureLuckMult() {
 const data = getActiveMixtureData();
@@ -27273,6 +27534,10 @@ if (typeof subclassOnAllyDeath === 'function') subclassOnAllyDeath(a);
 });
 alliesRender(true);
 }
+function allyStrikeDamage(m, raw, mult, tags, source) {
+const base = Math.max(1, Math.floor(raw - (m.pDef || 0) * ALLY_PDEF_FACTOR));
+return monsterTagDmg(m, Math.floor(base * mult), tags, source);
+}
 function alliesAct() {
 const b = state.battle;
 if (!b.active) return;
@@ -27302,11 +27567,12 @@ const m = getCurrentMonster();
 if (!m || m.hp <= 0) return;
 const variance = Math.floor(a.atk * 0.2);
 const raw = a.atk + Math.floor(Math.random() * variance * 2) - variance;
-const dmg = monsterTagDmg(m, Math.max(1, Math.floor(raw - (m.pDef || 0) * ALLY_PDEF_FACTOR)), ['physical'], a);
+const mult = takeAllyMixtureMult();
+const dmg = allyStrikeDamage(m, raw, mult, ['physical'], a);
 const rage = a.totem && a.kind === 'rage';
 hits.push({ m, miss: false, dmg, type: 'dmg', fx: rage ? 'proj:fire' : 'slash', sourceAlly: rage ? a.uid : null });
 parts.push(dmg);
-if (typeof subclassOnAllyHit === 'function') subclassOnAllyHit(a, m);
+if (typeof subclassOnAllyHit === 'function') subclassOnAllyHit(a, m, mult);
 });
 if (!hits.length) return;
 const r = aoeApply(hits);
@@ -29567,7 +29833,7 @@ function druidSpiritStrike(m, mult, why) {
 const sp = druidSpirit();
 if (!sp || !m || m.hp <= 0) return 0;
 const raw = sp.atk * mult;
-const dmg = monsterTagDmg(m, Math.max(1, Math.floor(raw - (m.pDef || 0) * ALLY_PDEF_FACTOR)), ['physical']);
+const dmg = allyStrikeDamage(m, raw, takeAllyMixtureMult(), ['physical']);
 if (sp.atbCut) cutMonstersATB(sp.atbCut / 100);
 const r = aoeApply([{ m, miss: false, dmg, type: 'dmg', fx: 'slash' }]);
 logCombat(`🐾 ${sp.name}${why ? ` (${why})` : ''}: ${r.total}`, 'log-entry player', r.kills ? 'добыча!' : '');
@@ -30195,13 +30461,13 @@ return a;
 }
 function spiderBite(s, m, why) {
 if (!s || !m || m.hp <= 0) return;
-const dmg = monsterTagDmg(m, Math.max(1, Math.floor(s.atk - (m.pDef || 0) * ALLY_PDEF_FACTOR)), ['physical', 'poison']);
+const dmg = allyStrikeDamage(m, s.atk, takeAllyMixtureMult(), ['physical', 'poison']);
 const r = aoeApply([{ m, miss: false, dmg, type: 'dmg', fx: 'slash' }]);
 subclassOnAllyHit(s, m);
 logCombat(`🕷 ${s.name}${why ? ` (${why})` : ''}: ${r.total}`, 'log-entry player');
 }
-function subclassOnAllyHit(a, m) {
-if (scIsDwarf()) { dwarfOnAllyHit(a, m); return; }
+function subclassOnAllyHit(a, m, mixtureMult = 1) {
+if (scIsDwarf()) { dwarfOnAllyHit(a, m, mixtureMult); return; }
 const p = state.player;
 if (!a.spider || !m || m.hp <= 0) return;
 const silk = scSkillData('slSilk');
@@ -30616,12 +30882,13 @@ addElementXP('ice');
 }
 function stonecallerStrike(e, m, mult, why) {
 if (!e || !m || m.hp <= 0) return;
-const dmg = monsterTagDmg(m, Math.max(1, Math.floor(e.atk * mult - (m.pDef || 0) * ALLY_PDEF_FACTOR)), ['physical']);
-dwarfOnAllyHit(e, m);
+const mixtureMult = takeAllyMixtureMult();
+const dmg = allyStrikeDamage(m, e.atk * mult, mixtureMult, ['physical']);
+dwarfOnAllyHit(e, m, mixtureMult);
 const r = aoeApply([{ m, miss: false, dmg, type: 'dmg', fx: 'slash' }]);
 logCombat(`🗿 ${e.name}${why ? ` (${why})` : ''}: ${r.total}`, 'log-entry player');
 }
-function dwarfOnAllyHit(a, m) {
+function dwarfOnAllyHit(a, m, mixtureMult = 1) {
 const p = state.player;
 if (!a.elemental || !m || m.hp <= 0) return;
 addGreedMark(m, 3, 'mage');
@@ -30630,7 +30897,7 @@ if (a.vein) {
 m._veinTouched = true;
 const other = aoeAlive().find(x => x !== m);
 if (other) {
-const dmg = monsterTagDmg(other, Math.max(1, Math.floor(a.atk * 0.5)), ['physical']);
+const dmg = monsterTagDmg(other, Math.max(1, Math.floor(a.atk * 0.5 * mixtureMult)), ['physical']);
 const dealt = Math.max(0, Math.min(dmg, other.hp - 1));
 other.hp -= dealt;
 other._veinTouched = true;
@@ -31062,6 +31329,7 @@ const btn = document.createElement('button');
 btn.className = 'bxm-btn ' + cls;
 btn.innerHTML = html;
 btn.title = title;
+btn.setAttribute('aria-label', title);
 btn.disabled = !enabled;
 btn.addEventListener('click', fn);
 row.appendChild(btn);
@@ -31078,11 +31346,12 @@ const showReason = id === 'scSummon' && c.blockedBySkill;
 const label = showReason ? `<span class="bxm-nm">${c.why}</span>` : `<span class="bxm-nm">${s.name}</span>${cd}${mp}`;
 const btn = mk('bxm-skill' + (c.ok ? '' : ' bxm-off') + (showReason ? ' bxm-summon-blocked' : ''), `<span class="bxm-ic">${s.icon || '✦'}</span>${label}`,
 c.ok ? s.name : `${s.name}: ${c.why}`, waiting && c.ok, () => manualAct({ type: 'skill', id }));
-if (showReason) btn.setAttribute('aria-label', btn.title);
+if (!showReason && cost) btn.setAttribute('aria-label', btn.title + ', мана ' + cost);
 });
 mk('bxm-guard', '<span class="bxm-ic">🛡</span><span class="bxm-nm">Защита</span>', `Пропустить ход: −${GUARD_DAMAGE_CUT}% урона до следующего хода`, waiting, () => manualAct({ type: 'guard' }));
 const potionLabel = pot.item ? `Зелье ${getPotionThresholdResource(pot.item.id)}` : 'Зелье';
-mk('bxm-potion', `<span class="bxm-ic">🧪</span><span class="bxm-nm">${potionLabel}</span><span class="bxm-mp">×${pot.stock}</span>`,
+const potionIcon = pot.item && SVG[pot.item.icon] || '🧪';
+mk('bxm-potion', `<span class="bxm-ic">${potionIcon}</span><span class="bxm-nm">${potionLabel}</span><span class="bxm-mp">×${pot.stock}</span>`,
 pot.used ? 'Зелье уже выпито в этом бою' : (!pot.item ? 'Зелье не в слоте' : `Выпить «${pot.item.name}» без хода`),
 pot.ok, manualDrinkPotion);
 const hint = document.getElementById('bxm-hint');
@@ -32619,16 +32888,7 @@ renderConsumablesPanel();
 renderSkillSlots();
 renderEffectsPanel();
 syncAutoStopUI();
-const btnAuto = document.getElementById('btn-autobattle');
-if (btnAuto) {
-btnAuto.textContent = `⚔ Автобой: ${state.battle.autoBattle ? 'ВКЛ' : 'ВЫКЛ'}`;
-btnAuto.classList.toggle('active', state.battle.autoBattle);
-}
-const btnRepeat = document.getElementById('btn-repeat');
-if (btnRepeat) {
-btnRepeat.textContent = `🔁 Повторять бой: ${state.battle.repeatBattle ? 'ВКЛ' : 'ВЫКЛ'}`;
-btnRepeat.classList.toggle('active', state.battle.repeatBattle);
-}
+renderBattleSwitches();
 }
 function closeBattle() {
 const p = state.player;
@@ -32636,11 +32896,7 @@ if (state.battle.breakthrough && state.battle.breakthrough.real) { showToast('�
 if (state.battle.breakthrough) breakthroughAbort();
 if (state.battle.repeatBattle) {
 state.battle.repeatBattle = false;
-const btnRepeat = document.getElementById('btn-repeat');
-if (btnRepeat) {
-btnRepeat.textContent = '🔁 Повторять бой: ВЫКЛ';
-btnRepeat.classList.remove('active');
-}
+renderBattleSwitches();
 }
 state.battle.active = false;
 state.battle.monsters = [];
@@ -32659,21 +32915,26 @@ state.battle.waitingTemplate = null;
 updateAutoWaitIndicator();
 saveCurrentSlot();
 }
+function renderBattleSwitches() {
+const update = (id, on) => {
+const btn = document.getElementById(id);
+btn.classList.toggle('active', on);
+btn.setAttribute('aria-pressed', String(on));
+};
+update('btn-autobattle', state.battle.autoBattle);
+update('btn-repeat', state.battle.repeatBattle);
+}
 function toggleAuto() {
 state.battle.autoBattle = !state.battle.autoBattle;
 if (state.battle.autoBattle) { state.battle.manualWait = null; state.battle.manualTarget = null; }
 if (typeof renderManualPanel === 'function') renderManualPanel(true);
-const btn = document.getElementById('btn-autobattle');
-btn.textContent = `⚔ Автобой: ${state.battle.autoBattle ? 'ВКЛ' : 'ВЫКЛ'}`;
-btn.classList.toggle('active', state.battle.autoBattle);
+renderBattleSwitches();
 updateBattleUI();
 }
 function toggleRepeat() {
 state.battle.repeatBattle = !state.battle.repeatBattle;
 state.player.repeatPref = state.battle.repeatBattle;
-const btn = document.getElementById('btn-repeat');
-btn.textContent = `🔁 Повторять бой: ${state.battle.repeatBattle ? 'ВКЛ' : 'ВЫКЛ'}`;
-btn.classList.toggle('active', state.battle.repeatBattle);
+renderBattleSwitches();
 }
 
 ;
@@ -33013,18 +33274,21 @@ const stock = p.inventory
 const enabled = state.battle.consumables.healPotion.enabled;
 const hasItems = stock > 0;
 const inSlot = !!p.potionSlot;
-const el = document.createElement('div');
+const el = document.createElement('button');
+el.type = 'button';
 let cls = 'consumable-toggle';
 if (enabled && hasItems && inSlot) cls += ' on';
 if (!hasItems) cls += ' no-items';
 if (!inSlot) cls += ' not-in-slot';
 el.className = cls;
-let stateText = '';
-if (!inSlot) stateText = '— (нет в слоте)';
-else if (!hasItems) stateText = '—';
-else stateText = enabled ? 'ВКЛ' : 'ВЫКЛ';
-const label = inSlot ? `Зелье ${getPotionThresholdResource(p.potionSlot)}` : 'Зелье';
-el.innerHTML = `<span class="ct-icon">🧪</span>${label}: ${stateText}<span class="ct-count">×${stock}</span>`;
+const item = SHOP_ITEMS.find(i => i.id === p.potionSlot);
+const label = inSlot ? 'Зелье ' + getPotionThresholdResource(p.potionSlot) : 'Зелье';
+const status = !inSlot ? 'Нет в слоте' : !hasItems ? 'Нет в сумке' :
+enabled ? 'Авто ' + (p.potionThreshold || 40) + '%' : 'Выкл';
+el.disabled = !hasItems || !inSlot;
+el.setAttribute('aria-pressed', String(enabled && !el.disabled));
+el.innerHTML = `<span class="ct-icon">${item && SVG[item.icon] || '🧪'}</span>
+    <span>${label} ×${stock}<span class="ct-state">${status}</span></span>`;
 if (hasItems && inSlot) {
 el.onclick = () => toggleConsumable('healPotion');
 }
@@ -34261,6 +34525,7 @@ const loc = state.battle.breakthrough ? 'outskirts' : ((state.player && state.pl
 if (BX.bgLoc === loc) return;
 BX.bgLoc = loc;
 st.dataset.loc = loc;
+setText(document.getElementById('bx-place'), LOCATION_NAMES[loc] || 'Бой');
 const bg = document.getElementById('bx-bg');
 if (bg) bg.style.backgroundImage = `url('${BX_LOCATION_BG[loc] || BX_LOCATION_BG.field}')`;
 }
@@ -34456,6 +34721,8 @@ if (group.length && group !== BX.groupRef) bxBuildEnemies(group);
 if (group.length) bxSyncPack(group);
 else if (BX.lurkers && BX.lurkers.length) { BX.lurkers.forEach(l => l.remove()); BX.lurkers = []; }
 const cur = (typeof getCurrentMonster === 'function') ? getCurrentMonster() : null;
+const targetName = cur ? (cur.form ? cur.name + ' · ' + cur.form.name : cur.name) : '';
+setText(document.getElementById('bx-target-name'), cur ? targetName + ' · ' + cur.level + ' ур.' : '');
 BX.cards.forEach((c, m) => {
 if (m.form && c.form !== m.form) {
 c.form = m.form;
@@ -35014,12 +35281,26 @@ try { bxSync(); } catch (e) { console.warn('[battle-fx]', e); }
 return r;
 };
 })();
+function bxScrollLogs() {
+logScrollSoon(document.getElementById('battle-log-combat'));
+logScrollSoon(document.getElementById('battle-log-loot'));
+}
+document.querySelectorAll('.bx-sections button').forEach(button => {
+button.addEventListener('click', () => {
+const open = button.getAttribute('aria-expanded') !== 'true';
+button.setAttribute('aria-expanded', String(open));
+const ids = button.getAttribute('aria-controls').split(' ');
+ids.forEach(id => { document.getElementById(id).hidden = !open; });
+if (ids.includes('bx-combat-column') && open) bxScrollLogs();
+});
+});
 function toggleBattleLogSize() {
-const w = document.getElementById('bx-logs');
-if (!w) return;
-w.classList.toggle('bx-open');
+const open = document.getElementById('bx-logs').classList.toggle('bx-open');
 const btn = document.getElementById('bx-log-toggle');
-if (btn) btn.title = w.classList.contains('bx-open') ? 'Свернуть журнал' : 'Развернуть журнал';
+btn.textContent = open ? 'Уменьшить ⤡' : 'Развернуть ⤢';
+btn.setAttribute('aria-pressed', String(open));
+bxScrollLogs();
+if (open) document.getElementById('bx-logs').scrollIntoView({ block: 'nearest' });
 }
 function toggleAutoStopPanel(forceOpen) {
 const panel = document.getElementById('auto-stop-panel');
@@ -35027,7 +35308,11 @@ const btn = document.getElementById('btn-autostop-toggle');
 if (!panel) return;
 const open = (typeof forceOpen === 'boolean') ? forceOpen : !panel.classList.contains('bx-open');
 panel.classList.toggle('bx-open', open);
-if (btn) btn.classList.toggle('active', open);
+if (btn) {
+btn.classList.toggle('active', open);
+btn.setAttribute('aria-expanded', String(open));
+}
+if (open && panel.offsetHeight) panel.scrollIntoView({ block: 'nearest' });
 try { localStorage.setItem('l2browser_autostop_open', open ? '1' : '0'); } catch (e) {}
 }
 (function () {
@@ -35164,6 +35449,12 @@ function bsessUpdateBag() {
 const cnt = document.getElementById('bx-loot-count');
 if (cnt) cnt.textContent = '🎒 ' + bsessItemCount();
 }
+function bsessSetOpen(open) {
+BSESS.panelOpen = open;
+const btn = document.querySelector('#bx-loot-column .bx-bag-btn');
+btn.setAttribute('aria-expanded', String(open));
+btn.querySelector('.bx-bag-action').textContent = open ? 'Закрыть ×' : 'Открыть ›';
+}
 function toggleSessionPanel() {
 if (BSESS.panelOpen) closeSessionPanel();
 else openSessionPanel();
@@ -35172,7 +35463,7 @@ function openSessionPanel() {
 const el = document.getElementById('bx-session');
 if (!el) return;
 if (typeof hideTooltip === 'function') hideTooltip();
-BSESS.panelOpen = true;
+bsessSetOpen(true);
 el.style.display = 'flex';
 document.getElementById('bx-loot-column')?.classList.add('bx-bag-open');
 renderSessionPanel();
@@ -35245,7 +35536,7 @@ window.addEventListener('resize', () => { if (BSESS.panelOpen) bsessApplyPanelPo
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bsessInitPanelDrag);
 else bsessInitPanelDrag();
 function closeSessionPanel() {
-BSESS.panelOpen = false;
+bsessSetOpen(false);
 const el = document.getElementById('bx-session');
 if (el) el.style.display = 'none';
 document.getElementById('bx-loot-column')?.classList.remove('bx-bag-open');
@@ -36371,12 +36662,28 @@ expOverlay(`
     <div class="exp-note">Пока герой в пути, можно играть другим персонажем. ${lore ? 'Если вернуться раньше, рассказ не откроется.' : 'При досрочном возвращении награда меньше.'}</div>
     <div class="exp-actions">
       <button type="button" class="exp-btn" onclick="expToCharacterSelect()">К выбору героя</button>
-      <button type="button" class="exp-btn" onclick="expResolve(true)">${lore ? 'Вернуться досрочно' : 'Не ждать'}</button>
+      <button type="button" class="exp-btn" onclick="${lore ? 'expResolve(true)' : 'expConfirmInterrupt()'}">${lore ? 'Вернуться досрочно' : 'Прервать экспедицию'}</button>
     </div>
   `, 'exp-away');
 clearInterval(__expAwayTimer);
 __expAwayTimer = setInterval(expTickAway, 1000);
 expTickAway();
+}
+function expConfirmInterrupt() {
+if (__expResolving || !state.player.expedition) return;
+expOverlay(`
+    <div class="exp-head">⚠️ Прервать экспедицию?</div>
+    <p>Герой немедленно вернётся в город.</p>
+    <ul style="padding-left: 1.3em; margin-top: 10px; line-height: 1.5">
+      <li>Вы получите награду только за пройденную часть экспедиции.</li>
+      <li>Бонус за полное прохождение будет потерян.</li>
+      <li>Продолжить эту экспедицию будет невозможно.</li>
+    </ul>
+    <div class="exp-actions">
+      <button type="button" class="exp-btn exp-btn-main" onclick="if (!__expResolving) expShowAway()">Продолжить экспедицию</button>
+      <button type="button" class="exp-btn" onclick="expResolve(true)">Прервать</button>
+    </div>
+  `, 'exp-away');
 }
 function expTickAway() {
 const exp = state.player.expedition;
@@ -38001,7 +38308,7 @@ cont.innerHTML = '';
 if (!document.getElementById('font-preview-link')) {
 const l = document.createElement('link');
 l.id = 'font-preview-link'; l.rel = 'stylesheet';
-l.href = 'https://fonts.googleapis.com/css2?' + Object.values(TEXT_FONTS).map(f => 'family=' + f.css).join('&') + '&display=swap';
+l.href = 'https://fonts.googleapis.com/css2?' + Object.values(TEXT_FONTS).filter(f => f.css).map(f => 'family=' + f.css).join('&') + '&display=swap';
 document.head.appendChild(l);
 }
 const current = getSavedTextFont();
@@ -38218,6 +38525,7 @@ d.open = phone ? d.dataset.phone !== 'closed' : true;
 }
 window.addEventListener('resize', syncCharGroups);
 function updateCharacterPanel() {
+renderInventoryHero();
 const p = state.player;
 const has = !!p.classId;
 syncCharGroups();

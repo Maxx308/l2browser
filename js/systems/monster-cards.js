@@ -443,6 +443,51 @@ const MONSTER_TITLE_ICONS = {
 // Пороги, на которых о твари открывается новое (KILL_THRESHOLDS): атака, добыча, Оболы, титул.
 const KILL_REVEAL_STEPS = [KILL_THRESHOLDS.atk, KILL_THRESHOLDS.drop, KILL_THRESHOLDS.gold, KILL_THRESHOLDS.title, HUNT_REWARD_KILLS];
 
+const HUNT_STEP_NAMES = ['Атака и физ. защита', 'Шансы добычи и маг. защита', 'Оболы и уворот', 'Титул «Охотник»', 'Награда за охоту'];
+const huntStudyHistory = new WeakMap();
+
+function openHuntStudy(template, variantId, kills) {
+  const dialog = document.createElement('dialog');
+  dialog.className = 'hunt-study-dialog';
+  dialog.setAttribute('aria-label', 'Этапы изучения');
+  const next = KILL_REVEAL_STEPS.find(goal => kills < goal);
+  dialog.innerHTML = `<h3>${template.name} · ${HUNT_TAB_NAMES[variantId]}</h3>
+    <p>Побед — ${kills.toLocaleString('ru-RU')}</p>
+    <ol>${KILL_REVEAL_STEPS.map((goal, i) => `<li class="${kills >= goal ? 'done' : goal === next ? 'current' : ''}">
+      <b>${goal.toLocaleString('ru-RU')}</b>${HUNT_STEP_NAMES[i]}</li>`).join('')}</ol>
+    <p>${next ? 'Осталось побед до следующего этапа — ' + (next - kills).toLocaleString('ru-RU') : 'Все этапы пройдены'}</p>
+    <button class="btn" type="button">Закрыть</button>`;
+  dialog.querySelector('button').onclick = () => dialog.close();
+  dialog.onkeydown = e => { if (e.key === 'Escape') e.stopPropagation(); };
+  dialog.onclose = () => dialog.remove();
+  document.body.appendChild(dialog);
+  dialog.showModal();
+}
+
+// Карточки пересоздаются после боя. Сравниваем только один подтип одного героя.
+function bindHuntStudy(card, template, variantId, kills, goal) {
+  const button = card.querySelector('.hunt-study');
+  button.onclick = e => {
+    e.stopPropagation();
+    openHuntStudy(template, variantId, kills);
+  };
+  const player = state.player;
+  if (!huntStudyHistory.has(player)) huntStudyHistory.set(player, new Map());
+  const history = huntStudyHistory.get(player);
+  const key = killKey(template.id, variantId);
+  const before = history.get(key);
+  history.set(key, kills);
+  if (before == null || kills <= before || before >= HUNT_REWARD_KILLS) return;
+  const crossed = KILL_REVEAL_STEPS.some(n => before < n && n <= kills);
+  button.classList.toggle('hunt-revealed', crossed);
+  button.style.setProperty('--study-from', (crossed ? 0 : before / goal * 100) + '%');
+  button.classList.add('hunt-advanced');
+  button.addEventListener('animationend', e => {
+    if (e.animationName === 'huntFill') button.classList.remove('hunt-advanced');
+    if (e.animationName === 'huntLight') button.classList.remove('hunt-revealed');
+  });
+}
+
 // ---------- КАРТОЧКА МОНСТРА ----------
 function buildMonsterCard(template, variantId, fromMine = false, { preview = false, highlightDrop } = {}) {
   const monster = buildMonsterInstance(template, variantId);
@@ -456,7 +501,6 @@ function buildMonsterCard(template, variantId, fromMine = false, { preview = fal
   if (!preview) card.onclick = () => selectMonster(template, variantId, fromMine);
 
   const kills = getMonsterKills(template.id, variantId);
-  const unlockedHp    = isStatUnlocked(template.id, variantId, 'hp');
   const unlockedAtk   = isStatUnlocked(template.id, variantId, 'atk');
   const unlockedDrop  = isStatUnlocked(template.id, variantId, 'drop');
   const unlockedGold  = isStatUnlocked(template.id, variantId, 'gold');
@@ -508,47 +552,47 @@ function buildMonsterCard(template, variantId, fromMine = false, { preview = fal
   const titleDef = MONSTER_TITLE_ICONS[getMonsterTitle(template.id, variantId)];
   // v0.36.4: нажатие на значок — окно титула (на телефоне подсказок нет)
   const titleIcon = titleDef ? `<img src="img/tags/${titleDef.img}.webp" alt="${titleDef.name}">` : '';
-  const titleHtml = !titleDef ? '' : preview
-    ? `<span class="monster-hunter ${titleDef.css}" title="${titleDef.name}">${titleIcon}</span>`
-    : `<button type="button" class="monster-hunter ${titleDef.css}" title="${titleDef.name} — нажмите, что это даёт" data-title-info>${titleIcon}</button>`;
+  const titleHtml = titleDef ? `<span class="monster-hunter ${titleDef.css}" title="${titleDef.name}">${titleIcon}</span>` : '';
 
-  // ---- Счётчик: череп и «убито / до следующего открытия» ----
   const nextGoal = KILL_REVEAL_STEPS.find(n => kills < n);
-  const killsText = nextGoal ? `${kills}/${nextGoal}` : `${kills}`;
-  // Строка под именем — только если есть что показать: подтип и «их время».
+  const killsText = kills.toLocaleString('ru-RU') + (nextGoal ? ' / ' + nextGoal.toLocaleString('ru-RU') : '');
   const metaHtml = (variant.name ? `<span class="monster-variant-word">${variant.name}</span>` : '') +
     (typeof primeTimeLineHtml === 'function' ? primeTimeLineHtml(template) : '');
-  // v0.36.4: на пути к «Охотнику» рядом со счётом — бледная корона, по нажатию — окно титула
-  const toTitle = !preview && nextGoal === KILL_THRESHOLDS.title;
-  const toReward = !preview && nextGoal === HUNT_REWARD_KILLS;
-  const killsHint = toTitle ? `До титула «Охотник» — ${KILL_THRESHOLDS.title} убийств`
-    : toReward ? 'До награды за охоту — 10 000 убийств' : 'Убито. Следующая цифра — порог награды';
-  const killsHtml = `<div class="monster-kills${toTitle || toReward ? ' to-title' : ''}"${toTitle || toReward ? ' data-title-info' : ''} title="${killsHint}"><img class="kills-ico" src="img/tags/kills.webp" alt=""><span>${killsText}</span>${toTitle ? '<img class="kills-title-ico" src="img/tags/hunter.webp" alt="">' : ''}</div>`;
-
-  const showTitleButton = !preview && huntDropMult > 1 && monster.drops.length > 0;
-  const footerHtml = showTitleButton ? `
-    <div class="monster-title-footer">
-      <button type="button" class="monster-title-button" data-title-info>
-        <span class="monster-title-art"><img class="monster-title-portrait" src="${monster.art}" alt="">${titleIcon}</span>
-        <span class="monster-title-label">Титулы</span>
-      </button>
-      ${killsHtml}
-    </div>` : `${titleHtml}${killsHtml}`;
-
   const rewardArt = huntRewardPortrait(template.id, variantId);
   const rewardData = rewardArt ? ` data-hunt-reward-art="${rewardArt}" data-hunt-reward-id="${template.id}" data-hunt-reward-variant="${variantId}"` : '';
-  card.innerHTML = `
-    <div class="monster-portrait-img" style="background-image:url('${rewardArt || monster.art}')"${rewardData}>${packBadgeHtml(template)}${monsterTagsHtml(monster)}</div>
-    <div class="monster-head">
-      <span class="monster-lvl" title="Уровень ${monster.level}">${monster.level}</span>
-      <div class="monster-name">${template.name}</div>
-    </div>
+  const portrait = `<div class="monster-portrait-img" style="background-image:url('${rewardArt || monster.art}')"${rewardData}>${packBadgeHtml(template)}${monsterTagsHtml(monster)}</div>`;
+  if (preview) {
+    card.innerHTML = `${portrait}
+      <div class="monster-head"><span class="monster-lvl" title="Уровень ${monster.level}">${monster.level}</span>
+      <div class="monster-name">${template.name}</div></div>
+      ${metaHtml ? `<div class="monster-meta">${metaHtml}</div>` : ''}
+      ${monsterKitLineHtml(monster)}${statsHtml}<div class="drop-list">${dropRows}</div>
+      ${titleHtml}<div class="monster-kills"><img class="kills-ico" src="img/tags/kills.webp" alt="">${killsText}</div>`;
+    return card;
+  }
+
+  card.classList.add('hunt-a1');
+  const goal = nextGoal || HUNT_REWARD_KILLS;
+  const caption = nextGoal ? 'Далее · ' + HUNT_STEP_NAMES[KILL_REVEAL_STEPS.indexOf(nextGoal)] : 'Все этапы пройдены';
+  const showTitle = titleDef || huntDropMult > 1 || goal >= KILL_THRESHOLDS.title;
+  const badge = showTitle ? `<button type="button" class="monster-hunter ${titleDef?.css || 'pending'}"
+    data-title-info title="${titleDef?.name || 'Титулы охотника'}">${titleIcon || '<img src="img/tags/hunter.webp" alt="Титулы охотника">'}</button>` : '';
+  card.innerHTML = `${portrait}
+    <div class="monster-head"><span class="monster-lvl" title="Уровень ${monster.level}">${monster.level}</span>
+      <div class="monster-name">${template.name}</div></div>
     ${metaHtml ? `<div class="monster-meta">${metaHtml}</div>` : ''}
     ${monsterKitLineHtml(monster)}
     ${statsHtml}
     <div class="drop-list">${dropRows}</div>
-    ${footerHtml}
-  `;
+    <div class="hunt-footer">
+      ${badge}
+      <button class="hunt-study" type="button" aria-haspopup="dialog" title="${caption}">
+        <span class="hunt-meter"><i style="width:${Math.min(100, kills / goal * 100)}%"></i></span>
+        <img class="kills-ico" src="img/tags/kills.webp" alt="Изучение">
+        <span>${killsText}</span>
+      </button>
+    </div>`;
+  bindHuntStudy(card, template, variantId, kills, goal);
   card.querySelectorAll('[data-title-info]').forEach(el => {
     el.onclick = (e) => { e.stopPropagation(); openTitleInfo(template.id, variantId); };
   });

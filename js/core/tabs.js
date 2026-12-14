@@ -28,6 +28,7 @@
 // ========================================================
 
 function switchTab(tab) {
+  if (tab !== 'inventory' && document.getElementById('inv-theme')?.open) document.getElementById('inv-theme-cancel').click();
   if (tab !== 'inventory' && document.getElementById('equip-compare')?.open) closeEquipmentComparison();
   // Скрываем тултип — при переключении вкладки он не нужен.
   if (typeof hideTooltip === 'function') hideTooltip();
@@ -43,9 +44,12 @@ function switchTab(tab) {
 
   if (tab === 'character') updateCharacterPanel();
   if (tab === 'inventory') {
+    resetInventorySearch();
+    renderInventoryHero();
+    window.scrollTo(0, 0);
+    state.currentInventoryPage = 0;
     renderInventory();
     renderEquipSlots();
-    updateInventoryFooter();
     if (typeof renderSkillLoadout === 'function') renderSkillLoadout();
   }
   if (tab === 'map') updateMapUI();

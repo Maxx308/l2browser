@@ -928,6 +928,7 @@ button.monster-hunter:hover { transform: scale(1.12); }
    с запасом (шапка, полоса душ, ряд, подсказка, вкладки): пока окно ниже, отступа нет и прокрутка не появляется. */
 @media (min-width: 1000px) {
   #hunt-view { padding-top: max(0px, calc((100vh - 830 * var(--u)) * 0.7)); }
+  .bag-chapter-actions:not([hidden]) ~ #hunt-view { padding-top: 0; }
 }
 /* Узкий ноутбук, планшет лёжа: пять карточек в ряд — имя и закладки чуть мельче. */
 @media (min-width: 1000px) and (max-width: 1250px) {
@@ -1224,4 +1225,118 @@ button.monster-hunter:hover { transform: scale(1.12); }
 }
 @media (prefers-reduced-motion: reduce) {
   .hunt-stage { transition: none !important; }
+}
+
+/* Классическая охота. Размеры текста локальны для карточек. */
+@media (min-width:1000px) {
+  .app:has(#panel-hunt.active .slot-grid) { max-width:100% }
+  #hunt-view:where(:has(.slot-grid)) { padding-top:max(0px, calc((100vh - 920 * var(--u)) * .5)) }
+}
+.slot-cards .hunt-a1 {
+  --fs-tiny:calc(11 * var(--u));
+  --fs-small:calc(12.5 * var(--u));
+  --fs-base:calc(13.5 * var(--u));
+  padding-bottom:calc(5 * var(--u));
+}
+.hunt-a1 .monster-portrait-img {
+  container-type:inline-size;
+  background-position:var(--portrait-x,50%) var(--portrait-y,18%);
+}
+.hunt-a1 .monster-tags { inset:6px 6px 6px auto; gap:3px; align-items:flex-end }
+.hunt-a1 .monster-tag { height:auto; width:auto; aspect-ratio:1; flex:0 1 clamp(18px,8cqw,28px); min-height:0 }
+.hunt-a1 .monster-tag img { filter:none }
+.hunt-a1 .monster-head .monster-name { font-size:calc(17 * var(--u)); white-space:normal; overflow-wrap:anywhere }
+.hunt-a1 .monster-kit { margin:3px 0; font-size:var(--fs-small); line-height:1.28; color:#bfb5a7; text-align:center; text-wrap:balance }
+.hunt-a1 .monster-meta { flex-wrap:wrap }
+.hunt-a1 .monster-stats { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); margin:6px 0; font-size:var(--fs-base) }
+.hunt-a1 .drop-list { font-size:var(--fs-small); line-height:1.48; align-self:start }
+.hunt-a1 .drop-list .row { overflow-wrap:anywhere }
+.hunt-a1 .drop-list .chance { flex:none }
+.hunt-footer { display:flex; align-items:center; gap:7px; margin-top:5px; align-self:end }
+.hunt-footer .monster-hunter { position:static; flex:none }
+.hunt-footer .pending { filter:grayscale(1); opacity:.65 }
+.hunt-footer .hunt-study {
+  display:flex; align-items:center; gap:5px; flex:1; min-width:0; padding:5px 0;
+  background:none; border:none; color:#bdb29f; cursor:pointer; font-size:var(--fs-tiny); white-space:nowrap;
+}
+.hunt-footer .hunt-meter { flex:1; min-width:12px; margin:0 3px 0 0 }
+.hunt-footer .kills-ico { width:13px; height:13px }
+.hunt-meter { display:block; height:4px; background:#473824; margin:6px 0; border-radius:4px }
+.hunt-meter i {
+  position:relative; display:block; height:100%; border-radius:inherit; overflow:hidden;
+  background:linear-gradient(90deg,#ac722c,#ffda85); box-shadow:0 0 7px #c4833f;
+}
+.hunt-study:hover .hunt-meter, .hunt-study:focus-visible .hunt-meter { box-shadow:0 0 8px #f4bc62aa }
+@media (prefers-reduced-motion:no-preference) {
+  .slot-front .hunt-meter i::after {
+    content:""; position:absolute; inset:0; background:linear-gradient(105deg,transparent 30%,#fff5cd 50%,transparent 70%);
+    animation:huntSheen 5s ease-in-out infinite;
+  }
+  .slot-front .hunt-advanced .hunt-meter i { animation:huntFill .85s ease-out }
+  .slot-front .hunt-revealed .hunt-meter { animation:huntLight 1.6s ease-out }
+  @keyframes huntSheen { 0%,20% { transform:translateX(-100%) } 85%,100% { transform:translateX(100%) } }
+  @keyframes huntFill { from { width:var(--study-from) } }
+  @keyframes huntLight { 35% { box-shadow:0 0 12px 3px #ffd27b99; background:#ffd88c } }
+}
+.hunt-study-dialog {
+  width:min(390px,94vw); max-height:90dvh; overflow:auto; margin:auto; padding:20px;
+  background:linear-gradient(140deg,#221b15,#0e0d0e); color:#e7d8bd;
+  border:1px solid #967343; border-radius:10px; box-shadow:0 16px 70px black;
+  font:400 var(--fs-base)/1.5 'Segoe UI',sans-serif;
+}
+.hunt-study-dialog::backdrop { background:#050505ce }
+.hunt-study-dialog h3 { font:normal var(--fs-h1) Georgia,serif; color:#ffdda0 }
+.hunt-study-dialog ol { list-style:none; padding:0; margin:14px 0 }
+.hunt-study-dialog li { display:flex; align-items:center; gap:9px; color:#b5aba1; padding:10px 0 }
+.hunt-study-dialog li::before { content:'◇'; color:#b99761 }
+.hunt-study-dialog .done::before { content:'◆' }
+.hunt-study-dialog .current { color:#ffe2a6; background:#edbd6714 }
+.hunt-study-dialog .current::before { text-shadow:0 0 6px gold }
+.hunt-study-dialog b { min-width:48px }
+.hunt-study-dialog button { width:100%; margin-top:14px }
+@media (min-width:1000px) and (max-width:1250px) {
+  .hunt-a1 .drop-list, .hunt-a1 .monster-kit { font-size:var(--fs-tiny) }
+  .hunt-a1 .drop-list .row { gap:3px }
+}
+
+/* Фокус портрета А1. Эту же позицию читает анимация наградного портрета. */
+.hunt-a1:is([data-id="bandit"],[data-id="goblin"],[data-id="undeadMilitia"],[data-id="ghoul"],
+  [data-id="weeper"],[data-id="boneColossus"],[data-id="boneHound"],[data-id="deathKnight"],
+  [data-id="lich"],[data-id="shapeshifter"]) { --portrait-y:0% }
+.hunt-a1[data-id="boneHound"] { --portrait-x:12% }
+.hunt-a1:is([data-id="sinewWeaver"],[data-id="shapeshifter"]) { --portrait-x:22% }
+.hunt-a1:is([data-id="silkworm"],[data-id="wolf"],[data-id="kobold"]) { --portrait-x:25% }
+.hunt-a1:is([data-id="deathKnight"],[data-id="weeper"]) { --portrait-x:28% }
+.hunt-a1:is([data-id="ghoul"],[data-id="undeadMilitia"]) { --portrait-x:30% }
+
+/* Соседние карточки делят семь строк содержимого и одну строку закладок.
+   Необязательные строки занимают место только при наличии хотя бы у одной твари. */
+@supports (grid-template-rows:subgrid) {
+  @media (max-width:999px) {
+    .monsters-grid.slot-grid {
+      display:grid; grid-template-columns:none; grid-auto-columns:var(--slot-w);
+      grid-template-rows:repeat(8,auto); grid-auto-flow:column;
+    }
+  }
+  .monsters-grid.slot-grid { row-gap:0 }
+  .slot-grid .monster-slot, .slot-grid .slot-cards, .slot-grid .hunt-a1 {
+    display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:subgrid; row-gap:0;
+  }
+  .slot-grid .monster-slot { grid-row:span 8 }
+  .slot-grid .slot-cards, .slot-grid .slot-cards > .hunt-a1 { grid-row:1 / 8 }
+  @media (min-width:1000px) {
+    .hunt-tiles .hunt-stage { row-gap:0 }
+    .hunt-tiles .monster-slot, .hunt-tiles .slot-cards, .hunt-tiles .hunt-a1 {
+      display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:subgrid; row-gap:0;
+    }
+    .hunt-tiles .monster-slot { grid-row:span 8; margin-bottom:8px }
+    .hunt-tiles .slot-cards, .hunt-tiles .slot-cards > .hunt-a1 { grid-row:1 / 8 }
+  }
+  .hunt-a1 .monster-portrait-img { grid-row:1 }
+  .hunt-a1 .monster-head { grid-row:2 }
+  .hunt-a1 .monster-meta { grid-row:3 }
+  .hunt-a1 .monster-kit { grid-row:4 }
+  .hunt-a1 .monster-stats { grid-row:5 }
+  .hunt-a1 .drop-list { grid-row:6 }
+  .hunt-a1 .hunt-footer { grid-row:7 }
 }

@@ -2392,7 +2392,7 @@ function druidSpiritStrike(m, mult, why) {
   const sp = druidSpirit();
   if (!sp || !m || m.hp <= 0) return 0;
   const raw = sp.atk * mult;
-  const dmg = monsterTagDmg(m, Math.max(1, Math.floor(raw - (m.pDef || 0) * ALLY_PDEF_FACTOR)), ['physical']);
+  const dmg = allyStrikeDamage(m, raw, takeAllyMixtureMult(), ['physical']);
   if (sp.atbCut) cutMonstersATB(sp.atbCut / 100);
   const r = aoeApply([{ m, miss: false, dmg, type: 'dmg', fx: 'slash' }]);
   logCombat(`🐾 ${sp.name}${why ? ` (${why})` : ''}: ${r.total}`, 'log-entry player', r.kills ? 'добыча!' : '');
@@ -3083,14 +3083,14 @@ function spiderLay(why) {
 }
 function spiderBite(s, m, why) {
   if (!s || !m || m.hp <= 0) return;
-  const dmg = monsterTagDmg(m, Math.max(1, Math.floor(s.atk - (m.pDef || 0) * ALLY_PDEF_FACTOR)), ['physical', 'poison']);
+  const dmg = allyStrikeDamage(m, s.atk, takeAllyMixtureMult(), ['physical', 'poison']);
   const r = aoeApply([{ m, miss: false, dmg, type: 'dmg', fx: 'slash' }]);
   subclassOnAllyHit(s, m);
   logCombat(`🕷 ${s.name}${why ? ` (${why})` : ''}: ${r.total}`, 'log-entry player');
 }
 // Удар союзника (из alliesAct): паутина и яд пауков.
-function subclassOnAllyHit(a, m) {
-  if (scIsDwarf()) { dwarfOnAllyHit(a, m); return; }
+function subclassOnAllyHit(a, m, mixtureMult = 1) {
+  if (scIsDwarf()) { dwarfOnAllyHit(a, m, mixtureMult); return; }
   const p = state.player;
   if (!a.spider || !m || m.hp <= 0) return;
   const silk = scSkillData('slSilk');
@@ -3538,13 +3538,14 @@ function stonecallerSummon(data, why) {
 }
 function stonecallerStrike(e, m, mult, why) {
   if (!e || !m || m.hp <= 0) return;
-  const dmg = monsterTagDmg(m, Math.max(1, Math.floor(e.atk * mult - (m.pDef || 0) * ALLY_PDEF_FACTOR)), ['physical']);
-  dwarfOnAllyHit(e, m);
+  const mixtureMult = takeAllyMixtureMult();
+  const dmg = allyStrikeDamage(m, e.atk * mult, mixtureMult, ['physical']);
+  dwarfOnAllyHit(e, m, mixtureMult);
   const r = aoeApply([{ m, miss: false, dmg, type: 'dmg', fx: 'slash' }]);
   logCombat(`🗿 ${e.name}${why ? ` (${why})` : ''}: ${r.total}`, 'log-entry player');
 }
 // Удар элементаля: метки Жадности, поджог, кристаллы жилы.
-function dwarfOnAllyHit(a, m) {
+function dwarfOnAllyHit(a, m, mixtureMult = 1) {
   const p = state.player;
   if (!a.elemental || !m || m.hp <= 0) return;
   addGreedMark(m, 3, 'mage');
@@ -3553,7 +3554,7 @@ function dwarfOnAllyHit(a, m) {
     m._veinTouched = true;
     const other = aoeAlive().find(x => x !== m);
     if (other) {
-      const dmg = monsterTagDmg(other, Math.max(1, Math.floor(a.atk * 0.5)), ['physical']);
+      const dmg = monsterTagDmg(other, Math.max(1, Math.floor(a.atk * 0.5 * mixtureMult)), ['physical']);
       const dealt = Math.max(0, Math.min(dmg, other.hp - 1));   // кристалл не добивает вторую цель
       other.hp -= dealt;
       other._veinTouched = true;

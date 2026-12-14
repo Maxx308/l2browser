@@ -111,7 +111,7 @@ function renderTextFontButtons() {
   if (!document.getElementById('font-preview-link')) {
     const l = document.createElement('link');
     l.id = 'font-preview-link'; l.rel = 'stylesheet';
-    l.href = 'https://fonts.googleapis.com/css2?' + Object.values(TEXT_FONTS).map(f => 'family=' + f.css).join('&') + '&display=swap';
+    l.href = 'https://fonts.googleapis.com/css2?' + Object.values(TEXT_FONTS).filter(f => f.css).map(f => 'family=' + f.css).join('&') + '&display=swap';
     document.head.appendChild(l);
   }
   const current = getSavedTextFont();
@@ -383,6 +383,7 @@ function syncCharGroups() {
 window.addEventListener('resize', syncCharGroups);
 
 function updateCharacterPanel() {
+  renderInventoryHero();
   const p = state.player;
   const has = !!p.classId;
   syncCharGroups();

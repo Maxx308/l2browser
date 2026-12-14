@@ -73,9 +73,10 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <script>
-// v0.22: шрифт основного текста — выбирается в Настройках (по умолчанию PT Serif).
+// v0.22: шрифт основного текста — выбирается в Настройках (по умолчанию «Летопись»).
 // Подключаем сразу, до отрисовки, и только выбранный — чтобы не грузить лишнее.
 var TEXT_FONTS = {
+  letopis:  { name: 'Летопись · 110%', stack: "Georgia, 'Times New Roman', serif", weight: 400 },
   ptserif:  { name: 'PT Serif',     css: 'PT+Serif:wght@400;700',              stack: "'PT Serif', Georgia, serif",           weight: 400 },
   classic:  { name: 'Классический', css: 'Cormorant+Garamond:wght@500;600;700', stack: "'Cormorant Garamond', Georgia, serif", weight: 600 },
   alegreya: { name: 'Alegreya',     css: 'Alegreya:wght@400;500;700',           stack: "'Alegreya', Georgia, serif",           weight: 400 },
@@ -83,54 +84,65 @@ var TEXT_FONTS = {
 };
 var TEXT_FONT_STORAGE_KEY = 'l2browser_text_font';
 function applyTextFont(id) {
-  var f = TEXT_FONTS[id] || TEXT_FONTS.ptserif;
-  var href = 'https://fonts.googleapis.com/css2?family=' + f.css + '&display=swap';
+  if (!Object.prototype.hasOwnProperty.call(TEXT_FONTS, id)) id = 'letopis';
+  var f = TEXT_FONTS[id];
+  document.documentElement.dataset.textFont = id;
   var link = document.getElementById('font-text-link');
-  if (!link) { link = document.createElement('link'); link.id = 'font-text-link'; link.rel = 'stylesheet'; document.head.appendChild(link); }
-  if (link.getAttribute('href') !== href) link.setAttribute('href', href);
+  if (f.css) {
+    var href = 'https://fonts.googleapis.com/css2?family=' + f.css + '&display=swap';
+    if (!link) { link = document.createElement('link'); link.id = 'font-text-link'; link.rel = 'stylesheet'; document.head.appendChild(link); }
+    if (link.getAttribute('href') !== href) link.setAttribute('href', href);
+  } else if (link) link.remove();
   document.documentElement.style.setProperty('--font-text', f.stack);
   document.documentElement.style.setProperty('--font-text-weight', f.weight);
 }
-function getSavedTextFont() { try { var v = localStorage.getItem(TEXT_FONT_STORAGE_KEY); return TEXT_FONTS[v] ? v : 'ptserif'; } catch (e) { return 'ptserif'; } }
+function getSavedTextFont() {
+  try {
+    var id = localStorage.getItem(TEXT_FONT_STORAGE_KEY);
+    if (Object.prototype.hasOwnProperty.call(TEXT_FONTS, id)) return id;
+  } catch (e) {}
+  return 'letopis';
+}
 applyTextFont(getSavedTextFont());
 </script>
 
 <!-- v0.36.2: библиотека облака (Supabase, 213 КБ) переехала вниз, к остальным скриптам:
      в шапке она задерживала показ страницы, пока не скачается целиком. -->
 
-<link rel="stylesheet" href="css/base.css?v=0.46">
-<link rel="stylesheet" href="css/effects.css?v=0.46">
-<link rel="stylesheet" href="css/monsters.css?v=0.46">
-<link rel="stylesheet" href="css/city-map.css?v=0.46">
-<link rel="stylesheet" href="css/battle.css?v=0.46">
-<link rel="stylesheet" href="css/debuffs.css?v=0.46">
-<link rel="stylesheet" href="css/battle-autostop.css?v=0.46">
-<link rel="stylesheet" href="css/battle-arena.css?v=0.46">
-<link rel="stylesheet" href="css/underwood-fall.css?v=0.46">
-<link rel="stylesheet" href="css/battle-session.css?v=0.46">
-<link rel="stylesheet" href="css/battle-rest.css?v=0.46">
-<link rel="stylesheet" href="css/inventory.css?v=0.46">
-<link rel="stylesheet" href="css/inventory-equip.css?v=0.46">
-<link rel="stylesheet" href="css/inventory-slots.css?v=0.46">
-<link rel="stylesheet" href="css/windows.css?v=0.46">
-<link rel="stylesheet" href="css/screens.css?v=0.46">
-<link rel="stylesheet" href="css/patches.css?v=0.46">
-<link rel="stylesheet" href="css/settings.css?v=0.46">
-<link rel="stylesheet" href="css/hunt-rewards.css?v=0.46">
-<link rel="stylesheet" href="css/cheat.css?v=0.46">
-<link rel="stylesheet" href="css/overlays.css?v=0.46">
-<link rel="stylesheet" href="css/dialogue.css?v=0.46">
-<link rel="stylesheet" href="css/storage.css?v=0.46">
-<link rel="stylesheet" href="css/refine.css?v=0.46">
-<link rel="stylesheet" href="css/alchemist.css?v=0.46">
-<link rel="stylesheet" href="css/leaderboard.css?v=0.46">
-<link rel="stylesheet" href="css/hero-inspect.css?v=0.46">
-<link rel="stylesheet" href="css/chronicle.css?v=0.46">
-<link rel="stylesheet" href="css/daynight.css?v=0.46">
-<link rel="stylesheet" href="css/expeditions.css?v=0.46">
-<link rel="stylesheet" href="css/subclass.css?v=0.46">
-<link rel="stylesheet" href="css/vip.css?v=0.46">
-<link rel="stylesheet" href="css/tutorial.css?v=0.46">
+<link rel="stylesheet" href="css/base.css?v=0.47">
+<link rel="stylesheet" href="css/effects.css?v=0.47">
+<link rel="stylesheet" href="css/monsters.css?v=0.47">
+<link rel="stylesheet" href="css/city-map.css?v=0.47">
+<link rel="stylesheet" href="css/battle.css?v=0.47">
+<link rel="stylesheet" href="css/debuffs.css?v=0.47">
+<link rel="stylesheet" href="css/battle-autostop.css?v=0.47">
+<link rel="stylesheet" href="css/battle-arena.css?v=0.47">
+<link rel="stylesheet" href="css/underwood-fall.css?v=0.47">
+<link rel="stylesheet" href="css/battle-session.css?v=0.47">
+<link rel="stylesheet" href="css/battle-rest.css?v=0.47">
+<link rel="stylesheet" href="css/battle-layout.css?v=0.47">
+<link rel="stylesheet" href="css/inventory.css?v=0.47">
+<link rel="stylesheet" href="css/inventory-equip.css?v=0.47">
+<link rel="stylesheet" href="css/inventory-slots.css?v=0.47">
+<link rel="stylesheet" href="css/windows.css?v=0.47">
+<link rel="stylesheet" href="css/screens.css?v=0.47">
+<link rel="stylesheet" href="css/patches.css?v=0.47">
+<link rel="stylesheet" href="css/settings.css?v=0.47">
+<link rel="stylesheet" href="css/hunt-rewards.css?v=0.47">
+<link rel="stylesheet" href="css/cheat.css?v=0.47">
+<link rel="stylesheet" href="css/overlays.css?v=0.47">
+<link rel="stylesheet" href="css/dialogue.css?v=0.47">
+<link rel="stylesheet" href="css/storage.css?v=0.47">
+<link rel="stylesheet" href="css/refine.css?v=0.47">
+<link rel="stylesheet" href="css/alchemist.css?v=0.47">
+<link rel="stylesheet" href="css/leaderboard.css?v=0.47">
+<link rel="stylesheet" href="css/hero-inspect.css?v=0.47">
+<link rel="stylesheet" href="css/chronicle.css?v=0.47">
+<link rel="stylesheet" href="css/daynight.css?v=0.47">
+<link rel="stylesheet" href="css/expeditions.css?v=0.47">
+<link rel="stylesheet" href="css/subclass.css?v=0.47">
+<link rel="stylesheet" href="css/vip.css?v=0.47">
+<link rel="stylesheet" href="css/tutorial.css?v=0.47">
 </head>
 <body>
 
@@ -443,143 +455,126 @@ applyTextFont(getSavedTextFont());
   </div>
 
   <div class="panel" id="panel-inventory">
-    <div class="panel-title">ИНВЕНТАРЬ</div>
+    <dialog id="inv-theme" aria-labelledby="inv-theme-title">
+      <div class="inv-theme-inner">
+        <div class="inv-theme-head">
+          <h2 id="inv-theme-title">Цвет инвентаря</h2>
+          <button type="button" id="inv-theme-close" aria-label="Закрыть без сохранения">×</button>
+        </div>
+        <div class="inv-theme-options" role="group" aria-label="Готовые цвета"></div>
+        <label class="inv-theme-custom">
+          <input type="color" id="inv-theme-color" aria-label="Свой цвет">
+          <span>Свой цвет</span>
+          <output for="inv-theme-color"></output>
+        </label>
+        <div class="inv-theme-actions">
+          <button type="button" id="inv-theme-default">По умолчанию</button>
+          <button type="button" id="inv-theme-cancel">Отмена</button>
+          <button type="button" id="inv-theme-apply">Применить</button>
+        </div>
+      </div>
+    </dialog>
     <div class="inv-container">
-      <div class="equip-panel">
-        <div class="equip-title">ЭКИПИРОВКА</div>
-
-        <div class="equip-grid">
-          <div class="equip-col">
-            <div class="equip-subtitle">УКРАШЕНИЯ</div>
-            <div class="equip-pair">
-              <div class="equip-slot-wrapper">
-                <div class="equip-slot" data-slot="earring1" onmouseenter="showEquipTooltip(event, 'earring1')" onmouseleave="hideTooltip()"></div>
-                <div class="equip-slot-label">СЕР.1</div>
-              </div>
-              <div class="equip-slot-wrapper">
-                <div class="equip-slot" data-slot="earring2" onmouseenter="showEquipTooltip(event, 'earring2')" onmouseleave="hideTooltip()"></div>
-                <div class="equip-slot-label">СЕР.2</div>
-              </div>
-            </div>
-            <div class="equip-pair">
-              <div class="equip-slot-wrapper">
-                <div class="equip-slot" data-slot="ring1" onmouseenter="showEquipTooltip(event, 'ring1')" onmouseleave="hideTooltip()"></div>
-                <div class="equip-slot-label">КОЛ.1</div>
-              </div>
-              <div class="equip-slot-wrapper">
-                <div class="equip-slot" data-slot="ring2" onmouseenter="showEquipTooltip(event, 'ring2')" onmouseleave="hideTooltip()"></div>
-                <div class="equip-slot-label">КОЛ.2</div>
-              </div>
-            </div>
-            <div class="equip-pair">
-              <div class="equip-slot-wrapper">
-                <div class="equip-slot" data-slot="necklace" onmouseenter="showEquipTooltip(event, 'necklace')" onmouseleave="hideTooltip()"></div>
-                <div class="equip-slot-label">ШЕЯ</div>
-              </div>
+      <section class="inv-gear" aria-label="Экипировка">
+        <div class="inv-heading">
+          <h2>Экипировка</h2>
+          <button type="button" class="inv-character" onclick="switchTab('character')">Характеристики ›</button>
+        </div>
+        <div class="inv-portrait">
+          <img id="inv-portrait-img" alt="">
+          <div class="inv-column" aria-label="Броня">
+            <button type="button" class="equip-slot" data-slot="helmet" aria-label="Шлем" data-empty="Шлем" onmouseenter="showEquipTooltip(event, 'helmet')" onmouseleave="hideTooltip()"></button>
+            <button type="button" class="equip-slot" data-slot="armorTop" aria-label="Доспех" data-empty="Доспех" onmouseenter="showEquipTooltip(event, 'armorTop')" onmouseleave="hideTooltip()"></button>
+            <button type="button" class="equip-slot" data-slot="gloves" aria-label="Перчатки" data-empty="Перч." onmouseenter="showEquipTooltip(event, 'gloves')" onmouseleave="hideTooltip()"></button>
+            <button type="button" class="equip-slot" data-slot="armorBottom" aria-label="Поножи" data-empty="Низ" onmouseenter="showEquipTooltip(event, 'armorBottom')" onmouseleave="hideTooltip()"></button>
+            <button type="button" class="equip-slot" data-slot="boots" aria-label="Сапоги" data-empty="Сапоги" onmouseenter="showEquipTooltip(event, 'boots')" onmouseleave="hideTooltip()"></button>
+          </div>
+          <div class="inv-center">
+            <div id="inv-hero-name"></div>
+            <div id="inv-hero-class"></div>
+            <div class="inv-hands">
+              <button type="button" class="equip-slot" data-slot="weapon" aria-label="Оружие" data-empty="Оружие" onmouseenter="showEquipTooltip(event, 'weapon')" onmouseleave="hideTooltip()"></button>
+              <button type="button" class="equip-slot" data-slot="bag" aria-label="Сумка" data-empty="Сумка" onmouseenter="onBagSlotEnter(event)" onmouseleave="onBagSlotLeave()"></button>
+              <button type="button" class="equip-slot" data-slot="shield" aria-label="Левая рука" data-empty="Лев. рука" onmouseenter="showEquipTooltip(event, 'shield')" onmouseleave="hideTooltip()"></button>
             </div>
           </div>
-
-          <div class="equip-col">
-            <div class="equip-subtitle">БРОНЯ</div>
-            <div class="equip-pair">
-              <div class="equip-slot-wrapper">
-                <div class="equip-slot" data-slot="helmet" onmouseenter="showEquipTooltip(event, 'helmet')" onmouseleave="hideTooltip()"></div>
-                <div class="equip-slot-label">ШЛЕМ</div>
-              </div>
-              <div class="equip-slot-wrapper">
-                <div class="equip-slot" data-slot="gloves" onmouseenter="showEquipTooltip(event, 'gloves')" onmouseleave="hideTooltip()"></div>
-                <div class="equip-slot-label">ПЕРЧ.</div>
-              </div>
-            </div>
-            <div class="equip-pair">
-              <div class="equip-slot-wrapper">
-                <div class="equip-slot" data-slot="armorTop" onmouseenter="showEquipTooltip(event, 'armorTop')" onmouseleave="hideTooltip()"></div>
-                <div class="equip-slot-label">ВЕРХ</div>
-              </div>
-              <div class="equip-slot-wrapper">
-                <div class="equip-slot" data-slot="armorBottom" onmouseenter="showEquipTooltip(event, 'armorBottom')" onmouseleave="hideTooltip()"></div>
-                <div class="equip-slot-label">НИЗ</div>
-              </div>
-            </div>
-            <div class="equip-pair">
-              <div class="equip-slot-wrapper">
-                <div class="equip-slot" data-slot="boots" onmouseenter="showEquipTooltip(event, 'boots')" onmouseleave="hideTooltip()"></div>
-                <div class="equip-slot-label">БОТ.</div>
-              </div>
-            </div>
-          </div>
-
-          <div class="equip-col">
-            <div class="equip-subtitle">ОРУЖИЕ</div>
-            <div class="equip-pair">
-              <div class="equip-slot-wrapper">
-                <div class="equip-slot" data-slot="weapon" onmouseenter="showEquipTooltip(event, 'weapon')" onmouseleave="hideTooltip()"></div>
-                <div class="equip-slot-label">ОРУЖ.</div>
-              </div>
-            </div>
-            <div class="equip-pair">
-              <div class="equip-slot-wrapper">
-                <div class="equip-slot" data-slot="shield" onmouseenter="showEquipTooltip(event, 'shield')" onmouseleave="hideTooltip()"></div>
-                <div class="equip-slot-label">ЛЕВ. РУКА</div>
-              </div>
-            </div>
-            <div class="equip-pair">
-              <div class="equip-slot-wrapper">
-                <div class="equip-slot" data-slot="bag" onmouseenter="onBagSlotEnter(event)" onmouseleave="onBagSlotLeave()"></div>
-                <div class="equip-slot-label">СУМКА</div>
-              </div>
-            </div>
+          <div class="inv-column" aria-label="Украшения">
+            <button type="button" class="equip-slot" data-slot="earring1" aria-label="Серьга 1" data-empty="Сер. 1" onmouseenter="showEquipTooltip(event, 'earring1')" onmouseleave="hideTooltip()"></button>
+            <button type="button" class="equip-slot" data-slot="earring2" aria-label="Серьга 2" data-empty="Сер. 2" onmouseenter="showEquipTooltip(event, 'earring2')" onmouseleave="hideTooltip()"></button>
+            <button type="button" class="equip-slot" data-slot="necklace" aria-label="Ожерелье" data-empty="Шея" onmouseenter="showEquipTooltip(event, 'necklace')" onmouseleave="hideTooltip()"></button>
+            <button type="button" class="equip-slot" data-slot="ring1" aria-label="Кольцо 1" data-empty="Кол. 1" onmouseenter="showEquipTooltip(event, 'ring1')" onmouseleave="hideTooltip()"></button>
+            <button type="button" class="equip-slot" data-slot="ring2" aria-label="Кольцо 2" data-empty="Кол. 2" onmouseenter="showEquipTooltip(event, 'ring2')" onmouseleave="hideTooltip()"></button>
           </div>
         </div>
-
-        <div class="equip-divider"></div>
-
-        <div class="equip-subtitle equip-subtitle-center">РАСХОДНИКИ</div>
-
-        <div class="equip-consumables">
-          <div class="equip-slot-wrapper">
-            <div class="equip-slot consumable-slot" data-slot="potionSlot">🧪</div>
-            <div class="equip-slot-label">ЗЕЛЬЕ</div>
+        <div class="inv-stats">
+          <span title="Атака"><img src="img/tags/stat_atk.webp" alt="Атака"><b id="inv-stat-atk"></b></span>
+          <span title="Физическая защита"><img src="img/tags/stat_pdef.webp" alt="Физическая защита"><b id="inv-stat-pdef"></b></span>
+          <span title="Магическая защита"><img src="img/tags/stat_mdef.webp" alt="Магическая защита"><b id="inv-stat-mdef"></b></span>
+          <span title="Уворот"><img src="img/tags/stat_eva.webp" alt="Уворот"><b id="inv-stat-eva"></b></span>
+        </div>
+        <div class="inv-belt">
+          <div class="inv-flask">
+            <button type="button" class="equip-slot consumable-slot" data-slot="potionSlot" aria-label="Зелье"></button>
+            Зелье
           </div>
-          <div class="equip-slot-wrapper">
-            <div class="equip-slot consumable-slot" data-slot="mixtureSlot">⚗</div>
-            <div class="equip-slot-label">МИКСТ.</div>
+          <div class="inv-flask">
+            <div class="inv-mixture">
+              <button type="button" class="equip-slot consumable-slot" data-slot="mixtureSlot" aria-label="Микстура"></button>
+              <button type="button" id="share-attack-mixture" aria-label="Разрешить союзникам тратить заряды микстуры атаки" aria-pressed="false" title="Микстура атаки для союзников — один заряд за каждую атаку">
+                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <ellipse cx="4" cy="10" rx="2.3" ry="3.3" transform="rotate(-24 4 10)"/>
+                  <ellipse cx="9" cy="5.5" rx="2.4" ry="3.5"/>
+                  <ellipse cx="15" cy="5.5" rx="2.4" ry="3.5"/>
+                  <ellipse cx="20" cy="10" rx="2.3" ry="3.3" transform="rotate(24 20 10)"/>
+                  <path d="M12 10C9 10 5 15 5 18.5S8 22 10 21Q12 20 14 21C16 22 19 22 19 18.5S15 10 12 10Z"/>
+                </svg>
+              </button>
+            </div>
+            Микстура
+          </div>
+          <div class="inv-spells">
+            <div class="skill-loadout" id="skill-loadout"></div>
+            Активные навыки
           </div>
         </div>
-
-        <div class="equip-divider"></div>
-
-        <div class="equip-subtitle equip-subtitle-center">НАВЫКИ</div>
-
-        <div class="skill-loadout" id="skill-loadout"></div>
-
         <div class="skill-loadout-controls" id="skill-loadout-controls" style="display:none;">
           <button class="btn small" onclick="moveSelectedSkill(-1)">↑ Вверх</button>
           <button class="btn small" onclick="moveSelectedSkill(1)">↓ Вниз</button>
           <button class="btn small danger" onclick="clearSelectedSkill()">× Очистить</button>
         </div>
-
-      </div>
-
-      <div class="items-panel">
-        <div class="items-title item-grid-heading">
-          <span>ПРЕДМЕТЫ</span>
-          <button type="button" class="btn small" onclick="sortInventory()" aria-label="Сортировать инвентарь">Сортировать</button>
+      </section>
+      <section class="items-panel" aria-label="Сумка">
+        <div class="inv-heading">
+          <h2>Сумка</h2>
+          <span class="inv-count" title="Занято ячеек"><span id="inv-weight">0</span> / <span id="inv-max">60</span></span>
+          <button type="button" class="inv-tool" id="inv-theme-open" title="Цвет инвентаря" aria-label="Цвет инвентаря" aria-haspopup="dialog" aria-controls="inv-theme">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 2a10 10 0 1 0 0 20c1.7 0 2.4-1.6 1.5-2.9-1.3-1.9-.4-4.1 2.1-4.1H18c2.4 0 4-1.6 4-4 0-5-4.6-9-10-9Z"/>
+              <g fill="currentColor" stroke="none"><circle cx="6.8" cy="12.8" r="1.45"/><circle cx="9" cy="8" r="1.45"/><circle cx="14" cy="6.8" r="1.45"/><circle cx="17.8" cy="10" r="1.45"/></g>
+            </svg>
+          </button>
+          <button type="button" id="inv-find" class="inv-tool" aria-label="Поиск и фильтры" title="Поиск и фильтры" aria-controls="inv-search" aria-expanded="false" onclick="toggleInventorySearch()">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.8"/><path d="M16 16l5 5"/></svg>
+          </button>
+          <button type="button" class="inv-tool" onclick="sortInventory()" title="Сортировать инвентарь" aria-label="Сортировать инвентарь">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v16m-4-4 4 4 4-4M12 5h10M12 10h7M12 15h4"/></svg>
+            <span>Сортировать</span>
+          </button>
+        </div>
+        <input hidden type="search" id="inv-search" aria-label="Поиск в сумке" placeholder="Название предмета" autocomplete="off" oninput="setInventoryPage(0)">
+        <div class="inv-filters" role="group" aria-label="Категории вещей" onclick="chooseInventoryFilter(event)">
+          <button type="button" data-kind="all" aria-pressed="true">Все</button>
+          <button type="button" data-kind="food" aria-pressed="false">Еда</button>
+          <button type="button" data-kind="consumable" aria-pressed="false">Зелья</button>
+          <button type="button" data-kind="gear" aria-pressed="false">Снаряжение</button>
+          <button type="button" data-kind="material" aria-pressed="false">Материалы</button>
         </div>
         <div class="inventory-grid" id="inventory-grid"></div>
         <div class="inventory-pagination" id="inventory-pagination"></div>
         <div class="inventory-full-msg" id="inventory-full-msg" style="display:none;">ИНВЕНТАРЬ ПЕРЕПОЛНЕН</div>
         <div class="inv-hint inv-hint-mouse">Клик — надеть, зелье и микстуру — в слот, еду — съесть · наведите — статы · перетащите в 🗑 — уничтожить</div>
         <div class="inv-hint inv-hint-touch">Нажмите — надеть, зелье — в слот, еду — съесть · подержите — статы · тяните в 🗑 — уничтожить</div>
-      </div>
-
-      <div class="inv-footer">
-        <div class="gold-display">
-          <svg style="width:18px;height:18px;" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#8a6a20" stroke="#e0be7a" stroke-width="1.5"/><text x="12" y="16" text-anchor="middle" font-size="11" fill="#e0be7a" font-family="serif" font-weight="bold">О</text></svg>
-          <span id="inv-gold">0</span> Оболов
-        </div>
-        <div class="weight-display">Занято слотов: <span id="inv-weight">0</span> / <span id="inv-max">60</span></div>
-      </div>
+      </section>
     </div>
   </div>
 
@@ -781,12 +776,12 @@ applyTextFont(getSavedTextFont());
   <div class="battle-window-new bx-window">
     <div class="battle-header">
       <div class="battle-title">
-        ⚔ <span id="battle-title-text">Бой</span>
+        <span id="bx-place"></span><span id="battle-title-text">Бой</span>
         <span class="battle-status" id="battle-status">ATB заряжается...</span>
         <span class="bx-farm-rate" id="bx-farm-rate"></span>
       </div>
       <div class="battle-kills" id="battle-kills">💀 Убито: 0</div>
-      <button class="btn danger" id="btn-close-battle" onclick="closeBattle()">Закрыть</button>
+      <button class="btn danger" id="btn-close-battle" onclick="closeBattle()" aria-label="Закрыть бой" title="Закрыть бой">×</button>
     </div>
 
     <!-- v0.23: мини-панель «Добыча за сессию» (бой не останавливается) -->
@@ -838,7 +833,7 @@ applyTextFont(getSavedTextFont());
           <div class="monster-normal" id="monster-normal">
             <div class="bx-group-label">
               <div class="bx-atb bx-atb-enemy" id="bx-pack-atb" data-icon="☠"></div>
-              <span id="bx-pack-name">Враги</span>
+              <span id="bx-target-name"></span><span id="bx-pack-name">Враги</span>
             </div>
             <div class="bx-enemy-row" id="bx-enemy-row"></div>
 
@@ -897,32 +892,13 @@ applyTextFont(getSavedTextFont());
     </div>
 
     <!-- НИЖНЯЯ ПАНЕЛЬ -->
-    <div class="bx-dock">
-      <div class="bx-dock-left">
-        <div class="skills-column" id="skills-column">
-          <div class="skills-column-title">НАВЫКИ</div>
-        </div>
-        <div class="consumables-panel" id="consumables-panel"></div>
+    <div class="bx-dock-left">
+      <div class="skills-column" id="skills-column">
+        <div class="skills-column-title">НАВЫКИ</div>
       </div>
-
-      <div class="battle-log-wrapper" id="bx-logs">
-        <div class="log-column">
-          <div class="log-column-header">БОЙ</div>
-          <div class="battle-log" id="battle-log-combat"></div>
-        </div>
-        <div class="log-column" id="bx-loot-column">
-          <div class="log-column-header bx-bag-btn" onclick="toggleSessionPanel()" title="Добыча за сессию и инвентарь">ДОБЫЧА <span class="bx-loot-count" id="bx-loot-count">🎒 0</span><span class="bx-bag-arrow">▾</span></div>
-          <div class="battle-log" id="battle-log-loot"></div>
-        </div>
-        <button class="bx-log-toggle" id="bx-log-toggle" onclick="toggleBattleLogSize()" title="Развернуть журнал">⤢</button>
-      </div>
+      <div class="consumables-panel" id="consumables-panel"></div>
     </div>
 
-    <div class="effects-panel" id="effects-panel-battle"></div>
-
-    <div class="auto-wait-indicator" id="auto-wait-indicator" style="display:none;"></div>
-
-    <!-- v0.20: ручной режим (автобой выключен) -->
     <div class="bx-manual" id="bx-manual" style="display:none;">
       <div class="bxm-head">
         <div class="bxm-timer"><div class="bxm-timer-fill" id="bxm-timer-fill"></div><span class="bxm-timer-text" id="bxm-timer-text"></span></div>
@@ -931,47 +907,77 @@ applyTextFont(getSavedTextFont());
       <div class="bxm-actions" id="bxm-actions"></div>
     </div>
 
-    <div class="battle-controls">
-      <button class="btn active" id="btn-autobattle" onclick="toggleAuto()">⚔ Автобой: ВКЛ</button>
-      <button class="btn" id="btn-repeat" onclick="toggleRepeat()">🔁 Повторять бой: ВЫКЛ</button>
-      <button class="btn" id="btn-autostop-toggle" onclick="toggleAutoStopPanel()">⚙ Авто-стоп</button>
+    <div class="bx-sections" role="group" aria-label="Панели боя">
+      <button type="button" aria-expanded="true" aria-controls="bx-combat-column battle-log-loot"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h18v13H10l-5 4v-4H3z M7 9h10M7 12h6"/></svg>Чат</button>
+      <button type="button" aria-expanded="false" aria-controls="bx-boosts"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M10 3c1 6 2 8 8 9-6 1-7 3-8 9-1-6-2-8-8-9 6-1 7-3 8-9z M19 2v6m-3-3h6"/></svg>Усиления <span id="bx-boost-count">0</span></button>
+      <button type="button" aria-expanded="true" aria-controls="bx-settings"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M10 2h4l.6 2.6 2 .9 2.4-1.3 2 3.5-2 2v4.6l2 2-2 3.5-2.4-1.3-2 .9L14 22h-4l-.6-2.6-2-.9L5 19.8l-2-3.5 2-2V9.7l-2-2 2-3.5 2.4 1.3 2-.9z M15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0"/></svg>Настройки боя</button>
     </div>
 
-    <div class="auto-stop-panel" id="auto-stop-panel">
-      <div class="auto-stop-row">
-        <div class="auto-stop-label">
-          <span class="auto-stop-icon hp-icon">❤</span>
-          <span class="auto-stop-name">Здоровье</span>
+    <div id="bx-boosts" hidden>
+      <div class="effects-panel" id="effects-panel-battle"></div>
+      <div class="bx-effects-empty">Нет активных усилений</div>
+    </div>
+
+    <div class="battle-log-wrapper" id="bx-logs">
+      <div class="log-column" id="bx-combat-column">
+        <div class="log-column-header">Бой
+          <button type="button" id="bx-log-toggle" onclick="toggleBattleLogSize()" aria-pressed="false">Развернуть ⤢</button>
         </div>
-        <div class="auto-stop-sliders">
-          <div class="auto-slider-group">
-            <span class="auto-slider-tag stop-tag">СТОП</span>
-            <input type="range" id="stopHpSlider" class="auto-slider stop-hp" min="0" max="100" step="5" value="0" oninput="onStopSliderChange('hp')">
-            <span class="auto-slider-value" id="stopHpValue">выкл</span>
-          </div>
-          <div class="auto-slider-group">
-            <span class="auto-slider-tag resume-tag">СТАРТ</span>
-            <input type="range" id="resumeHpSlider" class="auto-slider resume-hp" min="0" max="100" step="5" value="0" oninput="onResumeSliderChange('hp')">
-            <span class="auto-slider-value" id="resumeHpValue">выкл</span>
-          </div>
-        </div>
+        <div class="battle-log" id="battle-log-combat" tabindex="0" aria-label="Журнал боя"></div>
+      </div>
+      <div class="log-column" id="bx-loot-column">
+        <button type="button" class="log-column-header bx-bag-btn" onclick="toggleSessionPanel()" aria-controls="bx-session" aria-expanded="false" title="Добыча за сессию и инвентарь">
+          Добыча <span class="bx-loot-count" id="bx-loot-count">🎒 0</span>
+          <span class="bx-bag-action">Открыть ›</span>
+        </button>
+        <div class="battle-log" id="battle-log-loot" tabindex="0" aria-label="Журнал добычи"></div>
+      </div>
+    </div>
+    <div class="auto-wait-indicator" id="auto-wait-indicator" style="display:none;"></div>
+
+    <div id="bx-settings">
+      <div class="battle-controls">
+        <button type="button" class="btn active" id="btn-autobattle" onclick="toggleAuto()">Автобой</button>
+        <button type="button" class="btn" id="btn-repeat" onclick="toggleRepeat()">Повтор</button>
+        <button type="button" class="btn" id="btn-autostop-toggle" onclick="toggleAutoStopPanel()" aria-controls="auto-stop-panel" aria-expanded="false">Авто-стоп</button>
       </div>
 
-      <div class="auto-stop-row">
-        <div class="auto-stop-label">
-          <span class="auto-stop-icon mp-icon">💧</span>
-          <span class="auto-stop-name">Мана</span>
-        </div>
-        <div class="auto-stop-sliders">
-          <div class="auto-slider-group">
-            <span class="auto-slider-tag stop-tag">СТОП</span>
-            <input type="range" id="stopMpSlider" class="auto-slider stop-mp" min="0" max="100" step="5" value="0" oninput="onStopSliderChange('mp')">
-            <span class="auto-slider-value" id="stopMpValue">выкл</span>
+      <div class="auto-stop-panel" id="auto-stop-panel">
+        <div class="auto-stop-row">
+          <div class="auto-stop-label">
+            <span class="auto-stop-icon hp-icon">❤</span>
+            <span class="auto-stop-name">Здоровье</span>
           </div>
-          <div class="auto-slider-group">
-            <span class="auto-slider-tag resume-tag">СТАРТ</span>
-            <input type="range" id="resumeMpSlider" class="auto-slider resume-mp" min="0" max="100" step="5" value="0" oninput="onResumeSliderChange('mp')">
-            <span class="auto-slider-value" id="resumeMpValue">выкл</span>
+          <div class="auto-stop-sliders">
+            <div class="auto-slider-group">
+              <span class="auto-slider-tag stop-tag">СТОП</span>
+              <input type="range" id="stopHpSlider" class="auto-slider stop-hp" min="0" max="100" step="5" value="0" oninput="onStopSliderChange('hp')">
+              <span class="auto-slider-value" id="stopHpValue">выкл</span>
+            </div>
+            <div class="auto-slider-group">
+              <span class="auto-slider-tag resume-tag">СТАРТ</span>
+              <input type="range" id="resumeHpSlider" class="auto-slider resume-hp" min="0" max="100" step="5" value="0" oninput="onResumeSliderChange('hp')">
+              <span class="auto-slider-value" id="resumeHpValue">выкл</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="auto-stop-row">
+          <div class="auto-stop-label">
+            <span class="auto-stop-icon mp-icon">💧</span>
+            <span class="auto-stop-name">Мана</span>
+          </div>
+          <div class="auto-stop-sliders">
+            <div class="auto-slider-group">
+              <span class="auto-slider-tag stop-tag">СТОП</span>
+              <input type="range" id="stopMpSlider" class="auto-slider stop-mp" min="0" max="100" step="5" value="0" oninput="onStopSliderChange('mp')">
+              <span class="auto-slider-value" id="stopMpValue">выкл</span>
+            </div>
+            <div class="auto-slider-group">
+              <span class="auto-slider-tag resume-tag">СТАРТ</span>
+              <input type="range" id="resumeMpSlider" class="auto-slider resume-mp" min="0" max="100" step="5" value="0" oninput="onResumeSliderChange('mp')">
+              <span class="auto-slider-value" id="resumeMpValue">выкл</span>
+            </div>
           </div>
         </div>
       </div>
@@ -1294,7 +1300,7 @@ applyTextFont(getSavedTextFont());
     <div class="settings-pane active" data-spane="screen">
     <div class="settings-label">ШРИФТ ТЕКСТА</div>
     <div class="settings-buttons" id="textfont-buttons"></div>
-    <div class="settings-current">Текущий: <b id="textfont-current-value">PT Serif</b></div>
+    <div class="settings-current">Текущий: <b id="textfont-current-value">Летопись · 110%</b></div>
 
     <div class="settings-label">МАСШТАБ ИНТЕРФЕЙСА</div>
     <div class="settings-buttons" id="settings-buttons"></div>
@@ -1602,7 +1608,7 @@ applyTextFont(getSavedTextFont());
      v0.36.2: подключается здесь, а не в шапке (должна стоять раньше js/systems/cloud.js). -->
 <script src="js/vendor/supabase-2.118.0.js" defer></script>
 
-<script src="js/app.bundle.js?v=0.46" defer></script>
+<script src="js/app.bundle.js?v=0.47" defer></script>
 
 </body>
 </html>

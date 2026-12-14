@@ -297,6 +297,7 @@ function bxUpdateStageBg() {
   if (BX.bgLoc === loc) return;
   BX.bgLoc = loc;
   st.dataset.loc = loc;
+  setText(document.getElementById('bx-place'), LOCATION_NAMES[loc] || 'Бой');
   const bg = document.getElementById('bx-bg');
   if (bg) bg.style.backgroundImage = `url('${BX_LOCATION_BG[loc] || BX_LOCATION_BG.field}')`;
 }
@@ -531,6 +532,8 @@ function bxSync() {
   else if (BX.lurkers && BX.lurkers.length) { BX.lurkers.forEach(l => l.remove()); BX.lurkers = []; }   // бой кончился — шорох тоже
 
   const cur = (typeof getCurrentMonster === 'function') ? getCurrentMonster() : null;
+  const targetName = cur ? (cur.form ? cur.name + ' · ' + cur.form.name : cur.name) : '';
+  setText(document.getElementById('bx-target-name'), cur ? targetName + ' · ' + cur.level + ' ур.' : '');
   BX.cards.forEach((c, m) => {
     if (m.form && c.form !== m.form) {
       c.form = m.form;
@@ -1186,12 +1189,29 @@ function bxPlayDefeat() {
 // --------------------------------------------------------
 //  КНОПКИ НИЖНЕЙ ПАНЕЛИ
 // --------------------------------------------------------
+// Список событий можно убрать целиком. Кнопка добычи доступна и при свёрнутом чате.
+function bxScrollLogs() {
+  logScrollSoon(document.getElementById('battle-log-combat'));
+  logScrollSoon(document.getElementById('battle-log-loot'));
+}
+
+document.querySelectorAll('.bx-sections button').forEach(button => {
+  button.addEventListener('click', () => {
+    const open = button.getAttribute('aria-expanded') !== 'true';
+    button.setAttribute('aria-expanded', String(open));
+    const ids = button.getAttribute('aria-controls').split(' ');
+    ids.forEach(id => { document.getElementById(id).hidden = !open; });
+    if (ids.includes('bx-combat-column') && open) bxScrollLogs();
+  });
+});
+
 function toggleBattleLogSize() {
-  const w = document.getElementById('bx-logs');
-  if (!w) return;
-  w.classList.toggle('bx-open');
+  const open = document.getElementById('bx-logs').classList.toggle('bx-open');
   const btn = document.getElementById('bx-log-toggle');
-  if (btn) btn.title = w.classList.contains('bx-open') ? 'Свернуть журнал' : 'Развернуть журнал';
+  btn.textContent = open ? 'Уменьшить ⤡' : 'Развернуть ⤢';
+  btn.setAttribute('aria-pressed', String(open));
+  bxScrollLogs();
+  if (open) document.getElementById('bx-logs').scrollIntoView({ block: 'nearest' });
 }
 
 function toggleAutoStopPanel(forceOpen) {
@@ -1200,7 +1220,11 @@ function toggleAutoStopPanel(forceOpen) {
   if (!panel) return;
   const open = (typeof forceOpen === 'boolean') ? forceOpen : !panel.classList.contains('bx-open');
   panel.classList.toggle('bx-open', open);
-  if (btn) btn.classList.toggle('active', open);
+  if (btn) {
+    btn.classList.toggle('active', open);
+    btn.setAttribute('aria-expanded', String(open));
+  }
+  if (open && panel.offsetHeight) panel.scrollIntoView({ block: 'nearest' });
   try { localStorage.setItem('l2browser_autostop_open', open ? '1' : '0'); } catch (e) {}
 }
 

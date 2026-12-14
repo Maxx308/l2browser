@@ -35,6 +35,7 @@ const SAVE_PLAYER_DEFAULTS = {
   },
   potionSlot: null,
   mixtureSlot: null,
+  shareAttackMixture: false,
   potionThreshold: 40,
 
   stopHpPercent: 0,
@@ -144,6 +145,7 @@ function saveNormalizePlayer(p) {
   });
 
   // булевы
+  p.shareAttackMixture = p.shareAttackMixture === true;
   ['usedCheat', 'ilgradOpen', 'underwoodFallen', 'hideProfile', 'repeatPref'].forEach(k => {
     p[k] = !!p[k];
   });
@@ -197,6 +199,8 @@ function migrateSavePayload(payload) {
 
   // 3) типы
   saveNormalizePlayer(payload.player);
+  payload.player.inventory.forEach(syncT5ArmorDefense);
+  Object.values(payload.player.equipment).forEach(syncT5ArmorDefense);
 
   // 4) v0.36.3: пыль ÷10. Не по версии сейва, а по метке на каждой стопке —
   //    так безопасно при любом числе загрузок (см. migrateDustScale в alchemy.js).

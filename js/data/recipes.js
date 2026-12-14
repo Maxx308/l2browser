@@ -819,10 +819,25 @@ T5_JEWELRY.forEach(set => {
 
 // Порядок: верх, низ, шлем, ботинки, перчатки.
 const T5_WEIGHTS = {
-  light: { material: 'Шовное полотно', pDef: [23, 23, 18, 18, 17], mDef: [11, 11, 6, 5, 5], hpBonus: [125, 125, 60, 55, 55] },
-  medium: { material: 'Выделанная многоликая кожа', pDef: [30, 30, 21, 21, 21], mDef: [8, 8, 4, 3, 3], hpBonus: [155, 155, 74, 68, 68] },
-  heavy: { material: 'Панцирная сталь', pDef: [37, 37, 24, 23, 23], mDef: [5, 5, 2, 2, 2], hpBonus: [195, 195, 92, 84, 84] },
+  light: { material: 'Шовное полотно', pDef: [8, 8, 6, 6, 5], mDef: [11, 11, 6, 5, 5], hpBonus: [125, 125, 60, 55, 55] },
+  medium: { material: 'Выделанная многоликая кожа', pDef: [10, 10, 7, 7, 7], mDef: [8, 8, 4, 3, 3], hpBonus: [155, 155, 74, 68, 68] },
+  heavy: { material: 'Панцирная сталь', pDef: [12, 12, 8, 8, 8], mDef: [5, 5, 2, 2, 2], hpBonus: [195, 195, 92, 84, 84] },
 };
+// v0.47. Заменяем только прежнюю базу Т5, в том числе в старых сохранениях.
+const T5_PREVIOUS_PDEF = {
+  light: [23, 23, 18, 18, 17],
+  medium: [30, 30, 21, 21, 21],
+  heavy: [37, 37, 24, 23, 23],
+};
+function syncT5ArmorDefense(item) {
+  if (item?.tier !== 5 || !item.stats) return;
+  const set = T5_SETS.find(s => s.id === item.setId);
+  if (!set) return;
+  const index = T4_PIECES.findIndex(piece => piece.type === item.type);
+  if (index >= 0 && item.stats.pDef === T5_PREVIOUS_PDEF[set.weight][index]) {
+    item.stats.pDef = T5_WEIGHTS[set.weight].pDef[index];
+  }
+}
 const T5_PIECE_COSTS = [[28, 12, 4], [22, 8, 2], [14, 4, 2], [12, 4, 0], [12, 4, 0]];
 const T5_MANA_SHIELD = { manaShield: 50 };
 const T5_MANA_SHIELD_TEXT = 'Мана-щит поглощает 50% входящего урона за счёт маны.';

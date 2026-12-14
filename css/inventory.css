@@ -1,56 +1,286 @@
-/* ========================================================
-   INVENTORY.CSS — инвентарь + редкость
-   Подключать ШЕСТЫМ (после battle.css).
+/* Тон меняет поверхности и акценты. Редкость, рисунки и показатели героя сохраняют свои цвета. */
+body {
+  --inv-line: #31455f;
+  --inv-edge: #526989;
+  --inv-gold: #f0d39d;
+  --inv-dim: #b8c8dd;
+  --inv-bg: #101926;
+  --inv-panel: #18263a;
+  --inv-shade: #0c131f;
+  --inv-gear: #1b2b41;
+  --inv-deep: #0b111c;
+  --inv-link: #b6d6fd;
+  --inv-frame: #070d18;
+  --inv-slot: #253449ef;
+  --inv-slot-edge: #708baa;
+  --inv-grid: #202f43;
+  --inv-grid-edge: #405470;
+  --inv-highlight: #44331e91;
+  --inv-focus: #a8824f;
+  --inv-page: #263d58;
+  --inv-sky: #1c3049;
+  --inv-night: #090e17;
+  --inv-bar: #162233;
+  --inv-divider: #3a526e;
+}
 
-   РАЗБИТ НА 3 ФАЙЛА (разбивка большого файла):
-   - inventory.css        (этот) — инвентарь, сетка, пагинация, редкость.
-   - inventory-equip.css         — экипировка, персонаж, тултип.
-   - inventory-slots.css         — модалки выбора + блок навыков.
+/* Нейтральная основа удерживает фон тёмным, а текст светлым даже для белого и чёрного. */
+body[data-inv-tinted] {
+  --inv-line: color-mix(in srgb, var(--inv-tint) 35%, #303031);
+  --inv-edge: color-mix(in srgb, var(--inv-tint) 49%, #757575);
+  --inv-gold: color-mix(in srgb, var(--inv-tint) 20%, #fff4dc);
+  --inv-dim: color-mix(in srgb, var(--inv-tint) 16%, #dedede);
+  --inv-bg: color-mix(in srgb, var(--inv-tint) 14%, #080808);
+  --inv-panel: color-mix(in srgb, var(--inv-tint) 25%, #101011);
+  --inv-shade: color-mix(in srgb, var(--inv-tint) 11%, #09090a);
+  --inv-gear: color-mix(in srgb, var(--inv-tint) 29%, #0c0c0d);
+  --inv-deep: color-mix(in srgb, var(--inv-tint) 10%, #080809);
+  --inv-link: color-mix(in srgb, var(--inv-tint) 24%, white);
+  --inv-frame: color-mix(in srgb, var(--inv-tint) 9%, #060606);
+  --inv-slot: color-mix(in srgb, var(--inv-tint) 26%, #171719);
+  --inv-slot-edge: color-mix(in srgb, var(--inv-tint) 47%, #999);
+  --inv-grid: color-mix(in srgb, var(--inv-tint) 24%, #121214);
+  --inv-grid-edge: color-mix(in srgb, var(--inv-tint) 41%, #454547);
+  --inv-highlight: color-mix(in srgb, var(--inv-tint) 32%, #131313);
+  --inv-focus: color-mix(in srgb, var(--inv-tint) 60%, #ddd);
+  --inv-page: var(--inv-highlight);
+  --inv-sky: color-mix(in srgb, var(--inv-tint) 34%, #101011);
+  --inv-night: var(--inv-frame);
+  --inv-bar: color-mix(in srgb, var(--inv-tint) 21%, #111);
+  --inv-divider: var(--inv-line);
+}
 
-   Что оставили здесь:
-   - .inv-container
-   - .items-panel / .items-title
-   - .inventory-grid / .inv-slot / .qty
-   - .inv-footer
-   - .inventory-pagination / .inventory-page-btn
-   - .inventory-full-msg
-   - цвета редкости (.rarity-*)
-   - лог-крафт цвета редкости
-   - адаптив
-   ======================================================== */
-
-/* ---------- ОБЩИЙ КОНТЕЙНЕР ИНВЕНТАРЯ ---------- */
+#panel-inventory {
+  --inv-serif: Georgia, var(--font-text), serif;
+  container: inventory / inline-size;
+  color: #f1e8d9;
+}
 .inv-container {
   display: grid;
-  grid-template-columns: calc(420 * var(--u)) 1fr;
-  gap: calc(14 * var(--u));
-  background: linear-gradient(180deg, var(--bg-2), var(--bg-1));
-  border: 1px solid var(--border);
-  border-radius: calc(4 * var(--u));
-  padding: calc(14 * var(--u));
+  grid-template-columns: minmax(0, 41fr) minmax(0, 56fr);
+  align-items: start;
+  gap: clamp(12px, 1.6cqw, 24px);
+  font: max(14px, var(--fs-base))/1.3 "Segoe UI", sans-serif;
+  font-variant-numeric: tabular-nums;
 }
-
-/* ---------- ПАНЕЛЬ ПРЕДМЕТОВ ---------- */
-.items-panel {
-  background: linear-gradient(180deg, #15151a, #0d0d10);
-  border: 1px solid var(--border);
-  border-radius: calc(3 * var(--u));
-  padding: calc(12 * var(--u));
+.inv-gear, .items-panel {
+  background: linear-gradient(140deg, var(--inv-panel), var(--inv-bg) 55%, var(--inv-shade));
+  border: 1px solid var(--inv-line);
+  border-radius: 9px;
+  min-width: 0;
+  box-shadow: 0 5px 16px #0004;
+}
+.inv-gear {
+  container-type: inline-size;
+  border-color: var(--inv-edge);
+  background: linear-gradient(var(--inv-gear), var(--inv-deep));
+}
+.inv-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-height: 57px;
+  padding: 5px 0;
+}
+.inv-gear .inv-heading { padding-inline: 3%; }
+.inv-heading h2 {
+  font: normal clamp(21px, 5.5cqw, 29px)/1.2 var(--inv-serif);
+  color: #f7ebd8;
+  text-shadow: none;
+  letter-spacing: 0;
+}
+.inv-heading button, .inv-filters button {
+  font: inherit;
+  color: var(--inv-gold);
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+}
+.inv-heading .inv-character {
+  color: var(--inv-link);
+  border: none;
+  margin-left: auto;
+  min-height: 38px;
+}
+.inv-character:hover { text-decoration: underline; }
+.inv-portrait {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 5px;
+  padding: 2% 3%;
+  background: var(--inv-bg);
+  border-top: 1px solid var(--inv-edge);
+  --slot: clamp(44px, 13.1cqw, 76px);
+}
+#inv-portrait-img, .inv-portrait::before {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 10%;
+  z-index: -2;
+}
+.inv-portrait::before {
+  content: "";
+  background: linear-gradient(90deg, var(--inv-frame), transparent 30%, transparent 70%, var(--inv-frame)),
+              linear-gradient(0deg, var(--inv-frame), transparent 63%);
+  z-index: -1;
+}
+.inv-column, .inv-center, .inv-flask, .inv-spells {
   display: flex;
   flex-direction: column;
+  align-items: center;
+  gap: clamp(4px, 1.5cqw, 9px);
 }
-
-.items-title {
-  font-family: 'Cinzel', serif;
-  font-size: var(--fs-small);
-  color: var(--gold);
-  letter-spacing: calc(3 * var(--u));
+.inv-center {
+  justify-content: flex-end;
   text-align: center;
-  padding-bottom: calc(8 * var(--u));
-  border-bottom: 1px solid var(--border);
-  margin-bottom: calc(10 * var(--u));
+  text-shadow: 0 1px 3px #000, 0 0 9px #000;
+  font: clamp(13px, 3cqw, 16px)/1.2 var(--inv-serif);
+  color: #f3eadc;
+  gap: 3px;
+  overflow-wrap: anywhere;
 }
+#inv-hero-name { font-size: clamp(21px, 6.4cqw, 34px); color: #ffebc5; }
+.inv-hands {
+  display: flex;
+  gap: clamp(7px, 2.8cqw, 15px);
+  margin-top: 2.8cqw;
+  --slot: clamp(44px, 12.5cqw, 67px);
+}
+.inv-gear .equip-slot, .inv-gear .skill-loadout-slot {
+  width: var(--slot);
+  height: var(--slot);
+  flex-shrink: 0;
+  border-radius: 6px;
+  padding: 0;
+}
+.inv-gear .equip-slot:not(.locked), .inv-gear .skill-loadout-slot.empty {
+  background: radial-gradient(ellipse at 50% 70%, var(--inv-slot), var(--inv-deep));
+}
+.inv-gear .equip-slot:not([class*="rarity-"]) { border-color: var(--inv-slot-edge); }
+.inv-gear .equip-slot:is(.bag-slot, .consumable-slot) { border-color: #a38052; }
+.inv-gear .equip-slot:empty:not(.locked)::before {
+  content: attr(data-empty);
+  font: clamp(10px, 2.6cqw, 13px)/1.1 "Segoe UI", sans-serif;
+  color: var(--inv-dim);
+}
+.inv-gear .equip-slot img, .inv-gear .equip-slot svg { width: 92%; height: 92%; object-fit: contain; }
+.inv-gear .equip-slot:is(:hover, :focus-visible), #inventory-grid .inv-slot:hover { border-color: #ffdc95; }
+.inv-stats, .inv-stats span { display: flex; align-items: center; }
+.inv-stats {
+  min-height: clamp(39px, 10cqw, 54px);
+  background: var(--inv-deep);
+  border-block: 1px solid var(--inv-line);
+}
+.inv-stats span { flex: 1; justify-content: center; gap: 5px; }
+.inv-stats span + span { border-left: 1px solid var(--inv-line); }
+.inv-stats img { width: clamp(18px, 5.4cqw, 26px); aspect-ratio: 1; }
+.inv-stats b { font-size: clamp(14px, 3.6cqw, 18px); font-weight: 500; }
+.inv-belt {
+  --slot: clamp(40px, 12.8cqw, 66px);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 3% 3%;
+  gap: 1.6cqw;
+  color: var(--inv-dim);
+  font-size: clamp(12px, 2.7cqw, 15px);
+}
+.inv-spells { margin-left: auto; }
+.inv-flask, .inv-spells { gap: 4px; }
+.inv-mixture { position: relative; }
+#share-attack-mixture {
+  position: absolute;
+  top: -6px;
+  right: -8px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: clamp(24px, 6cqw, 30px);
+  aspect-ratio: 1;
+  padding: 3px;
+  border: 1px solid #aa875d;
+  border-radius: 50%;
+  background: #261e19;
+  color: #c3ad90;
+  box-shadow: 0 1px 3px #000b;
+  cursor: pointer;
+}
+#share-attack-mixture svg { width: 100%; pointer-events: none; }
+#share-attack-mixture[aria-pressed="true"] {
+  background: #145545;
+  border-color: #84f6c6;
+  color: #cdffe4;
+  box-shadow: 0 0 7px #36e9a599, inset 0 0 5px #55ffc466;
+}
+#share-attack-mixture:is(:hover, :focus-visible) { outline: 2px solid #ffdc95; }
+.inv-belt .skill-loadout { padding: 0; gap: 1.85cqw; }
+.inv-gear .skill-loadout-controls { padding: 0 4px 10px; flex-wrap: wrap; }
+.inv-gear .skill-loadout-slot .slot-number, .inv-gear .skill-level-badge,
+.inv-gear .consumable-qty, .inv-gear .consumable-threshold,
+.inv-refine, #inventory-grid .qty {
+  position: absolute;
+  inset: auto 2px 2px auto;
+  pointer-events: none;
+  font: 600 clamp(11px, 2.6cqw, 14px)/1.15 "Segoe UI", sans-serif;
+  letter-spacing: 0;
+  border-radius: 3px;
+  padding: 1px 3px;
+  background: #050709ca;
+  color: #ffdf97;
+  text-shadow: 0 1px 2px #000;
+}
+.inv-gear .skill-loadout-slot .slot-number, .inv-gear .consumable-threshold {
+  inset: 1px auto auto 1px;
+  font-size: 11px;
+  border: 1px solid #b39461;
+  z-index: 1;
+}
+.inv-gear .consumable-threshold::after { content: "%"; }
+.inv-gear .consumable-qty, #inventory-grid .qty { color: #fff3da; }
 
+.items-panel { padding: 6px clamp(10px, 1.45cqw, 22px) 13px; }
+.inv-count {
+  color: var(--inv-dim);
+  margin-right: auto;
+  white-space: nowrap;
+  font-size: max(13px, var(--fs-small));
+}
+.inv-tool, .inv-filters button, #inv-search {
+  border: 1px solid var(--inv-edge);
+  padding: 7px 10px;
+}
+.inv-tool { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 39px; }
+.inv-tool svg {
+  width: 19px; height: 19px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+}
+#inv-search { width: 100%; margin: 4px 0 9px; font-size: 16px; background: var(--inv-deep); border-radius: 5px; color: white; }
+.inv-filters { display: flex; gap: 4px; flex-wrap: wrap; padding: 4px 0 14px; }
+.inv-filters button { color: var(--inv-dim); border-color: transparent; }
+.inv-filters button[aria-pressed=true], .inv-tool[aria-expanded=true],
+.inv-filters button:hover, .inv-tool:hover {
+  background: var(--inv-highlight); color: var(--inv-gold); border-color: var(--inv-focus);
+}
+.inventory-grid {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: clamp(5px, .65cqw, 10px);
+}
+.inv-no-results { grid-column: 1/-1; text-align: center; padding: 22px; color: var(--inv-dim); }
+
+/* Общая разметка ячеек также используется в окне склада. */
+@media (pointer: coarse) {
+  .item-grid-heading > .btn { min-height: 44px; }
+}
 .item-grid-heading {
   display: flex;
   align-items: center;
@@ -59,18 +289,6 @@
   gap: calc(6 * var(--u));
 }
 
-@media (pointer: coarse) {
-  .item-grid-heading > .btn { min-height: 44px; }
-}
-
-/* v0.26: ячейка не шире 96 px — на широком мониторе раньше выходило 150–225 px.
-   На большом экране 10 колонок (страница 30 = ровно 3 ряда), сетка по центру. */
-.inventory-grid {
-  display: grid;
-  grid-template-columns: repeat(10, minmax(0, calc(96 * var(--u))));
-  justify-content: center;
-  gap: calc(6 * var(--u));
-}
 .inv-slot {
   aspect-ratio: 1;
   background: linear-gradient(180deg, var(--bg-2), var(--bg-1));
@@ -137,7 +355,28 @@
   color: var(--gold-bright);
   text-shadow: 0 0 calc(4 * var(--u)) #000;
 }
-/* v0.29: удержание на телефоне — без системного меню и выделения */
+@media (max-width: 600px) {
+  .inv-slot .item-name {
+    font-size: calc(9.5 * var(--u));
+  }
+  .inv-slot .qty {
+    font-size: calc(11 * var(--u));
+    bottom: calc(2 * var(--u));
+    right: calc(3 * var(--u));
+  }
+}
+
+#inventory-grid .inv-slot:not(.locked) {
+  background: radial-gradient(ellipse at center, var(--inv-grid), var(--inv-deep));
+  border-radius: 6px;
+}
+#inventory-grid .inv-slot:not(.locked, [class*="rarity-"], .food, .consumable) { border-color: var(--inv-grid-edge); }
+#inventory-grid .inv-slot > img, #inventory-grid .inv-slot > svg, #inventory-grid .potion-png {
+  width: 96% !important;
+  height: 96% !important;
+  object-fit: contain;
+}
+/* Удержание на телефоне — без системного меню и выделения. */
 .inv-slot { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
 .inv-slot.inv-held { border-color: var(--gold-bright); transform: scale(1.06); }
 .inv-slot.inv-dragging { opacity: 0.35; }
@@ -160,28 +399,6 @@
 .inv-slot.consumable { border-color: rgba(106,208,106,0.5); }
 .inv-slot.food { border-color: rgba(160,208,128,0.6); }
 .inv-slot.scroll { border-color: rgba(160,120,220,0.6); }
-
-/* ---------- НИЖНЯЯ ПАНЕЛЬ ИНВЕНТАРЯ ---------- */
-.inv-footer {
-  grid-column: 1 / -1;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: calc(10 * var(--u)) calc(14 * var(--u));
-  margin-top: calc(4 * var(--u));
-  background: linear-gradient(180deg, #0a0a0c, #050505);
-  border: 1px solid var(--border);
-  border-radius: calc(3 * var(--u));
-  font-family: 'Cinzel', serif;
-  font-size: var(--fs-base);
-}
-.inv-footer .gold-display {
-  display: flex;
-  align-items: center;
-  gap: calc(8 * var(--u));
-  color: var(--gold-bright);
-}
-.inv-footer .weight-display { color: var(--text-dim); font-size: var(--fs-small); }
 
 /* ========================================================
    ПАГИНАЦИЯ + ПЕРЕПОЛНЕНИЕ
@@ -331,139 +548,213 @@
 .log-craft.rarity-yellow { color: #ffd040; text-shadow: 0 0 calc(10 * var(--u)) rgba(255,208,64,0.8); font-weight: 700; }
 .log-craft.rarity-red    { color: #ff5050; text-shadow: 0 0 calc(12 * var(--u)) rgba(255,80,80,0.9); font-weight: 700; }
 
-/* ========================================================
-   АДАПТАЦИЯ
-   ======================================================== */
-
-/* ---------- НОУТБУКИ (1100-1400px) ---------- */
-@media (max-width: 1400px) {
-  .inv-container {
-    grid-template-columns: calc(360 * var(--u)) 1fr;
-    gap: calc(12 * var(--u));
-    padding: calc(12 * var(--u));
+/* Колонки зависят от места внутри приложения, включая настройку масштаба. */
+@container inventory (max-width: 1030px) {
+  .inventory-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .inv-filters button { padding: 6px; }
+}
+@container inventory (max-width: 795px) {
+  .inv-container { grid-template-columns: minmax(0, 1fr); gap: 7px; max-width: 560px; margin: auto; }
+  .inventory-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+  .items-panel { padding: 0 7px 10px; }
+  .inv-heading { min-height: 49px; padding-block: 4px; gap: 6px; }
+  .inv-tool { min-width: 41px; min-height: 41px; }
+  .inv-tool span, #inv-search[hidden] + .inv-filters { display: none; }
+  .inv-filters { padding-top: 0; gap: 2px; }
+  .inv-filters button { font-size: 13px; padding: 7px 5px; }
+  .inv-heading h2 { font-size: 22px; }
+  .inv-heading .inv-character { font-size: 13px; }
+  .inv-belt { padding-block: 8px; }
+  #inventory-grid .qty { font-size: 13px; }
+}
+@container inventory (max-width: 340px) {
+  .inv-belt { padding-inline: 5px; gap: 4px; }
+  .inv-spells, .inv-flask { font-size: 11px; }
+  .inv-belt .skill-loadout { gap: 4px; }
+  .inv-hands { gap: 5px; }
+  .inv-stats span { gap: 3px; }
+}
+@media (max-width: 800px) {
+  /* На телефоне сохраняем доступ ко всем эффектам в одной прокручиваемой строке. */
+  .app:has(#panel-inventory.active) #effects-panel.active {
+    flex-wrap: nowrap; overflow-x: auto; padding: 5px; gap: 6px;
   }
-  .inventory-grid {
-    grid-template-columns: repeat(6, minmax(0, calc(96 * var(--u))));
+  .app:has(#panel-inventory.active) #effects-panel .effects-panel-title { display: none; }
+  .app:has(#panel-inventory.active) #effects-panel .effect-chip { flex: none; }
+}
+@media (max-height: 765px) {
+  .inv-portrait { --slot: clamp(44px, 12.2cqw, 60px); padding-block: 6px; }
+  .inv-column { gap: 4px; }
+  .inv-stats { min-height: 35px; }
+  .inv-gear .inv-heading { min-height: 42px; padding-block: 2px; }
+  .inv-belt { padding-block: 6px; }
+}
+
+@media (min-width: 796px) and (max-height: 880px) {
+  .inv-portrait { --slot: clamp(46px, min(12.8cqw, 7.9vh), 69px); padding-block: 8px; }
+  .inv-belt, .inv-hands { --slot: clamp(44px, min(12.5cqw, 7.7vh), 65px); }
+  .inv-belt { padding-block: 9px; }
+  .inv-column { gap: 5px; }
+  .inv-gear .inv-heading { min-height: 46px; }
+  .inv-stats { min-height: 42px; }
+  .items-panel { padding-block: 0 6px; }
+  .items-panel .inv-heading { min-height: 47px; }
+  .inv-filters { padding-block: 2px 9px; }
+  @container inventory (min-width: 1031px) {
+    .inventory-grid { grid-template-columns: repeat(8, minmax(0, 10.6vh)); justify-content: center; }
   }
 }
 
-/* ---------- ПЛАНШЕТЫ (900-1100px) ---------- */
-@media (max-width: 1100px) {
-  .inv-container {
-    grid-template-columns: calc(320 * var(--u)) 1fr;
-    gap: calc(10 * var(--u));
-    padding: calc(10 * var(--u));
-  }
-  .inventory-grid {
-    grid-template-columns: repeat(5, minmax(0, calc(96 * var(--u))));
-  }
-}
-
-/* ---------- МОБИЛЬНЫЕ ПЛАНШЕТЫ (700-900px) ---------- */
-@media (max-width: 900px) {
-  .inv-container {
-    grid-template-columns: 1fr;
-    gap: calc(10 * var(--u));
-    padding: calc(10 * var(--u));
-  }
-  .items-panel {
-    padding: calc(10 * var(--u));
-  }
-  .inventory-grid {
-    grid-template-columns: repeat(5, minmax(0, calc(96 * var(--u))));
-    gap: calc(6 * var(--u));
-  }
-  .inv-footer {
-    flex-direction: column;
-    gap: calc(6 * var(--u));
-    align-items: stretch;
-    text-align: center;
-    padding: calc(8 * var(--u)) calc(10 * var(--u));
-  }
-  .inv-footer .gold-display,
-  .inv-footer .weight-display {
-    justify-content: center;
+/* В коротком окне дополнительно освобождаем место под первый ряд еды. */
+@media (max-height: 700px) {
+  @container inventory (max-width: 795px) {
+    .inv-portrait { --slot: 40px; padding-block: 4px; }
+    .inv-column { gap: 3px; }
+    .inv-gear .inv-heading, .inv-heading { min-height: 36px; padding-block: 1px; }
+    .inv-heading .inv-character { min-height: 34px; }
+    .inv-belt { padding-block: 4px; --slot: 40px; }
+    .inv-stats { min-height: 30px; }
+    .inv-tool { min-height: 36px; }
+    .inv-container { gap: 4px; }
   }
 }
 
-/* ---------- ТЕЛЕФОНЫ ВЕРТИКАЛЬНО (< 600px) ---------- */
+body:has(#panel-inventory.active) {
+  background: radial-gradient(ellipse at 42% 0%, var(--inv-sky), var(--inv-night) 70%);
+}
+body:has(#panel-inventory.active) :is(.top-status, .tabs, #effects-panel) {
+  background: linear-gradient(180deg, var(--inv-bar), var(--inv-deep));
+  border-color: var(--inv-divider);
+}
+body:has(#panel-inventory.active) .tab:not(.active) { color: var(--inv-dim); }
+.inv-container .inventory-page-btn.active {
+  background: var(--inv-page); border-color: var(--inv-slot-edge); color: var(--inv-link); box-shadow: none;
+}
+.inv-gear .equip-slot.consumable-slot:not(.filled) { color: var(--inv-dim); }
+
+/* Акценты только при просмотре инвентаря. */
+body[data-inv-tinted]:has(#panel-inventory.active) .tab.active {
+  color: var(--inv-link);
+  background: linear-gradient(transparent, var(--inv-highlight));
+  box-shadow: inset 0 2px var(--inv-focus);
+}
+body[data-inv-tinted] .inv-container .inventory-page-btn:not(.active),
+body[data-inv-tinted] .inv-gear .skill-loadout-controls .btn:not(.danger) {
+  color: var(--inv-dim);
+  border-color: var(--inv-edge);
+  background: var(--inv-panel);
+}
+body[data-inv-tinted] .inv-gear .skill-loadout-slot.selected {
+  border-color: var(--inv-link);
+  box-shadow: 0 0 12px var(--inv-focus);
+}
+body[data-inv-tinted] .inv-gear .equip-slot:is(:hover, :focus-visible),
+body[data-inv-tinted] #inventory-grid .inv-slot:hover { border-color: var(--inv-link); }
+#inventory-grid .inv-slot.empty { cursor: pointer; }
+
+/* Палитра поверх инвентаря. На телефоне при выборе остаётся виден портрет. */
+#inv-theme {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  padding: 0;
+  width: min(406px, 96vw);
+  max-width: none;
+  max-height: 94vh;
+  max-height: 94dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--inv-edge);
+  border-radius: 12px;
+  background: linear-gradient(135deg, var(--inv-panel), var(--inv-deep));
+  color: #fff3da;
+  font: 14px/1.2 "Segoe UI", sans-serif;
+  box-shadow: 0 10px 40px #000b;
+}
+#inv-theme::backdrop { background: #02030645; }
+.inv-theme-inner { padding: 10px 16px 16px; }
+.inv-theme-head, .inv-theme-actions, .inv-theme-custom {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.inv-theme-head { justify-content: space-between; margin-bottom: 8px; }
+#inv-theme-title { color: #fff0d4; font: 22px/1.2 var(--inv-serif); letter-spacing: 0; }
+#inv-theme button, .inv-theme-custom {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  min-height: 43px;
+  border: 1px solid var(--inv-line);
+  border-radius: 7px;
+  background: var(--inv-deep);
+  padding: 7px 10px;
+}
+#inv-theme button:is(:hover, :focus-visible), .inv-theme-custom:focus-within,
+.inv-theme-custom:hover { border-color: var(--inv-link); }
+#inv-theme #inv-theme-close {
+  padding: 0;
+  height: 40px;
+  min-width: 40px;
+  font-size: 24px;
+  color: var(--inv-dim);
+  background: none;
+  border-color: transparent;
+}
+.inv-theme-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.inv-theme-options button { display: flex; align-items: center; gap: 9px; text-align: left; }
+.inv-theme-options button::before {
+  content: "";
+  flex: none;
+  width: 23px;
+  height: 23px;
+  border-radius: 50%;
+  border: 1px solid #fff6;
+  background: linear-gradient(145deg, #fff2, #0004), var(--sample);
+  box-shadow: inset 0 0 0 2px #0003;
+}
+#inv-theme button[aria-pressed=true], .inv-theme-custom.chosen {
+  border-color: var(--inv-focus);
+  background: var(--inv-highlight);
+}
+.inv-theme-options button[aria-pressed=true]::before {
+  content: "✓";
+  color: #fff;
+  font-weight: bold;
+  text-shadow: 0 1px 3px #000;
+  text-align: center;
+  line-height: 23px;
+}
+.inv-theme-custom { margin-top: 8px; gap: 10px; }
+#inv-theme-color { width: 40px; height: 29px; padding: 0; border: 0; background: none; cursor: pointer; }
+.inv-theme-custom output { margin-left: auto; font: 13px monospace; color: var(--inv-dim); }
+.inv-theme-actions { margin-top: 14px; justify-content: flex-end; }
+#inv-theme #inv-theme-default {
+  margin-right: auto;
+  padding-inline: 0;
+  background: none;
+  color: var(--inv-link);
+  border-color: transparent;
+}
+#inv-theme #inv-theme-apply {
+  color: #181412;
+  font-weight: 600;
+  background: linear-gradient(#fff8e9, var(--inv-gold));
+}
 @media (max-width: 600px) {
-  .inv-container {
-    padding: calc(8 * var(--u));
-    gap: calc(8 * var(--u));
-  }
-  .items-title {
-    font-size: calc(11 * var(--u));
-    letter-spacing: calc(1.5 * var(--u));
-    padding-bottom: calc(5 * var(--u));
-  }
-  .inventory-grid {
-    grid-template-columns: repeat(4, 1fr);
-    gap: calc(5 * var(--u));
-  }
-  .inv-slot svg {
-    width: calc(26 * var(--u));
-    height: calc(26 * var(--u));
-  }
-  .inv-slot img {
-    width: calc(26 * var(--u));
-    height: calc(26 * var(--u));
-  }
-  .inv-slot .item-name {
-    font-size: calc(9.5 * var(--u));
-  }
-  .inv-slot .qty {
-    font-size: calc(11 * var(--u));
-    bottom: calc(2 * var(--u));
-    right: calc(3 * var(--u));
-  }
-  .inv-footer {
-    font-size: calc(12 * var(--u));
-    padding: calc(6 * var(--u)) calc(8 * var(--u));
-  }
-  .inv-footer .weight-display {
-    font-size: calc(11 * var(--u));
-  }
+  #inv-theme { margin-bottom: max(10px, env(safe-area-inset-bottom)); }
+  .inv-theme-inner { padding: 5px 10px 10px; }
+  .inv-theme-options button { gap: 6px; }
+  #inv-theme button { padding: 5px 7px; }
+  .inv-theme-actions { margin-top: 9px; gap: 5px; }
 }
-
-/* ---------- МАЛЕНЬКИЕ ТЕЛЕФОНЫ (< 400px) ---------- */
-@media (max-width: 400px) {
-  .inventory-grid {
-    grid-template-columns: repeat(4, 1fr);   /* v0.26: было 3 — ячейки ~100 px на телефоне */
-    gap: calc(4 * var(--u));
-  }
-  .inv-slot svg {
-    width: calc(24 * var(--u));
-    height: calc(24 * var(--u));
-  }
-  .inv-slot img {
-    width: calc(24 * var(--u));
-    height: calc(24 * var(--u));
-  }
+@media (max-width: 370px) {
+  #inv-theme { font-size: 13px; }
+  #inv-theme button { padding-inline: 5px; }
+  .inv-tool { padding-inline: 7px; min-width: 37px; }
+  .inv-heading { gap: 4px; }
 }
-
-/* ---------- ГОРИЗОНТАЛЬНЫЙ ТЕЛЕФОН ---------- */
-@media (max-height: 600px) and (orientation: landscape) {
-  .inv-container {
-    grid-template-columns: calc(340 * var(--u)) 1fr;
-    gap: calc(8 * var(--u));
-    padding: calc(8 * var(--u));
-  }
-  .inventory-grid {
-    grid-template-columns: repeat(6, 1fr);
-    gap: calc(4 * var(--u));
-  }
-  .inv-slot svg {
-    width: calc(22 * var(--u));
-    height: calc(22 * var(--u));
-  }
-  .inv-slot img {
-    width: calc(22 * var(--u));
-    height: calc(22 * var(--u));
-  }
-  .inv-slot .item-name {
-    font-size: calc(9 * var(--u));
-  }
-}
-/* v0.20: картинки зелий в сетке инвентаря — крупнее (у их PNG большие поля) */
-#inventory-grid .potion-png { width: 72% !important; height: 72% !important; }

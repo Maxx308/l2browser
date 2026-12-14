@@ -5,7 +5,7 @@
 //  + Окно экспедиции — с карточки локации на карте: кого бить (только знакомых),
 //    на сколько (2 / 4 / 8 ч), прикидка добычи.
 //  + Пока герой в пути — экран «В экспедиции» поверх игры: таймер,
-//    «К выбору героя» и «Не ждать». Играть им нельзя.
+//    «К выбору героя» и «Прервать экспедицию». Играть им нельзя.
 //  + Время старта и конца — с сервера облака (время выдачи ключа входа),
 //    переведённые часы устройства ничего не дают. Нет облака — часы устройства.
 //  + Возвращение: опыт и Оболы — сразу, вещи и материалы — в «добычу экспедиции»
@@ -853,12 +853,30 @@ function expShowAway() {
     <div class="exp-note">Пока герой в пути, можно играть другим персонажем. ${lore ? 'Если вернуться раньше, рассказ не откроется.' : 'При досрочном возвращении награда меньше.'}</div>
     <div class="exp-actions">
       <button type="button" class="exp-btn" onclick="expToCharacterSelect()">К выбору героя</button>
-      <button type="button" class="exp-btn" onclick="expResolve(true)">${lore ? 'Вернуться досрочно' : 'Не ждать'}</button>
+      <button type="button" class="exp-btn" onclick="${lore ? 'expResolve(true)' : 'expConfirmInterrupt()'}">${lore ? 'Вернуться досрочно' : 'Прервать экспедицию'}</button>
     </div>
   `, 'exp-away');
   clearInterval(__expAwayTimer);
   __expAwayTimer = setInterval(expTickAway, 1000);
   expTickAway();
+}
+
+function expConfirmInterrupt() {
+  if (__expResolving || !state.player.expedition) return;
+  // Таймер продолжает работать и откроет отчёт, если поход завершится сам.
+  expOverlay(`
+    <div class="exp-head">⚠️ Прервать экспедицию?</div>
+    <p>Герой немедленно вернётся в город.</p>
+    <ul style="padding-left: 1.3em; margin-top: 10px; line-height: 1.5">
+      <li>Вы получите награду только за пройденную часть экспедиции.</li>
+      <li>Бонус за полное прохождение будет потерян.</li>
+      <li>Продолжить эту экспедицию будет невозможно.</li>
+    </ul>
+    <div class="exp-actions">
+      <button type="button" class="exp-btn exp-btn-main" onclick="if (!__expResolving) expShowAway()">Продолжить экспедицию</button>
+      <button type="button" class="exp-btn" onclick="expResolve(true)">Прервать</button>
+    </div>
+  `, 'exp-away');
 }
 
 function expTickAway() {
@@ -928,7 +946,7 @@ function expBurnTimers(sec) {
   return any;
 }
 
-// early = true — «Не ждать» (или вошли раньше). Финал — по времени сервера.
+// early = true — досрочный возврат (или вошли раньше). Финал — по времени сервера.
 async function expResolve(early) {
   const p = state.player;
   const exp = p.expedition;

@@ -106,6 +106,7 @@ function renderEffectsPanel() {
   // Пересобираем панель, только когда её содержимое действительно изменилось
   // (раньше значки эффектов создавались заново 20 раз в секунду).
   // Основная панель (вне боя) и панель в бою (внутри overlay).
+  setText(document.getElementById('bx-boost-count'), String(chips.length));
   ['effects-panel', 'effects-panel-battle'].forEach(id => {
     const panel = document.getElementById(id);
     if (!panel) return;

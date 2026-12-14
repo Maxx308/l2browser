@@ -515,3 +515,42 @@ h3 { font-size: var(--fs-h1); }
 }
 /* v0.34.1: регенерация маны цифрой (запасной вид без арены) */
 .float-dmg.mana { color: var(--magic-bright); text-shadow: 0 0 calc(10 * var(--u)) var(--mp-glow); }
+
+/* Летопись. Коэффициент применяется к кеглям, размеры слотов и артов остаются в --u. */
+:root[data-text-font="letopis"] {
+  --type-unit: calc(1.1 * var(--u));
+  --fs-tiny: calc(12 * var(--type-unit));
+  --fs-small: calc(13 * var(--type-unit));
+  --fs-base: calc(15 * var(--type-unit));
+  --fs-medium: var(--fs-base);
+  --fs-large: calc(16 * var(--type-unit));
+  --fs-xl: calc(17 * var(--type-unit));
+  --fs-h1: calc(23 * var(--type-unit));
+  --fs-h2: calc(26 * var(--type-unit));
+  --fs-h3: calc(32 * var(--type-unit));
+  --fs-hero: calc(54 * var(--type-unit));
+}
+/* В окнах есть собственные сокращённые font и встроенные стили.
+   Не перекрываем образцы гарнитур, код и символьные значки. */
+:root[data-text-font="letopis"] body,
+:root[data-text-font="letopis"] body :not(.settings-font-btn, pre, code, kbd, samp, svg, svg *) {
+  font-family: var(--font-text) !important;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+#textfont-buttons .settings-font-btn:first-child { grid-column:1 / -1 }
+:root[data-text-font="letopis"] :is(.inv-heading h2, .settings-title, .window-title) {
+  font-size:var(--fs-h1); line-height:1.2;
+}
+:root[data-text-font="letopis"] :is(.inv-spells,.inv-flask,.inv-count,.inv-filters button,.settings-current) {
+  font-size:var(--fs-tiny);
+}
+:root[data-text-font="letopis"] .bx-window .battle-log { font-size:var(--fs-base); line-height:1.43 }
+:root[data-text-font="letopis"] .bx-window .log-column-header { font-size:var(--fs-xl); letter-spacing:0 }
+:root[data-text-font="letopis"] :is(.bx-sections button,.battle-controls .btn) {
+  font-size:clamp(12px,3.55vw,var(--fs-base)); letter-spacing:0;
+}
+@media (max-width:680px) {
+  :root[data-text-font="letopis"] #bx-logs .log-column-header { font-size:var(--fs-base) }
+  :root[data-text-font="letopis"] .bx-sections button { padding-inline:5px }
+  :root[data-text-font="letopis"] .tab { min-width:0; padding-inline:1px; font-size:clamp(10px,2.95vw,var(--fs-tiny)); letter-spacing:0 }
+}

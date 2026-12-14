@@ -32,6 +32,7 @@ const state = {
     },
     potionSlot: null,
     mixtureSlot: null,
+    shareAttackMixture: false,
     potionThreshold: 40,
 
     stopHpPercent:   0,

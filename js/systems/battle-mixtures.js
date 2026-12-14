@@ -122,6 +122,16 @@ function getMixtureAtkMult(swing = 0) {
   return 1 + data.atkPercent / 100;
 }
 
+// Один заряд на прямую атаку союзника, даже если задеты несколько целей.
+function takeAllyMixtureMult() {
+  if (!state.player.shareAttackMixture) return 1;
+  const data = getActiveMixtureData();
+  if (data?.chargeType !== 'playerAttacks' || !data.atkPercent) return 1;
+  const mult = getMixtureAtkMult();
+  if (mult > 1) tickMixtureCharge();
+  return mult;
+}
+
 // +30% к шансу дропа (складывается с титулом).
 function getMixtureLuckMult() {
   const data = getActiveMixtureData();

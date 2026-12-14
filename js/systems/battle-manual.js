@@ -237,6 +237,7 @@ function renderManualPanel(force) {
     btn.className = 'bxm-btn ' + cls;
     btn.innerHTML = html;
     btn.title = title;
+    btn.setAttribute('aria-label', title);
     btn.disabled = !enabled;
     btn.addEventListener('click', fn);
     row.appendChild(btn);
@@ -253,11 +254,12 @@ function renderManualPanel(force) {
     const label = showReason ? `<span class="bxm-nm">${c.why}</span>` : `<span class="bxm-nm">${s.name}</span>${cd}${mp}`;
     const btn = mk('bxm-skill' + (c.ok ? '' : ' bxm-off') + (showReason ? ' bxm-summon-blocked' : ''), `<span class="bxm-ic">${s.icon || '✦'}</span>${label}`,
       c.ok ? s.name : `${s.name}: ${c.why}`, waiting && c.ok, () => manualAct({ type: 'skill', id }));
-    if (showReason) btn.setAttribute('aria-label', btn.title);
+    if (!showReason && cost) btn.setAttribute('aria-label', btn.title + ', мана ' + cost);
   });
   mk('bxm-guard', '<span class="bxm-ic">🛡</span><span class="bxm-nm">Защита</span>', `Пропустить ход: −${GUARD_DAMAGE_CUT}% урона до следующего хода`, waiting, () => manualAct({ type: 'guard' }));
   const potionLabel = pot.item ? `Зелье ${getPotionThresholdResource(pot.item.id)}` : 'Зелье';
-  mk('bxm-potion', `<span class="bxm-ic">🧪</span><span class="bxm-nm">${potionLabel}</span><span class="bxm-mp">×${pot.stock}</span>`,
+  const potionIcon = pot.item && SVG[pot.item.icon] || '🧪';
+  mk('bxm-potion', `<span class="bxm-ic">${potionIcon}</span><span class="bxm-nm">${potionLabel}</span><span class="bxm-mp">×${pot.stock}</span>`,
     pot.used ? 'Зелье уже выпито в этом бою' : (!pot.item ? 'Зелье не в слоте' : `Выпить «${pot.item.name}» без хода`),
     pot.ok, manualDrinkPotion);
 

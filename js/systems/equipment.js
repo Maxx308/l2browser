@@ -390,6 +390,13 @@ function renderEquipSlots() {
       if (item) {
         el.classList.add('filled');
         el.innerHTML = item.icon;
+        const suffix = getInvRefineSuffix(item);
+        if (suffix) {
+          const badge = document.createElement('span');
+          badge.className = 'inv-refine';
+          badge.textContent = suffix.trim();
+          el.appendChild(badge);
+        }
         if (item.rarity && item.rarity !== 'white') {
           el.classList.add('rarity-' + item.rarity);
         }
@@ -433,6 +440,18 @@ function renderConsumableSlots() {
   }
 
   // --- Слот микстуры ---
+  const paw = document.getElementById('share-attack-mixture');
+  if (paw) {
+    paw.setAttribute('aria-pressed', String(!!p.shareAttackMixture));
+    paw.onclick = () => {
+      p.shareAttackMixture = !p.shareAttackMixture;
+      paw.setAttribute('aria-pressed', String(p.shareAttackMixture));
+      saveCurrentSlot();
+      showToast('🐾', p.shareAttackMixture
+        ? 'Союзники тратят 1 заряд микстуры атаки за удар'
+        : 'Микстура атаки только для героя');
+    };
+  }
   const mixtureEl = document.querySelector('.equip-slot[data-slot="mixtureSlot"]');
   if (mixtureEl) {
     const activeMix = state.battle.activeEffects.mixture;
