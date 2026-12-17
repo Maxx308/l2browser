@@ -18,6 +18,8 @@ let selectedStartSlot = null;
 // ========================================================
 
 function showStartScreen() {
+  const meals = document.getElementById('meal-dialog');
+  if (meals?.open) meals.close();
   if (document.getElementById('equip-compare')?.open) closeEquipmentComparison();
   document.getElementById('start-screen').classList.add('active');
   syncHuntRewardMotion();
@@ -391,6 +393,7 @@ function loadSlotAndStart(slotIndex, opts) {
 }
 
 function finishSlotEntry(opts, resumeTarget) {
+  cardFinds.notify();
   fallOmensCheck();
   if (state.player.fallStage) {   // обновили страницу посреди падения Андервуда — продолжаем с этого места
     setTimeout(fallResume, 800);
@@ -686,6 +689,7 @@ function resetStateToFresh() {
   state.player.usedCheat = false;   // v0.26
   state.player.inventory = [];
   state.player.cardAlbum = {};
+  state.player.cardFinds = [];
   state.player.pioneerRewardChecked = true;
   state.player.equipment = {
     earring1: null, earring2: null, necklace: null,
@@ -719,14 +723,12 @@ function resetStateToFresh() {
   state.player.skillSlots = [null, null, null];
 
   state.player.currentLocation = 'town';
-  state.player.foodTimer = 0;
+  state.player.mealSlots = [null, null, null];
   state.player.foodTickAccum = 0;
-  state.player.foodKind = null;   // v0.35.1
   state.player.ilgradOpen = false;   // v0.36
   state.player.underwoodFallen = false;
   state.player.fallStage = null;
   state.player.fallBattle = null;
-  state.player.dish = null;
   state.player.guildBuffs = {};
   state.player.tavernBuffs = {};
   state.player.weaponSkills = {};

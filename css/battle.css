@@ -546,6 +546,43 @@
 .log-entry.poison { color: #a0ffa0; text-shadow: 0 0 calc(8 * var(--u)) rgba(64,200,64,0.6); }
 
 .log-loot { color: #80c080; }
+.card-find-log {
+  color: #ffda80 !important;
+  background: linear-gradient(90deg, #603d1766, transparent);
+  border-left: 2px solid #ffda80;
+  padding: 5px 8px;
+}
+.tab[data-tab="inventory"][data-cards] {
+  position: relative;
+  color: #ffda80;
+  box-shadow: inset 0 0 12px #ffae4044;
+}
+.tab[data-cards]::after {
+  content: attr(data-cards);
+  position: absolute;
+  top: 3px;
+  right: 7%;
+  padding: 1px 4px;
+  color: #371500;
+  background: #ffdd91;
+  border: 1px solid #875a23;
+  border-radius: 3px;
+  font: bold 12px/1.3 Georgia, serif;
+  letter-spacing: 0;
+  transform: rotate(9deg);
+  box-shadow: 0 0 10px #fc3;
+  pointer-events: none;
+}
+.inv-slot.album-slot.has-card-finds {
+  border-color: #ffcd73;
+  box-shadow: inset 0 0 12px #ffd058, 0 0 10px #ffc14e;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .album-slot.has-card-finds, .tab[data-cards]::after {
+    animation: card-find-glow 1.8s infinite alternate;
+  }
+}
+@keyframes card-find-glow { to { filter: brightness(1.42); } }
 .log-gold { color: #d4b060; font-family: 'Cinzel', serif; }
 .log-info { color: var(--text-dim); font-style: italic; font-size: var(--fs-small); }
 /* v0.32: настройки чата — скрытые группы (классы chat-hide-* на body, js/systems/chat-filter.js) */

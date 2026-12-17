@@ -43,9 +43,7 @@ function getPotionThresholdResource(shopId) {
 }
 
 // ==== v0.20: БЛЮДА ====
-// Блюдо даёт сытность (как любая еда) и бонус на DISH_DURATION.
-// Одновременно действует одно блюдо: съел другое — бонус сменился,
-// то же самое — время складывается (до MAX_BUFF_DURATION).
+// Базовая длительность порции блюда с бонусом к характеристикам.
 const DISH_DURATION = 60 * 60;
 
 // Длительность еды берём по типу, а не из предмета: у старой еды в сумке записано старое время.
@@ -54,9 +52,7 @@ function getFoodDuration(item) {
 }
 
 // ==== v0.35.1: СЫТОСТЬ ПО ВИДАМ ЕДЫ ====
-// Сытость одна за раз (p.foodKind + p.foodTimer): та же еда — время складывается (до 12 ч),
-// другая — заменяет, остаток прежней пропадает. hp — HP/сек всегда, restHp — ещё HP/сек вне боя
-// (на привале и в городе), mp — MP/сек всегда. Блюда (DISHES) больше не насыщают — только бонус.
+// hp — HP/сек всегда, restHp — дополнительное HP/сек вне боя, mp — MP/сек всегда.
 // Старая еда без kind в сумке — как Жареное мясо.
 const FOOD_KINDS = {
   cookedMeat: { name: 'Жареное мясо',    icon: '🍖', hp: 1 },
@@ -66,13 +62,7 @@ const FOOD_KINDS = {
 };
 function getFoodKindId(item) {
   const k = item && item.food && item.food.kind;
-  return FOOD_KINDS[k] ? k : 'cookedMeat';
-}
-// Текущая сытость героя (или null).
-function currentFoodKind(p) {
-  p = p || state.player;
-  if (!p || !(p.foodTimer > 0)) return null;
-  return FOOD_KINDS[p.foodKind] || FOOD_KINDS.cookedMeat;
+  return Object.hasOwn(FOOD_KINDS, k) ? k : 'cookedMeat';
 }
 // «+2 HP/с · на отдыхе +5 · +1 MP/с»
 function foodKindText(k) {
@@ -394,7 +384,7 @@ function activeArmorMilestones(item) {
 }
 
 function armorQualityBonus(item) {
-  return activeArmorMilestones(item).filter(m => m.kind === 'quality').length * 2;
+  return activeArmorMilestones(item).filter(m => m?.kind === 'quality').length * 2;
 }
 
 function getMilestoneBonus(item, milestoneIndex) {

@@ -15,7 +15,7 @@
 //  + v0.36.4: уйти можно только из города. Сборы: замер копит и расход зелий/микстур
 //    Окно само считает, сколько взять, и докупает у Торговца.
 //    Взятое уходит из сумки, остаток возвращается; кончилось — герой вернулся раньше.
-//    Таймеры бафов, сытости и блюда списываются за время в пути.
+//    Таймеры бафов и еды списываются за время в пути.
 //
 //  Данные — js/data/expeditions.js.
 // ========================================================
@@ -106,8 +106,7 @@ function expHuntEffects() {
     const def = GUILD_BUFFS[id];
     if (def && buff?.timer > 0 && (!def.mageOnly || p.classId === 'mage')) effects['guild:' + id] = buff.timer;
   });
-  if (p.foodTimer > 0) effects['food:' + (p.foodKind || 'cookedMeat')] = p.foodTimer;
-  if (p.dish?.timer > 0) effects['dish:' + p.dish.id] = p.dish.timer;
+  for (const meal of activeMeals(p)) effects[meal.key] = meal.timer;
   return effects;
 }
 
@@ -923,17 +922,8 @@ function expPickBagLine(rep) {
 function expBurnTimers(sec) {
   const p = state.player;
   if (!(sec > 0)) return false;
-  let any = false, recalc = false;
-  if (p.foodTimer > 0) {
-    any = true;
-    p.foodTimer -= sec;
-    if (p.foodTimer <= 0) { p.foodTimer = 0; p.foodTickAccum = 0; p.foodKind = null; }
-  }
-  if (p.dish && p.dish.timer > 0) {
-    any = true;
-    p.dish.timer -= sec;
-    if (p.dish.timer <= 0) { p.dish = null; recalc = true; }
-  }
+  let any = activeMeals(p).length > 0;
+  let recalc = advanceMealTimers(sec);
   ['guildBuffs', 'tavernBuffs'].forEach(k => {
     Object.values(p[k] || {}).forEach(b => {
       if (!b || !(b.timer > 0)) return;
@@ -951,7 +941,7 @@ function expAwardCards(template, variantId, rewardRolls) {
   const counts = new Map();
   const target = { id: template.id, variantId };
   for (let i = 0; i < rewardRolls; i++) {
-    const card = rollAlbumCard(target);
+    const card = rollAlbumCard(target, true);
     if (card) counts.set(card.name, (counts.get(card.name) || 0) + 1);
   }
   return Array.from(counts, ([name, count]) => count > 1 ? name + ' ×' + count : name);
@@ -1049,6 +1039,10 @@ async function expResolve(early) {
     updateMapUI();
     saveCurrentSlot();
     expShowReport(rep);
+    if (cards.length) {
+      logLoot('✦ Экспедиция · В альбоме · ' + cards.join(' · '), 'log-loot card-find-log');
+      cardFinds.notify();
+    }
   } finally {
     __expResolving = false;
   }
@@ -1087,7 +1081,7 @@ function expShowReport(rep) {
       const s = rep.supplies.map(x => `${x.name}: ушло ${expNum(x.used)}${x.left > 0 ? `, вернулось ${expNum(x.left)}` : ''}`).join(' · ');
       body += `<div class="exp-rep-supplies">🎒 ${s}</div>`;
     }
-    if (rep.burned) body += `<div class="exp-rep-supplies">⏳ Бафы и сытость тоже потратили ${expFormatDuration(rep.elapsed)}</div>`;
+    if (rep.burned) body += `<div class="exp-rep-supplies">⏳ Таймеры бафов и еды уменьшились на ${expFormatDuration(rep.elapsed)}</div>`;
   }
 
   const order = (typeof RARITY_ORDER !== 'undefined') ? RARITY_ORDER : [];

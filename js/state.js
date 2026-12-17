@@ -24,6 +24,7 @@ const state = {
     cheatRate: 1,
     inventory: [],
     cardAlbum: {},
+    cardFinds: [],
     pioneerRewardChecked: true,
     equipment: {
       earring1: null, earring2: null, necklace: null,
@@ -62,9 +63,8 @@ const state = {
     skillSlots: [null, null, null],
 
     currentLocation: 'town',
-    foodTimer: 0,
+    mealSlots: [null, null, null],
     foodTickAccum: 0,
-    dish: null,          // v0.20: { id, timer } — активное блюдо
     guildBuffs: {},
     tavernBuffs: {},
     weaponSkills: {},

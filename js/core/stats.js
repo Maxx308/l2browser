@@ -442,17 +442,20 @@ function calculatePlayerStats(p) {
     p.buffBonuses.push(`${buff.name}: ${details.join(', ')}`);
   });
 
-  // ---- v0.20: блюдо ----
-  const dish = p.dish && p.dish.timer > 0 ? DISHES[p.dish.id] : null;
-  if (dish) {
-    if (dish.pAtkPercent) p.pAtk = Math.floor(p.pAtk * (1 + dish.pAtkPercent / 100));
-    if (dish.mAtkPercent) p.mAtk = Math.floor(p.mAtk * (1 + dish.mAtkPercent / 100));
-    if (dish.pDefPercent) p.pDef = Math.floor(p.pDef * (1 + dish.pDefPercent / 100));
-    if (dish.mDefPercent) p.mDef = Math.floor(p.mDef * (1 + dish.mDefPercent / 100));
-    if (dish.atbPercent) p.atbSpeed *= 1 + dish.atbPercent / 100;
-    if (dish.maxHpPercent) p.maxHp = Math.floor(p.maxHp * (1 + dish.maxHpPercent / 100));
+  const mealBonuses = {};
+  for (const meal of activeMeals(p)) {
+    const dish = DISHES[meal.key.split(':')[1]];
+    if (!dish) continue;
+    for (const [stat, value] of Object.entries(dish)) {
+      if (typeof value === 'number') mealBonuses[stat] = (mealBonuses[stat] || 0) + value;
+    }
     p.buffBonuses.push(`${dish.name}: ${dish.text}`);
   }
+  for (const stat of ['pAtk', 'mAtk', 'pDef', 'mDef', 'maxHp']) {
+    const percent = mealBonuses[stat + 'Percent'];
+    if (percent) p[stat] = Math.floor(p[stat] * (100 + percent) / 100);
+  }
+  if (mealBonuses.atbPercent) p.atbSpeed *= 1 + mealBonuses.atbPercent / 100;
 
   applyCardAttackStats(p, cards);
 
@@ -486,9 +489,9 @@ function calculatePlayerStats(p) {
   }
   p.mpRegenOut = computeMpRegen(p.maxMp, false);
   p.mpRegenIn = computeMpRegen(p.maxMp, true) + (p.mpRegenInBonus || 0);
-  if (dish && dish.mpRegenPercent) {
-    p.mpRegenOut *= 1 + dish.mpRegenPercent / 100;
-    p.mpRegenIn *= 1 + dish.mpRegenPercent / 100;
+  if (mealBonuses.mpRegenPercent) {
+    p.mpRegenOut *= 1 + mealBonuses.mpRegenPercent / 100;
+    p.mpRegenIn *= 1 + mealBonuses.mpRegenPercent / 100;
   }
 
   if (p.hp > p.maxHp) p.hp = p.maxHp;

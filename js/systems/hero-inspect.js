@@ -14,7 +14,7 @@
 //  тексты выводятся через escapeHtml.
 // ========================================================
 
-const HERO_PROFILE_VERSION = 1;
+const HERO_PROFILE_VERSION = 2;
 
 // Слоты «куклы» в порядке показа.
 const INSPECT_SLOTS = [
@@ -64,6 +64,10 @@ function buildHeroProfile(forceShow) {
       b: inspectCleanNums(it.bonusStats),
       rb: inspectCleanNums(it.refineBonuses),
     };
+    if (isMedallionArmor(it)) {
+      eq[key].cq = getCraftQuality(it);
+      eq[key].am = inspectArmorMilestones(it.armorMilestones, getItemTier(it));
+    }
   });
 
   const ws = {};
@@ -146,24 +150,42 @@ function inspectSafeStats(obj) {
   return out;
 }
 
+// Сохраняем позиции: пропуск в записи не сдвигает уровень следующих вех.
+function inspectArmorMilestones(raw, tier) {
+  if (!Array.isArray(raw)) return [];
+  return raw.slice(0, tier).map(medal => {
+    if (medal?.kind === 'quality') return { kind: 'quality' };
+    if (medal?.kind !== 'socket') return null;
+    if (medal.cardId == null) return { kind: 'socket' };
+    return typeof medal.cardId === 'string' && Object.hasOwn(ALBUM_EFFECTS, medal.cardId)
+      ? { kind: 'socket', cardId: medal.cardId } : null;
+  });
+}
+
 // Сырой предмет из снимка → безопасный предмет для подсказки (или null).
 function inspectSafeItem(raw) {
   if (!raw || typeof raw !== 'object' || typeof raw.n !== 'string') return null;
   const entry = getInspectCatalog().get(raw.n);
   if (!entry) return null;
-  return {
+  const tier = inspectInt(raw.t, 1, 10);
+  const item = {
     name: entry.name,                        // из каталога, не из снимка
     type: entry.type,
     setId: entry.setId,
     twoHanded: entry.twoHanded,
     icon: inspectIconHtml(entry),
     rarity: hasOwnKey(RARITIES, raw.r) ? raw.r : 'white',
-    refineLevel: inspectInt(raw.rl, 0, 30),
-    tier: inspectInt(raw.t, 1, 5),
+    refineLevel: inspectInt(raw.rl, 0, Math.max(30, getMaxRefine(tier))),
+    tier,
     stats: inspectSafeStats(raw.s),
     bonusStats: inspectSafeStats(raw.b),
     refineBonuses: inspectSafeStats(raw.rb),
   };
+  if (isMedallionArmor(item)) {
+    item.craftQuality = getCraftQuality({ craftQuality: raw.cq });
+    item.armorMilestones = inspectArmorMilestones(raw.am, tier);
+  }
+  return item;
 }
 
 function inspectSafeProfile(raw) {
@@ -200,6 +222,7 @@ async function openHeroInspect(row) {
   if (!row) return;
   const overlay = document.getElementById('inspect-overlay');
   if (!overlay) return;
+  closeInspectArmor(false);
   const request = ++inspectRequest;
   overlay.classList.add('active');
   renderInspectHeader(row);
@@ -237,6 +260,7 @@ async function openHeroInspect(row) {
 }
 
 function closeHeroInspect() {
+  closeInspectArmor(false);
   inspectRequest++;
   document.getElementById('inspect-overlay')?.classList.remove('active');
   if (typeof hideTooltip === 'function') hideTooltip();
@@ -280,7 +304,9 @@ function renderInspectBody(profile) {
     const it = profile.eq[key];
     if (!it) return `<div class="inspect-slot empty"><div class="inspect-slot-ico"></div><span>${label}</span></div>`;
     const color = (RARITIES[it.rarity] || RARITIES.white).color;
-    return `<div class="inspect-slot filled" style="--rc:${color}" data-slot="${key}">
+    const interactive = it.armorMilestones?.some(Boolean);
+    const interaction = interactive ? ' tabindex="0" role="button" aria-controls="inspect-armor" aria-expanded="false"' : '';
+    return `<div class="inspect-slot filled" style="--rc:${color}" data-slot="${key}"${interaction}>
         <div class="inspect-slot-ico">${it.icon || '❔'}${it.refineLevel ? `<em>+${it.refineLevel}</em>` : ''}</div>
         <span>${label}</span>
       </div>`;
@@ -335,10 +361,103 @@ function renderInspectBody(profile) {
   // Подсказки к вещам: наведение (ПК) и нажатие (телефон).
   body.querySelectorAll('.inspect-slot.filled').forEach(el => {
     const it = __inspectItems[el.dataset.slot];
-    el.onmouseenter = (e) => showItemTooltip(e, it);
+    const hasMedals = it.armorMilestones?.some(Boolean);
+    el.onmouseenter = event => {
+      if (!el.matches('[aria-expanded="true"]')) showItemTooltip(event, it);
+    };
     el.onmouseleave = () => hideTooltip();
-    el.onclick = (e) => { e.stopPropagation(); showItemTooltip(e, it); };
+    el.onclick = event => {
+      event.stopPropagation();
+      if (hasMedals) openInspectArmor(it, el);
+      else {
+        closeInspectArmor(false);
+        showItemTooltip(event, it);
+      }
+    };
+    if (hasMedals) el.onkeydown = event => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      el.click();
+    };
   });
+}
+
+// Подсказка в Зале славы работает с проверенным снимком и не меняет снаряжение.
+function closeInspectArmor(restoreFocus = true) {
+  const panel = document.getElementById('inspect-armor');
+  if (!panel || panel.hidden) return;
+  const overlay = document.getElementById('inspect-overlay');
+  const slot = overlay.querySelector('[aria-controls="inspect-armor"][aria-expanded="true"]');
+  panel.hidden = true;
+  document.getElementById('inspect-armor-scrim').hidden = true;
+  overlay.classList.remove('inspect-armor-open');
+  slot?.setAttribute('aria-expanded', 'false');
+  if (restoreFocus) slot?.focus({ preventScroll: true });
+}
+
+function openInspectArmor(item, slot) {
+  const panel = document.getElementById('inspect-armor');
+  if (!panel) return;
+  closeInspectArmor(false);
+  hideTooltip();
+  const medals = item.armorMilestones.flatMap((medal, index) => {
+    if (!medal) return [];
+    const level = (index + 1) * 5;
+    const card = armorMedalCard(medal);
+    return [{
+      level, card, active: item.refineLevel >= level,
+      kind: card ? 'filled' : medal.kind,
+      label: card ? card.name : medal.kind === 'quality' ? '+2% качества' : 'Пустое гнездо',
+      art: card?.art || (medal.kind === 'quality' ? 'img/materials/cut_topaz.webp' : ''),
+    }];
+  });
+  const craft = item.craftQuality || 0;
+  const bonus = armorQualityBonus(item);
+
+  panel.innerHTML = `
+    <header class="inspect-armor-head">
+      <div class="inspect-armor-icon">${item.icon}</div>
+      <div><h2 id="inspect-armor-title">${item.name}${getRefineSuffix(item)}</h2><p>Тир ${item.tier} · Броня</p></div>
+      <button type="button" class="btn inspect-armor-close" aria-label="Закрыть подсказку">✕</button>
+    </header>
+    <div class="inspect-armor-quality"><b>Качество +${craft + bonus}%</b><span>Ковка +${craft}% · вехи +${bonus}%</span></div>
+    <section class="armor-ledger inspect-armor-ledger" aria-label="Вехи подгонки">
+      <h3>Вехи подгонки</h3>
+      <div class="armor-pairs">${medals.map((medal, index) => `
+        <button type="button" class="armor-medal ${medal.kind}${medal.active ? '' : ' inactive'}"
+          data-medal="${index}" aria-pressed="false">
+          <i aria-hidden="true">${medal.art ? `<img src="${medal.art}" alt="">` : '◇'}</i>
+          <span>+${medal.level}<small>${medal.label}</small></span>
+        </button>`).join('')}</div>
+      <div class="inspect-medal-detail" aria-live="polite"></div>
+    </section>
+    <details class="inspect-armor-stats"><summary>Характеристики предмета</summary>${buildItemTooltip(item, false)}</details>`;
+
+  const detail = panel.querySelector('.inspect-medal-detail');
+  const buttons = [...panel.querySelectorAll('[data-medal]')];
+  function select(index) {
+    const medal = medals[index];
+    for (const [i, button] of buttons.entries()) button.setAttribute('aria-pressed', String(i === index));
+    const status = !medal.active ? 'Временно неактивно · нужна подгонка +' + medal.level
+      : medal.kind === 'socket' ? 'Гнездо открыто' : 'Эффект действует';
+    const effect = medal.card ? ALBUM_EFFECTS[medal.card.id] : medal.kind === 'socket'
+      ? 'В гнездо можно вставить карту монстра.' : 'Прибавка к качеству брони от этой вехи.';
+    const title = medal.card ? 'Карта «' + medal.card.name + '»' : medal.label;
+    detail.innerHTML = `
+      ${medal.art ? `<img src="${medal.art}" alt="">` : ''}
+      <div><h3>${title}</h3><p class="inspect-medal-status">${status}</p><p>${effect}</p></div>`;
+  }
+  let first = medals.findIndex(medal => medal.card && medal.active);
+  if (first < 0) first = medals.findIndex(medal => medal.card);
+  select(Math.max(0, first));
+  buttons.forEach((button, index) => { button.onclick = () => select(index); });
+  const close = panel.querySelector('.inspect-armor-close');
+  close.onclick = () => closeInspectArmor();
+  document.getElementById('inspect-overlay').classList.add('inspect-armor-open');
+  document.getElementById('inspect-armor-scrim').hidden = false;
+  slot.setAttribute('aria-expanded', 'true');
+  panel.hidden = false;
+  close.focus({ preventScroll: true });
 }
 
 // --------------------------------------------------------
@@ -371,5 +490,9 @@ document.addEventListener('click', (e) => {
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
   const overlay = document.getElementById('inspect-overlay');
-  if (overlay && overlay.classList.contains('active')) { e.stopImmediatePropagation(); closeHeroInspect(); }
+  if (overlay?.classList.contains('active')) {
+    e.stopImmediatePropagation();
+    if (overlay.classList.contains('inspect-armor-open')) closeInspectArmor();
+    else closeHeroInspect();
+  }
 }, true);

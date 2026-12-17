@@ -106,26 +106,32 @@ function restCampBonus() {
 
 function restRegenRates() {
   const p = state.player;
-  const k = typeof currentFoodKind === 'function' ? currentFoodKind(p) : null;
   const camp = restCampBonus();
   return {
     hp: 1 + (p.hpRegenOutBonus || 0) + camp.hp,
     mp: (p.mpRegenOut || 1) + (p.mpRegenOutBonus || 0) + camp.mp,
-    food: k ? k.hp + (k.restHp || 0) : 0,
-    foodMp: k ? (k.mp || 0) : 0,
   };
 }
 
-// Сколько секундных «тиков» нужно, чтобы набрать need, если первые foodTicks тиков дают rate + food.
-function restTicksFor(need, rate, food, foodTicks) {
+// У каждого блюда свой срок действия. Считаем восстановление по интервалам.
+function restTicksFor(need, rate, resource) {
   if (need <= 0) return 0;
-  if (food > 0 && foodTicks > 0) {
-    const fast = rate + food;
-    if (need <= fast * foodTicks) return Math.ceil(need / fast - 1e-9);
-    need -= fast * foodTicks;
-    return foodTicks + Math.ceil(need / rate - 1e-9);
+  const foods = activeMeals().flatMap(meal => {
+    if (!meal.key.startsWith('food:')) return [];
+    const def = mealDefinition(meal.key);
+    const extra = resource === 'hp' ? def.hp + (def.restHp || 0) : (def.mp || 0);
+    return extra ? [{extra, end: Math.floor(meal.timer)}] : [];
+  }).sort((a,b) => a.end - b.end);
+  let speed = rate + foods.reduce((sum, food) => sum + food.extra, 0);
+  let elapsed = 0;
+  for (const food of foods) {
+    const ticks = food.end - elapsed;
+    if (need <= speed * ticks) return elapsed + Math.ceil(need / speed - 1e-9);
+    need -= speed * ticks;
+    elapsed = food.end;
+    speed -= food.extra;
   }
-  return Math.ceil(need / rate - 1e-9);
+  return elapsed + Math.ceil(need / rate - 1e-9);
 }
 
 function restEtaSec() {
@@ -134,13 +140,13 @@ function restEtaSec() {
   let eta = 0;
   if (p.resumeHpPercent > 0 && p.maxHp > 0) {
     const need = p.maxHp * p.resumeHpPercent / 100 - p.hp;
-    const ticks = restTicksFor(need, r.hp, r.food, Math.floor(p.foodTimer || 0));
+    const ticks = restTicksFor(need, r.hp, 'hp');
     // до ближайшего тика осталось (1 − накопленная доля секунды)
     if (ticks > 0) eta = Math.max(eta, ticks - (state.regenAccumulator || 0));
   }
   if (p.resumeMpPercent > 0 && p.maxMp > 0) {
     const need = p.maxMp * p.resumeMpPercent / 100 - p.mp;
-    const ticks = restTicksFor(need, r.mp, r.foodMp, Math.floor(p.foodTimer || 0));
+    const ticks = restTicksFor(need, r.mp, 'mp');
     if (ticks > 0) eta = Math.max(eta, ticks - (state.mpRegenAccumulator || 0));
   }
   return Math.max(0, eta);

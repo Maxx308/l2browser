@@ -215,12 +215,13 @@ function smeltDust(from, to, n) {
 //  v0.37: ЧЕМ ПЛАТИТЬ ЗА ВЕЩЬ — пылью (тиры 1–3) или Огранёнными камнями (тир 4+).
 //  Возвращает { gem, color, name, cssColor, icon, have(), spend(n), fmt(n) }.
 // --------------------------------------------------------
-function getAlchemyPay(item) {
+function getAlchemyPay(item, { ascend = false } = {}) {
   const color = item.rarity;
   const dust = ALCHEMY_DUST[color];
   const cssColor = dust ? dust.color : '#c8c0b0';
   if (isGemTier(item.tier)) {
-    const name = getTierGemName(item.tier || ALCHEMY_GEM_TIER, color);
+    const tier = item.tier || ALCHEMY_GEM_TIER;
+    const name = getTierGemName(ascend ? getAscendGemTier(tier) : tier, color);
     const def = name ? SOUL_GEM_ITEMS[name] : null;
     return {
       gem: true, color, name: name || '?', cssColor,
@@ -631,7 +632,7 @@ function renderAlchemistAscend() {
 
   const list = getAscendItems();
   const intro = `<div class="alchemist-ascend-intro">Возвышение поднимает редкость на ступень: 🟢→🔵→🟣→🟡→🔴. ` +
-    `Платится пылью текущего цвета — как от ${ALCHEMY_ASCEND_ITEMS} распылённых таких же вещей. ` +
+    `Т1–Т3 оплачиваются пылью текущего цвета. Т4 — ${ALCHEMY_T4_GEM_ASCEND}, Т5 — ${ALCHEMY_T5_GEM_ASCEND} огранённых камней текущего цвета. ` +
     `Бонусы и подгонка сохраняются, добавляются новые очки.</div>`;
 
   if (list.length === 0) {
@@ -654,7 +655,7 @@ function buildAlchemistAscendCard(item, equipped) {
   card.className = 'alchemist-card alchemist-card-ascend rarity-' + rarity;
 
   const price = getAscendPrice(item);
-  const pay = getAlchemyPay(item);   // v0.37: пыль или Огранённые камни
+  const pay = getAlchemyPay(item, { ascend: true });
   const dustColor = pay.cssColor;
   const dustIcon = pay.icon;
   const have = pay.have();
@@ -701,7 +702,7 @@ function ascendItem(item) {
 
   const rarity = item.rarity;
   const price = getAscendPrice(item);
-  const pay = getAlchemyPay(item);   // v0.37: пыль или Огранённые камни
+  const pay = getAlchemyPay(item, { ascend: true });
   const have = pay.have();
   if (have < price) {
     showToast('⚠', `Мало: ${pay.name.toLowerCase()} ${have} / ${price}`);

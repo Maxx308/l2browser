@@ -15,7 +15,7 @@
 //  Больше ничего править не нужно.
 // ========================================================
 
-const SAVE_VERSION = 2;
+const SAVE_VERSION = 3;
 
 // Полная форма игрока. Ключ, которого нет в сейве, получает отсюда значение.
 // Порядок и содержимое повторяют state.js — держать их в согласии.
@@ -27,6 +27,7 @@ const SAVE_PLAYER_DEFAULTS = {
   cheatRate: 1,
   inventory: [],
   cardAlbum: {},
+  cardFinds: [],
   pioneerRewardChecked: false,
   equipment: {
     earring1: null, earring2: null, necklace: null,
@@ -54,10 +55,8 @@ const SAVE_PLAYER_DEFAULTS = {
   skillSlots: [null, null, null],
 
   currentLocation: 'town',
-  foodTimer: 0,
+  mealSlots: null,
   foodTickAccum: 0,
-  foodKind: null,
-  dish: null,
   guildBuffs: {},
   tavernBuffs: {},
   weaponSkills: {},
@@ -124,6 +123,9 @@ function saveNormalizePlayer(p) {
   });
 
   // массивы
+  p.cardFinds = Array.isArray(p.cardFinds)
+    ? p.cardFinds.filter(item => item && ALBUM_CARD_IDS.includes(item.id) && p.cardAlbum[item.id])
+    : [];
   if (!Array.isArray(p.inventory)) p.inventory = [];
   if (!Array.isArray(p.expeditionLoot)) p.expeditionLoot = [];
 
@@ -201,6 +203,7 @@ function migrateSavePayload(payload) {
 
   // 3) типы
   saveNormalizePlayer(payload.player);
+  normalizeMealSlots(payload.player);
   payload.player.inventory.forEach(syncArmorDefense);
   Object.values(payload.player.equipment).forEach(syncArmorDefense);
 

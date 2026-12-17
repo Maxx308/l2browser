@@ -127,7 +127,8 @@ function createAlbumSlot() {
     button.style.boxShadow = 'inset 0 0 12px #ffd058, 0 0 10px #ffc14e';
     button.title += ' · Новые карты';
   }
-  button.onclick = () => openMonsterAlbum();
+  button.classList.toggle('has-card-finds', state.player.cardFinds.length > 0);
+  button.onclick = () => state.player.cardFinds.length ? cardFinds.show(true) : openMonsterAlbum();
   return button;
 }
 
@@ -320,7 +321,7 @@ function albumDropRow(monster, unlocked) {
     <span class="chance${unlocked ? '' : ' chance-hidden'}">${unlocked ? percent : '???'}%</span></div>`;
 }
 
-function rollAlbumCard(monster) {
+function rollAlbumCard(monster, expedition = false) {
   if (monster.fled || monster.summoned) return null;
   const rate = ALBUM_DROP_RATE[monster.variantId];
   if (!rate || Math.random() >= rate) return null;
@@ -331,8 +332,10 @@ function rollAlbumCard(monster) {
   const card = ALL_HUNT_MONSTERS.find(m => m.id === id);
   if (!card) return null;
   const album = state.player.cardAlbum ||= {};
-  const entry = album[id] ||= { count: 0, unread: true };
+  const repeat = !!album[id];
+  const entry = album[id] ||= { count: 0, unread: false };
   entry.count++;
-  document.querySelectorAll('.album-slot').forEach(slot => slot.replaceWith(createAlbumSlot()));
+  // Сохраняем место встречи с Перевёртышем, даже если карта из другой локации.
+  state.player.cardFinds.push({ id, loc: getMonsterLocation(monster.id), expedition, repeat });
   return card;
 }

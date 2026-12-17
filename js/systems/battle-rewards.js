@@ -279,8 +279,8 @@ function onMonsterDeath(deadMonster) {
   const card = rollAlbumCard(m);
   if (card) {
     const message = 'Карта «' + card.name + '» добавлена в альбом';
-    logLoot('🃏 ' + message, 'log-loot', m.id === 'shapeshifter' ? 'Перевёртыш' : '');
-    showToast('🃏', message);
+    logLoot('🃏 ' + message, 'log-loot card-find-log', m.id === 'shapeshifter' ? 'Перевёртыш' : '');
+    logCombat('✦ Карта монстра добавлена в альбом', 'log-entry card-find-log');
   }
 
   updateBattleKillsCounter(m);
@@ -303,7 +303,10 @@ function onMonsterDeath(deadMonster) {
   monsterTagsOnDeath(m);   // v0.36: Вор, Падальщик, Злопамятный
 
   // Редкую карту сохраняем сразу, как и первую учебную добычу.
-  if (firstLootEarned || card) saveCurrentSlot();
+  if (firstLootEarned || card) {
+    saveCurrentSlot();
+    if (card) cardFinds.notify();
+  }
   else saveCurrentSlotSoon();   // v0.36.2: не чаще раза в несколько секунд (slots.js)
 
   // ========================================================
@@ -480,10 +483,9 @@ function onPlayerDeath() {
   if (typeof bumpChronicleCounter === 'function') bumpChronicleCounter('deaths');   // v0.30: скрытый счётчик
   if (typeof annalsFirst === 'function') annalsFirst('death', null, { loc: homeTown() });   // v0.32: очнулся в Андервуде
 
-  p.foodTimer = 0;
+  p.mealSlots.fill(null);
   p.foodTickAccum = 0;
-  p.foodKind = null;   // v0.35.1
-  p.dish = null;
+  renderMealSlots();
   p.guildBuffs = {};
   p.tavernBuffs = {};
 

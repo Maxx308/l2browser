@@ -653,7 +653,7 @@ function buildRecipeCard(r, category) {
       lines.push(`<div class="recipe-bonus food-duration">Не насыщает · то же блюдо продлевает, другое заменяет</div>`);
     } else {
       const k = FOOD_KINDS[getFoodKindId(r.result)];
-      lines.push(`<div class="recipe-bonus food-effect">${k.icon} Сытость: ${foodKindText(k)}</div>`);
+      lines.push(`<div class="recipe-bonus food-effect">${k.icon} Восстановление: ${foodKindText(k)}</div>`);
       lines.push(`<div class="recipe-bonus food-duration">${buffShopDur(getFoodDuration(r.result))} · та же еда складывается, другая заменяет</div>`);
     }
   }

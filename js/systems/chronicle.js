@@ -127,7 +127,7 @@ function annalsGuessFirsts(p, c) {
   if (Object.values(p.equipment || {}).some(it => it && it.refineLevel > 0)) f.refine = now;
   Object.keys(p.guildBuffs || {}).forEach(id => { if (p.guildBuffs[id] && p.guildBuffs[id].timer > 0) f['buff.' + id] = now; });
   Object.keys(p.tavernBuffs || {}).forEach(id => { if (p.tavernBuffs[id] && p.tavernBuffs[id].timer > 0) f['buff.' + id] = now; });
-  if (p.dish && p.dish.timer > 0) f['food.' + p.dish.id] = now;
+  for (const meal of activeMeals(p)) f['food.' + meal.key.split(':')[1]] = now;
   return f;
 }
 

@@ -49,14 +49,16 @@ const ALCHEMY_TIER_BASE = {
 //  Пыли тира 4 нет. Вещи тира 4 обслуживаются Огранёнными камнями своего цвета (souls.js):
 //    распыление вещи      → 1 камень её цвета;
 //    переролл             → 1 камень цвета вещи (зелёной — 2);
-//    возвышение Т4        → 50 камней текущего цвета;
+//    возвышение Т4        → 10 огранённых камней текущего цвета;
+//    возвышение Т5        → 30 таких же огранённых камней;
 //    переплавка камней    → 4 → 1 следующего цвета (до жёлтого), как у пыли.
 //  Сами Огранённые камни не распыляются: они и есть плата.
 // ========================================================
 const ALCHEMY_GEM_TIER = 4;
 const ALCHEMY_GEM_REROLL = { green: 2, blue: 1, purple: 1, yellow: 1, red: 1 };
 const ALCHEMY_GEM_ASCEND = 5;
-const ALCHEMY_T4_GEM_ASCEND = 50;
+const ALCHEMY_T4_GEM_ASCEND = 10;
+const ALCHEMY_T5_GEM_ASCEND = 30;
 
 function isGemTier(tier) { return (tier || 1) >= ALCHEMY_GEM_TIER; }
 
@@ -210,9 +212,15 @@ function getAscendTarget(item) {
   return RARITY_ORDER[i + 1];
 }
 
+// Для возвышения Т5 временно используются те же огранённые камни, что и у Т4.
+function getAscendGemTier(tier) {
+  return Number(tier) === 5 ? ALCHEMY_GEM_TIER : tier;
+}
+
 function getAscendPrice(item) {
   if (!getAscendTarget(item)) return 0;
   if (Number(item.tier) === 4) return ALCHEMY_T4_GEM_ASCEND;
+  if (Number(item.tier) === 5) return ALCHEMY_T5_GEM_ASCEND;
   if (isGemTier(item.tier)) return ALCHEMY_GEM_ASCEND;
   const base = ALCHEMY_TIER_BASE[item.tier || 1] || ALCHEMY_TIER_BASE[1];
   const mult = ALCHEMY_RARITY_MULT[item.rarity] || 1;

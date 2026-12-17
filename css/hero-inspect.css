@@ -127,3 +127,66 @@
 @media (max-width: 380px) {
   .inspect-doll { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+/* Медальоны при просмотре чужого снаряжения */
+.inspect-overlay.inspect-armor-open { gap: calc(14 * var(--u)); }
+.inspect-slot[aria-controls="inspect-armor"] { cursor: pointer; }
+.inspect-slot[aria-expanded="true"] .inspect-slot-ico {
+  outline: 2px solid var(--gold-bright);
+  box-shadow: 0 0 12px #ddb47266;
+}
+.inspect-armor-scrim { display: none; }
+.inspect-armor[hidden], .inspect-armor-scrim[hidden] { display: none; }
+.inspect-armor {
+  flex: 0 1 calc(410 * var(--u));
+  min-width: 0;
+  position: sticky;
+  top: 0;
+  align-self: flex-start;
+  box-sizing: border-box;
+  width: 100%;
+  max-height: calc(100dvh - 40 * var(--u));
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: calc(15 * var(--u));
+  color: #e6d9c8;
+  border: 1px solid #977144;
+  border-radius: calc(7 * var(--u));
+  background: linear-gradient(145deg, #302318, #19151a 55%);
+  box-shadow: 0 12px 32px #000b;
+}
+.inspect-armor-head { display: grid; grid-template-columns: auto 1fr auto; align-items: start; gap: 9px; }
+.inspect-armor-head h2 { font-size: var(--fs-h1); line-height: 1.15; color: #ffe4a3; margin: 0 0 5px; }
+.inspect-armor-head p, .inspect-medal-detail p { margin: 0; }
+.inspect-armor-head p { color: #cdbfa9; }
+.inspect-armor-icon {
+  width: 56px; height: 56px; display: grid; place-items: center;
+  border: 1px solid #8e693c; border-radius: 5px; background: #100d13;
+}
+.inspect-armor-icon > img, .inspect-armor-icon > svg { width: 100%; height: 100%; object-fit: contain; }
+.inspect-armor .inspect-armor-close { padding: 3px 8px; }
+.inspect-armor-quality {
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 5px 12px;
+  margin: 10px 0; padding-top: 9px; border-top: 1px solid #65482d; color: #eacd97;
+}
+.inspect-armor-ledger.armor-ledger { padding: 10px; background: #151218; }
+.inspect-armor-ledger h3 { font-size: var(--fs-xl); margin: 0; color: #eecd8e; }
+.inspect-armor-ledger .armor-medal[aria-pressed="true"] { border-color: #e5b97c; background: #423120; }
+.inspect-medal-detail { display: flex; align-items: center; gap: 10px; border-top: 1px solid #65482d; margin-top: 10px; padding-top: 10px; }
+.inspect-medal-detail img { width: 48px; height: 64px; flex: none; object-fit: contain; border: 1px solid #8a6746; border-radius: 4px; background: #211821; }
+.inspect-medal-detail .inspect-medal-status { color: #e8c683; margin: 3px 0; }
+.inspect-armor-stats { margin-top: 10px; }
+.inspect-armor-stats summary { cursor: pointer; color: #e8c683; }
+.inspect-armor-stats .tt-name { margin-top: 8px; }
+@media (max-width: 820px) {
+  .inspect-armor {
+    position: fixed; inset: auto 0 0; z-index: 2; max-height: 91dvh;
+    border-radius: 12px 12px 0 0; padding-bottom: max(14px, env(safe-area-inset-bottom));
+  }
+  .inspect-armor-scrim:not([hidden]) { display: block; position: fixed; inset: 0; z-index: 1; background: #070509c7; }
+  .inspect-armor-open { overscroll-behavior: contain; }
+  .inspect-armor-ledger .armor-medal { flex-direction: row; justify-content: flex-start; background: #251c1b; border: 1px solid #65482d; gap: 5px; }
+  .inspect-armor-ledger .armor-medal small { display: block; white-space: normal; }
+  .inspect-armor-ledger .armor-medal:nth-child(odd):not(:last-child)::after { top: auto; right: -9px; }
+  .inspect-armor-ledger .armor-medal i { width: 34px; height: 34px; }
+}

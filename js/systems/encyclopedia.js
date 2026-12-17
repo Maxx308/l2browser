@@ -120,18 +120,11 @@ function loreBuffRows(kind, b) {
 function loreFoodArticle(r) {
   const dish = r.result.food && r.result.food.dish && DISHES[r.result.food.dish];
   const rows = [];
-  // v0.35.1: блюдо — только бонус; еда — сытость своего вида (FOOD_KINDS)
-  if (dish) {
-    rows.push(['Бонус', `${dish.text} на ${buffShopDur(DISH_DURATION)}`]);
-    rows.push(['Сытость', 'не даёт — только бонус']);
-    rows.push(['Одно за раз', 'другое блюдо заменяет бонус, то же — продлевает']);
-  } else {
-    const k = FOOD_KINDS[getFoodKindId(r.result)];
-    rows.push(['Сытость', `${foodKindText(k)} на ${buffShopDur(getFoodDuration(r.result))}`]);
-    rows.push(['Одна за раз', 'та же еда продлевает, другая заменяет — остаток прежней пропадает']);
-  }
+  const effect = dish ? dish.text : foodKindText(FOOD_KINDS[getFoodKindId(r.result)]);
+  rows.push(['Эффект', effect + ' · ' + buffShopDur(getFoodDuration(r.result))]);
+  rows.push(['Ячейки еды', 'Действуют до трёх разных блюд. Повторная порция продлевает эффект.']);
   rows.push(['Где взять', `Кузница, «Расходники»: ${r.materials.map(m => `${m.name} ×${m.qty}`).join(', ')} и ${buffShopNum(r.price)} Оболов`]);
-  rows.push(['При гибели', dish ? 'сытость и бонус пропадают' : 'сытость пропадает']);
+  rows.push(['При гибели', 'эффект пропадает']);
   return {
     id: 'food.' + r.id, cat: 'buffs', order: 4, title: r.name, kind: dish ? 'Блюдо' : 'Еда', icon: r.icon,
     parts: [{ key: 'food.' + r.id, text: LORE_FOOD_FLAVOR[r.id] || '', rows }],
@@ -163,8 +156,10 @@ function unlockLoreActiveBuffs() {
   const keys = [];
   Object.keys(p.guildBuffs || {}).forEach(id => { if (p.guildBuffs[id] && p.guildBuffs[id].timer > 0) keys.push('buff.' + id); });
   Object.keys(p.tavernBuffs || {}).forEach(id => { if (p.tavernBuffs[id] && p.tavernBuffs[id].timer > 0) keys.push('buff.' + id); });
-  if (p.dish && p.dish.timer > 0) keys.push('food.' + p.dish.id);
-  if (p.foodTimer > 0) keys.push('satiety');
+  for (const meal of activeMeals(p)) {
+    keys.push('food.' + meal.key.split(':')[1]);
+    if (meal.key.startsWith('food:')) keys.push('satiety');
+  }
   unlockLoreMany(keys, true);
 }
 function getLoreArticle(id) {

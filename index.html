@@ -109,40 +109,40 @@ applyTextFont(getSavedTextFont());
 <!-- v0.36.2: библиотека облака (Supabase, 213 КБ) переехала вниз, к остальным скриптам:
      в шапке она задерживала показ страницы, пока не скачается целиком. -->
 
-<link rel="stylesheet" href="css/base.css?v=0.49">
-<link rel="stylesheet" href="css/effects.css?v=0.49">
-<link rel="stylesheet" href="css/monsters.css?v=0.49">
-<link rel="stylesheet" href="css/city-map.css?v=0.49">
-<link rel="stylesheet" href="css/battle.css?v=0.49">
-<link rel="stylesheet" href="css/debuffs.css?v=0.49">
-<link rel="stylesheet" href="css/battle-autostop.css?v=0.49">
-<link rel="stylesheet" href="css/battle-arena.css?v=0.49">
-<link rel="stylesheet" href="css/underwood-fall.css?v=0.49">
-<link rel="stylesheet" href="css/battle-session.css?v=0.49">
-<link rel="stylesheet" href="css/battle-rest.css?v=0.49">
-<link rel="stylesheet" href="css/battle-layout.css?v=0.49">
-<link rel="stylesheet" href="css/inventory.css?v=0.49">
-<link rel="stylesheet" href="css/inventory-equip.css?v=0.49">
-<link rel="stylesheet" href="css/inventory-slots.css?v=0.49">
-<link rel="stylesheet" href="css/windows.css?v=0.49">
-<link rel="stylesheet" href="css/screens.css?v=0.49">
-<link rel="stylesheet" href="css/patches.css?v=0.49">
-<link rel="stylesheet" href="css/settings.css?v=0.49">
-<link rel="stylesheet" href="css/hunt-rewards.css?v=0.49">
-<link rel="stylesheet" href="css/cheat.css?v=0.49">
-<link rel="stylesheet" href="css/overlays.css?v=0.49">
-<link rel="stylesheet" href="css/dialogue.css?v=0.49">
-<link rel="stylesheet" href="css/storage.css?v=0.49">
-<link rel="stylesheet" href="css/refine.css?v=0.49">
-<link rel="stylesheet" href="css/alchemist.css?v=0.49">
-<link rel="stylesheet" href="css/leaderboard.css?v=0.49">
-<link rel="stylesheet" href="css/hero-inspect.css?v=0.49">
-<link rel="stylesheet" href="css/chronicle.css?v=0.49">
-<link rel="stylesheet" href="css/daynight.css?v=0.49">
-<link rel="stylesheet" href="css/expeditions.css?v=0.49">
-<link rel="stylesheet" href="css/subclass.css?v=0.49">
-<link rel="stylesheet" href="css/vip.css?v=0.49">
-<link rel="stylesheet" href="css/tutorial.css?v=0.49">
+<link rel="stylesheet" href="css/base.css?v=0.50">
+<link rel="stylesheet" href="css/effects.css?v=0.50">
+<link rel="stylesheet" href="css/monsters.css?v=0.50">
+<link rel="stylesheet" href="css/city-map.css?v=0.50">
+<link rel="stylesheet" href="css/battle.css?v=0.50">
+<link rel="stylesheet" href="css/debuffs.css?v=0.50">
+<link rel="stylesheet" href="css/battle-autostop.css?v=0.50">
+<link rel="stylesheet" href="css/battle-arena.css?v=0.50">
+<link rel="stylesheet" href="css/underwood-fall.css?v=0.50">
+<link rel="stylesheet" href="css/battle-session.css?v=0.50">
+<link rel="stylesheet" href="css/battle-rest.css?v=0.50">
+<link rel="stylesheet" href="css/battle-layout.css?v=0.50">
+<link rel="stylesheet" href="css/inventory.css?v=0.50">
+<link rel="stylesheet" href="css/inventory-equip.css?v=0.50">
+<link rel="stylesheet" href="css/inventory-slots.css?v=0.50">
+<link rel="stylesheet" href="css/windows.css?v=0.50">
+<link rel="stylesheet" href="css/screens.css?v=0.50">
+<link rel="stylesheet" href="css/patches.css?v=0.50">
+<link rel="stylesheet" href="css/settings.css?v=0.50">
+<link rel="stylesheet" href="css/hunt-rewards.css?v=0.50">
+<link rel="stylesheet" href="css/cheat.css?v=0.50">
+<link rel="stylesheet" href="css/overlays.css?v=0.50">
+<link rel="stylesheet" href="css/dialogue.css?v=0.50">
+<link rel="stylesheet" href="css/storage.css?v=0.50">
+<link rel="stylesheet" href="css/refine.css?v=0.50">
+<link rel="stylesheet" href="css/alchemist.css?v=0.50">
+<link rel="stylesheet" href="css/leaderboard.css?v=0.50">
+<link rel="stylesheet" href="css/hero-inspect.css?v=0.50">
+<link rel="stylesheet" href="css/chronicle.css?v=0.50">
+<link rel="stylesheet" href="css/daynight.css?v=0.50">
+<link rel="stylesheet" href="css/expeditions.css?v=0.50">
+<link rel="stylesheet" href="css/subclass.css?v=0.50">
+<link rel="stylesheet" href="css/vip.css?v=0.50">
+<link rel="stylesheet" href="css/tutorial.css?v=0.50">
 </head>
 <body>
 
@@ -571,6 +571,10 @@ applyTextFont(getSavedTextFont());
         </div>
         <div class="inventory-grid" id="inventory-grid"></div>
         <div class="inventory-pagination" id="inventory-pagination"></div>
+        <section class="inventory-meals" aria-labelledby="meals-title">
+          <h3 id="meals-title">Активные блюда</h3>
+          <div id="meal-slots"><button type="button"></button><button type="button"></button><button type="button"></button></div>
+        </section>
         <div class="inventory-full-msg" id="inventory-full-msg" style="display:none;">ИНВЕНТАРЬ ПЕРЕПОЛНЕН</div>
         <div class="inv-hint inv-hint-mouse">Клик — надеть, зелье и микстуру — в слот, еду — съесть · наведите — статы · перетащите в 🗑 — уничтожить</div>
         <div class="inv-hint inv-hint-touch">Нажмите — надеть, зелье — в слот, еду — съесть · подержите — статы · тяните в 🗑 — уничтожить</div>
@@ -1276,6 +1280,8 @@ applyTextFont(getSavedTextFont());
     </div>
     <div class="inspect-body" id="inspect-body"></div>
   </div>
+  <div id="inspect-armor-scrim" class="inspect-armor-scrim" onclick="closeInspectArmor()" hidden></div>
+  <aside id="inspect-armor" class="inspect-armor" aria-labelledby="inspect-armor-title" hidden></aside>
 </div>
 
 <dialog id="hunt-reward-dialog" class="hunt-reward-dialog" aria-labelledby="hunt-reward-title">
@@ -1544,6 +1550,12 @@ applyTextFont(getSavedTextFont());
 <!--  ПОДКЛЮЧЕНИЕ СКРИПТОВ                                        -->
 <!-- ============================================================ -->
 
+<dialog id="meal-dialog" aria-labelledby="meal-dialog-title">
+  <h2 id="meal-dialog-title"></h2>
+  <div id="meal-dialog-body"></div>
+  <form method="dialog"><button class="btn" autofocus>Закрыть</button></form>
+</dialog>
+
 <!-- v0.23: полоска боя, пока открыт инвентарь (бой идёт) -->
 <div class="bx-peek-bar" id="bx-peek-bar" onclick="returnToBattle()">
   <span class="bxp-icon">⚔</span>
@@ -1608,7 +1620,7 @@ applyTextFont(getSavedTextFont());
      v0.36.2: подключается здесь, а не в шапке (должна стоять раньше js/systems/cloud.js). -->
 <script src="js/vendor/supabase-2.118.0.js" defer></script>
 
-<script src="js/app.bundle.js?v=0.49" defer></script>
+<script src="js/app.bundle.js?v=0.50" defer></script>
 
 </body>
 </html>

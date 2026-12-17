@@ -41,27 +41,19 @@ function gameLoop() {
   if (state.player.expedition) return;   // Время в пути списывается при возвращении героя.
 
   let huntEffectsChanged = false;
-  // ---- ЕДА (сытность) ----
-  if (state.player.foodTimer > 0) {
-    state.player.foodTimer -= dt;
-    if (state.player.foodTimer <= 0) {
-      const k = FOOD_KINDS[state.player.foodKind] || FOOD_KINDS.cookedMeat;
-      state.player.foodTimer = 0;
-      state.player.foodTickAccum = 0;
-      state.player.foodKind = null;
-      huntEffectsChanged = true;
-      logCombat(`${k.icon} Действие сытности («${k.name}») закончилось.`, 'log-entry food');
-    }
+  const foodChanged = advanceMealTimers(dt, true);
+  if (foodChanged) {
+    refreshMealEffects();
+    huntEffectsChanged = true;
   }
-  if (state.player.foodTimer > 0 && state.player.classId) {
-    // v0.35.1: скорость — от вида еды (FOOD_KINDS): в бою hp, вне боя hp + restHp, мана — mp
-    const p = state.player;
-    const k = currentFoodKind(p);
+  const p = state.player;
+  const {hp: foodHp, mp: foodMp} = mealRegen(p, state.battle.active);
+  if ((foodHp || foodMp) && p.classId) {
     const inBattle = state.battle.active;
     p.foodTickAccum = (p.foodTickAccum || 0) + dt;
     while (p.foodTickAccum >= 1) {
       p.foodTickAccum -= 1;
-      const rate = k.hp + (inBattle ? 0 : (k.restHp || 0));
+      const rate = foodHp;
       if (p.hp < p.maxHp) {
         const heal = Math.min(rate, p.maxHp - p.hp);
         p.hp += heal;
@@ -69,26 +61,16 @@ function gameLoop() {
         else REGEN_SHOW.hp += heal;   // v0.34.1: на привале — вместе с обычной регенерацией
         if (inBattle && typeof subclassOnHeroHeal === 'function') subclassOnHeroHeal(heal, rate - heal);   // v0.38
       } else if (inBattle && typeof subclassOnHeroHeal === 'function') subclassOnHeroHeal(0, rate);   // v0.38: Благодать
-      if (k.mp && p.mp < p.maxMp) {
-        const mp = Math.min(k.mp, p.maxMp - p.mp);
+      if (foodMp && p.mp < p.maxMp) {
+        const mp = Math.min(foodMp, p.maxMp - p.mp);
         p.mp += mp;
         REGEN_SHOW.mp += mp;
       }
     }
   }
 
-  // ---- v0.20: блюдо ----
-  if (state.player.dish && state.player.dish.timer > 0) {
-    state.player.dish.timer -= dt;
-    if (state.player.dish.timer <= 0) {
-      const d = DISHES[state.player.dish.id];
-      state.player.dish = null;
-      huntEffectsChanged = true;
-      if (d) logCombat(`${d.icon} Действие блюда «${d.name}» закончилось.`, 'log-entry food');
-      recalcStats();
-      updateCharacterPanel();
-    }
-  }
+  if (!foodHp && !foodMp) p.foodTickAccum = 0;
+  updateMealTimers();
 
   // ---- Гильдейские баффы ----
   if (state.player.guildBuffs) {
@@ -112,6 +94,7 @@ function gameLoop() {
   }
 
   if (huntEffectsChanged && typeof expPaceStamp === 'function') expPaceStamp();
+  if (foodChanged) saveCurrentSlot();
 
   // ---- Баффы таверны ----
   if (state.player.tavernBuffs) {

@@ -77,8 +77,7 @@ function showEquipTooltip(e, slotKey) {
 }
 
 // ---------- ТУЛТИП ПРЕДМЕТА ----------
-function showItemTooltip(e, item) {
-  const tt = document.getElementById('item-tooltip');
+function buildItemTooltip(item, showMilestones = true) {
   const lines = [];
 
   const rarityId = item.rarity || 'white';
@@ -100,8 +99,10 @@ function showItemTooltip(e, item) {
     if (soulGem.cut) {
       const reroll = (typeof ALCHEMY_GEM_REROLL !== 'undefined' && ALCHEMY_GEM_REROLL[soulGem.color]) || 1;
       const ascendPrice = getAscendPrice({ tier: soulGem.tier, rarity: soulGem.color });
-      const ascend = ascendPrice ? ` · возвышение — ${ascendPrice}` : '';
-      lines.push(`<div class="tt-line" style="color:${nameColor};">Плата Алхимику за вещи тира ${soulGem.tier} того же цвета: переролл — ${reroll}${ascend}</div>`);
+      const t5Price = soulGem.tier === 4 ? getAscendPrice({ tier: 5, rarity: soulGem.color }) : 0;
+      const ascend = ascendPrice ? ` · возвышение Т${soulGem.tier} — ${ascendPrice}` : '';
+      const ascendT5 = t5Price ? ` · Т5 — ${t5Price}` : '';
+      lines.push(`<div class="tt-line" style="color:${nameColor};">Плата Алхимику за вещи тира ${soulGem.tier} того же цвета: переролл — ${reroll}${ascend}${ascendT5}</div>`);
     }
   } else if (rarity && rarityId !== 'white') {
     const bonusText = formatRarityBonus(item.bonusStats);
@@ -221,10 +222,11 @@ function showItemTooltip(e, item) {
     lines.push(`<div class="tt-line refine-title">🔧 Подгонка +${itemRefine}</div>`);
   }
 
-  if (isMedallionArmor(item) && item.armorMilestones?.length) {
+  if (showMilestones && isMedallionArmor(item) && item.armorMilestones?.some(Boolean)) {
     const extra = armorQualityBonus(item);
     lines.push(`<div class="tt-line refine-title">Качество +${(getCraftQuality(item) || 0) + extra}% · от вех +${extra}%</div>`);
     item.armorMilestones.forEach((medal, i) => {
+      if (!medal) return;
       const level = (i+1)*5;
       lines.push(`<div class="tt-line stat">${itemRefine >= level ? '✓' : '🔒'} +${level} · ${armorMedalLabel(medal)}</div>`);
     });
@@ -239,7 +241,7 @@ function showItemTooltip(e, item) {
     lines.push(`<div class="tt-line type" style="color: #a0d080;">Клик чтобы съесть. Не насыщает. То же блюдо продлевает (макс. 12 ч), другое заменяет.</div>`);
   } else if (item.food) {
     const k = FOOD_KINDS[getFoodKindId(item)];
-    lines.push(`<div class="tt-line food-effect">${k.icon} Сытость: ${foodKindText(k)} · ${buffShopDur(getFoodDuration(item))}</div>`);
+    lines.push(`<div class="tt-line food-effect">${k.icon} Восстановление: ${foodKindText(k)} · ${buffShopDur(getFoodDuration(item))}</div>`);
     lines.push(`<div class="tt-line type" style="color: #a0d080;">Клик чтобы съесть. Та же еда складывается (макс. 12 ч), другая заменяет.</div>`);
   }
   // v0.37.1: зелье и микстура — клик ставит в слот (inventory.js → useConsumableFromBag)
@@ -304,7 +306,12 @@ function showItemTooltip(e, item) {
     }
   }
 
-  tt.innerHTML = lines.join('');
+  return lines.join('');
+}
+
+function showItemTooltip(e, item) {
+  const tt = document.getElementById('item-tooltip');
+  tt.innerHTML = buildItemTooltip(item);
   tt.style.display = 'block';
   tt.style.left = Math.min(window.innerWidth - 320, e.clientX + 15) + 'px';
   tt.style.top = Math.min(window.innerHeight - 220, e.clientY + 15) + 'px';

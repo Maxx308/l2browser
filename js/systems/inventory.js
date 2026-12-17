@@ -625,6 +625,7 @@ function renderInventory() {
 
   renderInventoryPagination(pages);
   renderInventoryFullMessage();
+  renderMealSlots();
 }
 
 // ---------- ПАГИНАЦИЯ ----------
@@ -669,95 +670,6 @@ function renderInventoryFullMessage() {
   } else {
     msg.style.display = 'none';
   }
-}
-
-// ---------- ИСПОЛЬЗОВАНИЕ ЕДЫ И СВИТКОВ ----------
-function useFood(item) {
-  const p = state.player;
-  if (!p.classId) {
-    showToast('🍖', 'Сначала выберите класс');
-    logLoot(`Сначала выберите класс.`, 'log-info');
-    return;
-  }
-
-  // ---- v0.20: блюдо — бонус + сытность ----
-  if (item.food && item.food.dish && DISHES[item.food.dish]) { eatDish(item); return; }
-
-  const duration = getFoodDuration(item);
-  // v0.35.1: сытость одна — та же еда продлевает, другая заменяет (остаток прежней пропадает)
-  const kindId = getFoodKindId(item);
-  const kind = FOOD_KINDS[kindId];
-  const had = p.foodTimer > 0 ? (p.foodKind && FOOD_KINDS[p.foodKind] ? p.foodKind : 'cookedMeat') : null;
-  const same = had === kindId;
-
-  if (same) {
-    const freeSpace = MAX_BUFF_DURATION - p.foodTimer;
-    if (freeSpace <= 0) {
-      showToast(kind.icon, 'Сытость уже на максимуме (12 часов)');
-      logLoot(`Сытость уже на максимуме (12 часов).`, 'log-info');
-      return;
-    }
-    if (freeSpace < duration) {
-      const freeMin = Math.ceil(freeSpace / 60);
-      const addMin = Math.floor(duration / 60);
-      showToast(kind.icon, `Не поместится: до потолка ${freeMin} мин, еда даёт ${addMin} мин`);
-      logLoot(`Не поместится: до потолка ${freeMin} мин, а еда даёт ${addMin} мин.`, 'log-info');
-      return;
-    }
-  }
-
-  const lostMin = (!same && had) ? Math.ceil(p.foodTimer / 60) : 0;
-  // случайно ткнул в другую еду — не терять часы сытости молча
-  if (lostMin >= 5 && !confirm(`Сейчас действует «${FOOD_KINDS[had].name}» — ещё ${buffShopDur(Math.floor(p.foodTimer))}.\n\n«${kind.name}» заменит её, остаток пропадёт. Съесть?`)) return;
-  p.foodTimer = same ? addBuffTime(p.foodTimer, duration) : duration;
-  p.foodKind = kindId;
-  if (!same && typeof expPaceStamp === 'function') expPaceStamp();
-
-  const idx = p.inventory.indexOf(item);
-  item.qty--;
-  if (item.qty <= 0) p.inventory.splice(idx, 1);
-  logCombat(`${kind.icon} Съедено: ${item.name} — ${foodKindText(kind)}. ` +
-    (same ? 'Сытость продлена.' : had ? `Вместо «${FOOD_KINDS[had].name}» (пропало ${lostMin} мин).` : 'Сытость на ' + buffShopDur(duration) + '.'),
-    'log-entry food');
-  if (typeof unlockLoreMany === 'function') unlockLoreMany([loreFoodKey(item), 'satiety']);   // v0.32
-  if (typeof annalsFirst === 'function') annalsFirst(loreFoodKey(item));
-  renderInventory(); renderEffectsPanel();
-
-  showToast(kind.icon, same ? `Сытость +${buffShopDur(duration)}` : `${kind.name}: ${foodKindText(kind)}`);
-
-  saveCurrentSlot();
-}
-
-// v0.20: съесть блюдо. То же блюдо продлевает бонус, другое — заменяет.
-// v0.35.1: блюдо больше не насыщает — только бонус (сытость — от еды, FOOD_KINDS).
-function eatDish(item) {
-  const p = state.player;
-  const id = item.food.dish;
-  const dish = DISHES[id];
-  const dur = getFoodDuration(item);
-  const same = p.dish && p.dish.id === id && p.dish.timer > 0;
-  if (same && p.dish.timer + dur > MAX_BUFF_DURATION) {
-    const freeMin = Math.max(0, Math.ceil((MAX_BUFF_DURATION - p.dish.timer) / 60));
-    showToast(dish.icon, `Не поместится: до потолка ${freeMin} мин`);
-    logLoot(`${dish.name}: до потолка 12 часов осталось ${freeMin} мин.`, 'log-info');
-    return;
-  }
-  const replaced = p.dish && p.dish.timer > 0 && !same ? DISHES[p.dish.id] : null;
-  p.dish = { id, timer: same ? p.dish.timer + dur : dur };
-  if (!same && typeof expPaceStamp === 'function') expPaceStamp();
-
-  const idx = p.inventory.indexOf(item);
-  item.qty--;
-  if (item.qty <= 0) p.inventory.splice(idx, 1);
-
-  recalcStats();
-  if (typeof updateCharacterPanel === 'function') updateCharacterPanel();
-  logCombat(`${dish.icon} Съедено: ${dish.name} — ${dish.text}${replaced ? ` (вместо «${replaced.name}»)` : ''}.`, 'log-entry food');
-  showToast(dish.icon, `${dish.text} · ${Math.floor(p.dish.timer / 60)} мин`);
-  if (typeof unlockLoreMany === 'function') unlockLoreMany(['food.' + id]);   // v0.32 (v0.35.1: блюдо не насыщает)
-  if (typeof annalsFirst === 'function') annalsFirst('food.' + id);
-  renderInventory(); renderEffectsPanel();
-  saveCurrentSlot();
 }
 
 // ---------- ПОДПИСИ И НИЖНЯЯ ПАНЕЛЬ ----------

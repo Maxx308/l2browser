@@ -14,18 +14,10 @@ function renderEffectsPanel() {
   const eff = state.battle.activeEffects;
   const chips = [];
 
-  // Сытность (еда)
-  if (p.foodTimer > 0) {
-    // v0.35.1: сытость своего вида — значок и скорость от еды
-    const k = typeof currentFoodKind === 'function' ? currentFoodKind(p) : null;
-    const icon = k ? k.icon : '🍖';
-    const title = k ? `${k.name}: ${foodKindText(k)}` : 'Сытность';
-    chips.push(`<div class="effect-chip food" title="${title}"><span class="ec-icon">${icon}</span><span class="ec-name">Сытность${k && k.hp > 1 ? ' +' + k.hp : ''}${k && k.mp ? ' · мана' : ''}</span><span class="ec-value">${formatTime(p.foodTimer)}</span></div>`);
-  }
-  // v0.20: блюдо
-  if (p.dish && p.dish.timer > 0 && DISHES[p.dish.id]) {
-    const d = DISHES[p.dish.id];
-    chips.push(`<div class="effect-chip food" title="${d.name}: ${d.text}"><span class="ec-icon">${d.icon}</span><span class="ec-name">${d.text}</span><span class="ec-value">${formatTime(p.dish.timer)}</span></div>`);
+  for (const meal of activeMeals(p)) {
+    const def = mealDefinition(meal.key);
+    const description = def.text || foodKindText(def);
+    chips.push(`<div class="effect-chip food" title="${def.name} · ${description}"><span class="ec-icon">${def.icon}</span><span class="ec-name">${def.name}</span><span class="ec-value">${formatTime(meal.timer)}</span></div>`);
   }
 
   // Активная микстура

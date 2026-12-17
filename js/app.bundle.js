@@ -1,4 +1,4 @@
-// L2 BROWSER — СБОРКА v0.49 (build.js; правки — в js/**, а не сюда). Файлов: 113
+// L2 BROWSER — СБОРКА v0.50 (build.js; правки — в js/**, а не сюда). Файлов: 115
 // ==== ФАЙЛ js/data/config.js ====
 const CHEAT_MULTIPLIER = 10;
 const MP_COST_PER_ATTACK = 5;
@@ -28,12 +28,7 @@ ukha:       { name: 'Грибная уха',     icon: '🍜', hp: 2, mp: 1 },
 };
 function getFoodKindId(item) {
 const k = item && item.food && item.food.kind;
-return FOOD_KINDS[k] ? k : 'cookedMeat';
-}
-function currentFoodKind(p) {
-p = p || state.player;
-if (!p || !(p.foodTimer > 0)) return null;
-return FOOD_KINDS[p.foodKind] || FOOD_KINDS.cookedMeat;
+return Object.hasOwn(FOOD_KINDS, k) ? k : 'cookedMeat';
 }
 function foodKindText(k) {
 if (!k) return '';
@@ -259,7 +254,7 @@ if (!isMedallionArmor(item)) return [];
 return (item.armorMilestones || []).slice(0, Math.floor((item.refineLevel || 0) / 5));
 }
 function armorQualityBonus(item) {
-return activeArmorMilestones(item).filter(m => m.kind === 'quality').length * 2;
+return activeArmorMilestones(item).filter(m => m?.kind === 'quality').length * 2;
 }
 function getMilestoneBonus(item, milestoneIndex) {
 const idx = milestoneIndex || 1;
@@ -6441,6 +6436,17 @@ return Math.min(50, total);
 // ==== ФАЙЛ js/data/changelog.js ====
 const CHANGELOG = [
 {
+version: 'v0.50',
+date: '17.12.2026',
+title: 'Находки, еда и медальоны',
+changes: [
+{ icon: '🃏', text: 'Карты с охоты и из экспедиций открываются с анимацией. Непросмотренные находки ждут в альбоме и показываются при возвращении во вкладку' },
+{ icon: '🍲', text: 'Под сумкой появились три ячейки еды с таймерами. Эффекты разных блюд складываются, а включённый автоповтор расходует порции из сумки во время автоохоты' },
+{ icon: '🛡️', text: 'В Зале славы на броне можно осмотреть медальоны, пустые гнёзда и эффекты вставленных карт' },
+{ icon: '💎', text: 'Возвышение стоит 10 огранённых камней за ступень для Т4 и 30 для Т5. Камни нужны текущего цвета вещи' },
+],
+},
+{
 version: 'v0.49',
 date: '17.12.2026',
 title: 'Баланс охоты и награда первопроходцам',
@@ -7491,7 +7497,8 @@ const ALCHEMY_TIER_BASE = {
 const ALCHEMY_GEM_TIER = 4;
 const ALCHEMY_GEM_REROLL = { green: 2, blue: 1, purple: 1, yellow: 1, red: 1 };
 const ALCHEMY_GEM_ASCEND = 5;
-const ALCHEMY_T4_GEM_ASCEND = 50;
+const ALCHEMY_T4_GEM_ASCEND = 10;
+const ALCHEMY_T5_GEM_ASCEND = 30;
 function isGemTier(tier) { return (tier || 1) >= ALCHEMY_GEM_TIER; }
 const DUST_SCALE_VERSION = 2;
 const DUST_SCALE_DIVISOR = 10;
@@ -7584,9 +7591,13 @@ const i = RARITY_ORDER.indexOf(item.rarity);
 if (i < 0 || i >= RARITY_ORDER.length - 1) return null;
 return RARITY_ORDER[i + 1];
 }
+function getAscendGemTier(tier) {
+return Number(tier) === 5 ? ALCHEMY_GEM_TIER : tier;
+}
 function getAscendPrice(item) {
 if (!getAscendTarget(item)) return 0;
 if (Number(item.tier) === 4) return ALCHEMY_T4_GEM_ASCEND;
+if (Number(item.tier) === 5) return ALCHEMY_T5_GEM_ASCEND;
 if (isGemTier(item.tier)) return ALCHEMY_GEM_ASCEND;
 const base = ALCHEMY_TIER_BASE[item.tier || 1] || ALCHEMY_TIER_BASE[1];
 const mult = ALCHEMY_RARITY_MULT[item.rarity] || 1;
@@ -8609,12 +8620,11 @@ parts: [
 ],
 },
 satiety: {
-cat: 'buffs', order: 3, title: 'Сытость', kind: 'Еда',
+cat: 'buffs', order: 3, title: 'Активные блюда', kind: 'Еда',
 parts: [
 { key: 'satiety', text: 'В Андервуде говорят: голодный дерётся за еду, сытый — за дело. Пока действует сытость, к здоровью каждую секунду прибавляется ещё немного — и в бою, и на привале. Чем сытнее еда, тем больше продуктов на неё уходит.',
 rows: Object.values(FOOD_KINDS).map(k => [`${k.icon} ${k.name}`, foodKindText(k)]).concat([
-['Одна за раз', 'та же еда продлевает, другая заменяет — остаток прежней пропадает'],
-['Блюда', 'не насыщают — только свой бонус'],
+['Три ячейки', 'Эффекты трёх разных блюд складываются. Если места нет, можно выбрать блюдо для замены.'],
 ['Предел', `время складывается, до ${MAX_BUFF_DURATION / 3600} ч`],
 ['При гибели', 'пропадает'],
 ]) },
@@ -9499,6 +9509,7 @@ gold: 1000,
 cheatRate: 1,
 inventory: [],
 cardAlbum: {},
+cardFinds: [],
 pioneerRewardChecked: true,
 equipment: {
 earring1: null, earring2: null, necklace: null,
@@ -9527,9 +9538,8 @@ vipTitle: null,
 skillPts26: 0,
 skillSlots: [null, null, null],
 currentLocation: 'town',
-foodTimer: 0,
+mealSlots: [null, null, null],
 foodTickAccum: 0,
-dish: null,
 guildBuffs: {},
 tavernBuffs: {},
 weaponSkills: {},
@@ -10480,16 +10490,20 @@ if (buff.packMode === 'quiet') details.push('стаи меньше, подмог
 if (buff.packMode === 'provoke') details.push('стаи больше, подмога часто');
 p.buffBonuses.push(`${buff.name}: ${details.join(', ')}`);
 });
-const dish = p.dish && p.dish.timer > 0 ? DISHES[p.dish.id] : null;
-if (dish) {
-if (dish.pAtkPercent) p.pAtk = Math.floor(p.pAtk * (1 + dish.pAtkPercent / 100));
-if (dish.mAtkPercent) p.mAtk = Math.floor(p.mAtk * (1 + dish.mAtkPercent / 100));
-if (dish.pDefPercent) p.pDef = Math.floor(p.pDef * (1 + dish.pDefPercent / 100));
-if (dish.mDefPercent) p.mDef = Math.floor(p.mDef * (1 + dish.mDefPercent / 100));
-if (dish.atbPercent) p.atbSpeed *= 1 + dish.atbPercent / 100;
-if (dish.maxHpPercent) p.maxHp = Math.floor(p.maxHp * (1 + dish.maxHpPercent / 100));
+const mealBonuses = {};
+for (const meal of activeMeals(p)) {
+const dish = DISHES[meal.key.split(':')[1]];
+if (!dish) continue;
+for (const [stat, value] of Object.entries(dish)) {
+if (typeof value === 'number') mealBonuses[stat] = (mealBonuses[stat] || 0) + value;
+}
 p.buffBonuses.push(`${dish.name}: ${dish.text}`);
 }
+for (const stat of ['pAtk', 'mAtk', 'pDef', 'mDef', 'maxHp']) {
+const percent = mealBonuses[stat + 'Percent'];
+if (percent) p[stat] = Math.floor(p[stat] * (100 + percent) / 100);
+}
+if (mealBonuses.atbPercent) p.atbSpeed *= 1 + mealBonuses.atbPercent / 100;
 applyCardAttackStats(p, cards);
 const guildHpRegen = guildHpRegenFlat + p.maxHp * guildHpRegenMaxHpPercent / 100;
 p.hpRegenIn += guildHpRegen;
@@ -10515,9 +10529,9 @@ p.mpRegenInBonus = (p.mpRegenInBonus || 0) + itemMpRegenIn;
 }
 p.mpRegenOut = computeMpRegen(p.maxMp, false);
 p.mpRegenIn = computeMpRegen(p.maxMp, true) + (p.mpRegenInBonus || 0);
-if (dish && dish.mpRegenPercent) {
-p.mpRegenOut *= 1 + dish.mpRegenPercent / 100;
-p.mpRegenIn *= 1 + dish.mpRegenPercent / 100;
+if (mealBonuses.mpRegenPercent) {
+p.mpRegenOut *= 1 + mealBonuses.mpRegenPercent / 100;
+p.mpRegenIn *= 1 + mealBonuses.mpRegenPercent / 100;
 }
 if (p.hp > p.maxHp) p.hp = p.maxHp;
 if (p.mp > p.maxMp) p.mp = p.maxMp;
@@ -10651,15 +10665,10 @@ function renderEffectsPanel() {
 const p = state.player;
 const eff = state.battle.activeEffects;
 const chips = [];
-if (p.foodTimer > 0) {
-const k = typeof currentFoodKind === 'function' ? currentFoodKind(p) : null;
-const icon = k ? k.icon : '🍖';
-const title = k ? `${k.name}: ${foodKindText(k)}` : 'Сытность';
-chips.push(`<div class="effect-chip food" title="${title}"><span class="ec-icon">${icon}</span><span class="ec-name">Сытность${k && k.hp > 1 ? ' +' + k.hp : ''}${k && k.mp ? ' · мана' : ''}</span><span class="ec-value">${formatTime(p.foodTimer)}</span></div>`);
-}
-if (p.dish && p.dish.timer > 0 && DISHES[p.dish.id]) {
-const d = DISHES[p.dish.id];
-chips.push(`<div class="effect-chip food" title="${d.name}: ${d.text}"><span class="ec-icon">${d.icon}</span><span class="ec-name">${d.text}</span><span class="ec-value">${formatTime(p.dish.timer)}</span></div>`);
+for (const meal of activeMeals(p)) {
+const def = mealDefinition(meal.key);
+const description = def.text || foodKindText(def);
+chips.push(`<div class="effect-chip food" title="${def.name} · ${description}"><span class="ec-icon">${def.icon}</span><span class="ec-name">${def.name}</span><span class="ec-value">${formatTime(meal.timer)}</span></div>`);
 }
 const activeMix = state.battle.activeEffects.mixture;
 if (activeMix) {
@@ -10754,7 +10763,7 @@ setTimeout(() => el.classList.remove('flash-gold'), 1000);
 ;
 
 // ==== ФАЙЛ js/systems/save-migrate.js ====
-const SAVE_VERSION = 2;
+const SAVE_VERSION = 3;
 const SAVE_PLAYER_DEFAULTS = {
 name: 'Воич', classId: null, raceId: null, level: 1, xp: 0, xpNext: 100,
 hp: 0, maxHp: 0, mp: 0, maxMp: 0,
@@ -10763,6 +10772,7 @@ gold: 1000,
 cheatRate: 1,
 inventory: [],
 cardAlbum: {},
+cardFinds: [],
 pioneerRewardChecked: false,
 equipment: {
 earring1: null, earring2: null, necklace: null,
@@ -10786,10 +10796,8 @@ learnedSkills: {},
 skillPoints: 0,
 skillSlots: [null, null, null],
 currentLocation: 'town',
-foodTimer: 0,
+mealSlots: null,
 foodTickAccum: 0,
-foodKind: null,
-dish: null,
 guildBuffs: {},
 tavernBuffs: {},
 weaponSkills: {},
@@ -10840,6 +10848,9 @@ if (!Object.hasOwn(HUNT_REWARD_STATS, stat) || !getMonsterLocation(id)) delete p
 SAVE_PLAYER_DEFAULTS.equipment && Object.keys(SAVE_PLAYER_DEFAULTS.equipment).forEach(slot => {
 if (!(slot in p.equipment)) p.equipment[slot] = null;
 });
+p.cardFinds = Array.isArray(p.cardFinds)
+? p.cardFinds.filter(item => item && ALBUM_CARD_IDS.includes(item.id) && p.cardAlbum[item.id])
+: [];
 if (!Array.isArray(p.inventory)) p.inventory = [];
 if (!Array.isArray(p.expeditionLoot)) p.expeditionLoot = [];
 const slotN = p.subclass ? 4 : 3;
@@ -10892,6 +10903,7 @@ try { step(payload); } catch (e) { console.error('[save] миграция ' + v 
 }
 }
 saveNormalizePlayer(payload.player);
+normalizeMealSlots(payload.player);
 payload.player.inventory.forEach(syncArmorDefense);
 Object.values(payload.player.equipment).forEach(syncArmorDefense);
 if (typeof migrateDustScale === 'function') {
@@ -13035,7 +13047,7 @@ if (card) card.style.display = canSee ? '' : 'none';
 ;
 
 // ==== ФАЙЛ js/systems/hero-inspect.js ====
-const HERO_PROFILE_VERSION = 1;
+const HERO_PROFILE_VERSION = 2;
 const INSPECT_SLOTS = [
 { key: 'weapon',      label: 'Оружие' },
 { key: 'shield',      label: 'Левая рука' },
@@ -13075,6 +13087,10 @@ s: inspectCleanNums(it.stats),
 b: inspectCleanNums(it.bonusStats),
 rb: inspectCleanNums(it.refineBonuses),
 };
+if (isMedallionArmor(it)) {
+eq[key].cq = getCraftQuality(it);
+eq[key].am = inspectArmorMilestones(it.armorMilestones, getItemTier(it));
+}
 });
 const ws = {};
 Object.keys(WEAPON_SKILLS).forEach(c => { const l = getWeaponSkillLevel(c); if (l > 0) ws[c] = l; });
@@ -13143,23 +13159,39 @@ if (n) out[k] = n;
 });
 return out;
 }
+function inspectArmorMilestones(raw, tier) {
+if (!Array.isArray(raw)) return [];
+return raw.slice(0, tier).map(medal => {
+if (medal?.kind === 'quality') return { kind: 'quality' };
+if (medal?.kind !== 'socket') return null;
+if (medal.cardId == null) return { kind: 'socket' };
+return typeof medal.cardId === 'string' && Object.hasOwn(ALBUM_EFFECTS, medal.cardId)
+? { kind: 'socket', cardId: medal.cardId } : null;
+});
+}
 function inspectSafeItem(raw) {
 if (!raw || typeof raw !== 'object' || typeof raw.n !== 'string') return null;
 const entry = getInspectCatalog().get(raw.n);
 if (!entry) return null;
-return {
+const tier = inspectInt(raw.t, 1, 10);
+const item = {
 name: entry.name,
 type: entry.type,
 setId: entry.setId,
 twoHanded: entry.twoHanded,
 icon: inspectIconHtml(entry),
 rarity: hasOwnKey(RARITIES, raw.r) ? raw.r : 'white',
-refineLevel: inspectInt(raw.rl, 0, 30),
-tier: inspectInt(raw.t, 1, 5),
+refineLevel: inspectInt(raw.rl, 0, Math.max(30, getMaxRefine(tier))),
+tier,
 stats: inspectSafeStats(raw.s),
 bonusStats: inspectSafeStats(raw.b),
 refineBonuses: inspectSafeStats(raw.rb),
 };
+if (isMedallionArmor(item)) {
+item.craftQuality = getCraftQuality({ craftQuality: raw.cq });
+item.armorMilestones = inspectArmorMilestones(raw.am, tier);
+}
+return item;
 }
 function inspectSafeProfile(raw) {
 if (!raw || typeof raw !== 'object') return null;
@@ -13190,6 +13222,7 @@ async function openHeroInspect(row) {
 if (!row) return;
 const overlay = document.getElementById('inspect-overlay');
 if (!overlay) return;
+closeInspectArmor(false);
 const request = ++inspectRequest;
 overlay.classList.add('active');
 renderInspectHeader(row);
@@ -13222,6 +13255,7 @@ if (!profile) { body.innerHTML = inspectNote('⏳', 'Профиль ещё не 
 renderInspectBody(profile);
 }
 function closeHeroInspect() {
+closeInspectArmor(false);
 inspectRequest++;
 document.getElementById('inspect-overlay')?.classList.remove('active');
 if (typeof hideTooltip === 'function') hideTooltip();
@@ -13259,7 +13293,9 @@ const slots = INSPECT_SLOTS.map(({ key, label }) => {
 const it = profile.eq[key];
 if (!it) return `<div class="inspect-slot empty"><div class="inspect-slot-ico"></div><span>${label}</span></div>`;
 const color = (RARITIES[it.rarity] || RARITIES.white).color;
-return `<div class="inspect-slot filled" style="--rc:${color}" data-slot="${key}">
+const interactive = it.armorMilestones?.some(Boolean);
+const interaction = interactive ? ' tabindex="0" role="button" aria-controls="inspect-armor" aria-expanded="false"' : '';
+return `<div class="inspect-slot filled" style="--rc:${color}" data-slot="${key}"${interaction}>
         <div class="inspect-slot-ico">${it.icon || '❔'}${it.refineLevel ? `<em>+${it.refineLevel}</em>` : ''}</div>
         <span>${label}</span>
       </div>`;
@@ -13303,10 +13339,98 @@ body.innerHTML = `
     <div class="inspect-profs">${profHtml || '<span class="dim">Пока нет</span>'}</div>`;
 body.querySelectorAll('.inspect-slot.filled').forEach(el => {
 const it = __inspectItems[el.dataset.slot];
-el.onmouseenter = (e) => showItemTooltip(e, it);
+const hasMedals = it.armorMilestones?.some(Boolean);
+el.onmouseenter = event => {
+if (!el.matches('[aria-expanded="true"]')) showItemTooltip(event, it);
+};
 el.onmouseleave = () => hideTooltip();
-el.onclick = (e) => { e.stopPropagation(); showItemTooltip(e, it); };
+el.onclick = event => {
+event.stopPropagation();
+if (hasMedals) openInspectArmor(it, el);
+else {
+closeInspectArmor(false);
+showItemTooltip(event, it);
+}
+};
+if (hasMedals) el.onkeydown = event => {
+if (event.key !== 'Enter' && event.key !== ' ') return;
+event.preventDefault();
+el.click();
+};
 });
+}
+function closeInspectArmor(restoreFocus = true) {
+const panel = document.getElementById('inspect-armor');
+if (!panel || panel.hidden) return;
+const overlay = document.getElementById('inspect-overlay');
+const slot = overlay.querySelector('[aria-controls="inspect-armor"][aria-expanded="true"]');
+panel.hidden = true;
+document.getElementById('inspect-armor-scrim').hidden = true;
+overlay.classList.remove('inspect-armor-open');
+slot?.setAttribute('aria-expanded', 'false');
+if (restoreFocus) slot?.focus({ preventScroll: true });
+}
+function openInspectArmor(item, slot) {
+const panel = document.getElementById('inspect-armor');
+if (!panel) return;
+closeInspectArmor(false);
+hideTooltip();
+const medals = item.armorMilestones.flatMap((medal, index) => {
+if (!medal) return [];
+const level = (index + 1) * 5;
+const card = armorMedalCard(medal);
+return [{
+level, card, active: item.refineLevel >= level,
+kind: card ? 'filled' : medal.kind,
+label: card ? card.name : medal.kind === 'quality' ? '+2% качества' : 'Пустое гнездо',
+art: card?.art || (medal.kind === 'quality' ? 'img/materials/cut_topaz.webp' : ''),
+}];
+});
+const craft = item.craftQuality || 0;
+const bonus = armorQualityBonus(item);
+panel.innerHTML = `
+    <header class="inspect-armor-head">
+      <div class="inspect-armor-icon">${item.icon}</div>
+      <div><h2 id="inspect-armor-title">${item.name}${getRefineSuffix(item)}</h2><p>Тир ${item.tier} · Броня</p></div>
+      <button type="button" class="btn inspect-armor-close" aria-label="Закрыть подсказку">✕</button>
+    </header>
+    <div class="inspect-armor-quality"><b>Качество +${craft + bonus}%</b><span>Ковка +${craft}% · вехи +${bonus}%</span></div>
+    <section class="armor-ledger inspect-armor-ledger" aria-label="Вехи подгонки">
+      <h3>Вехи подгонки</h3>
+      <div class="armor-pairs">${medals.map((medal, index) => `
+        <button type="button" class="armor-medal ${medal.kind}${medal.active ? '' : ' inactive'}"
+          data-medal="${index}" aria-pressed="false">
+          <i aria-hidden="true">${medal.art ? `<img src="${medal.art}" alt="">` : '◇'}</i>
+          <span>+${medal.level}<small>${medal.label}</small></span>
+        </button>`).join('')}</div>
+      <div class="inspect-medal-detail" aria-live="polite"></div>
+    </section>
+    <details class="inspect-armor-stats"><summary>Характеристики предмета</summary>${buildItemTooltip(item, false)}</details>`;
+const detail = panel.querySelector('.inspect-medal-detail');
+const buttons = [...panel.querySelectorAll('[data-medal]')];
+function select(index) {
+const medal = medals[index];
+for (const [i, button] of buttons.entries()) button.setAttribute('aria-pressed', String(i === index));
+const status = !medal.active ? 'Временно неактивно · нужна подгонка +' + medal.level
+: medal.kind === 'socket' ? 'Гнездо открыто' : 'Эффект действует';
+const effect = medal.card ? ALBUM_EFFECTS[medal.card.id] : medal.kind === 'socket'
+? 'В гнездо можно вставить карту монстра.' : 'Прибавка к качеству брони от этой вехи.';
+const title = medal.card ? 'Карта «' + medal.card.name + '»' : medal.label;
+detail.innerHTML = `
+      ${medal.art ? `<img src="${medal.art}" alt="">` : ''}
+      <div><h3>${title}</h3><p class="inspect-medal-status">${status}</p><p>${effect}</p></div>`;
+}
+let first = medals.findIndex(medal => medal.card && medal.active);
+if (first < 0) first = medals.findIndex(medal => medal.card);
+select(Math.max(0, first));
+buttons.forEach((button, index) => { button.onclick = () => select(index); });
+const close = panel.querySelector('.inspect-armor-close');
+close.onclick = () => closeInspectArmor();
+document.getElementById('inspect-overlay').classList.add('inspect-armor-open');
+document.getElementById('inspect-armor-scrim').hidden = false;
+slot.setAttribute('aria-expanded', 'true');
+panel.hidden = false;
+close.focus({ preventScroll: true });
 }
 function renderProfilePrivacyButtons() {
 const cont = document.getElementById('profile-privacy-buttons');
@@ -13333,7 +13457,11 @@ if (overlay && overlay.classList.contains('active') && e.target === overlay) clo
 document.addEventListener('keydown', (e) => {
 if (e.key !== 'Escape') return;
 const overlay = document.getElementById('inspect-overlay');
-if (overlay && overlay.classList.contains('active')) { e.stopImmediatePropagation(); closeHeroInspect(); }
+if (overlay?.classList.contains('active')) {
+e.stopImmediatePropagation();
+if (overlay.classList.contains('inspect-armor-open')) closeInspectArmor();
+else closeHeroInspect();
+}
 }, true);
 
 ;
@@ -13344,6 +13472,8 @@ let pendingClassId = null;
 let pendingRaceId = 'human';
 let selectedStartSlot = null;
 function showStartScreen() {
+const meals = document.getElementById('meal-dialog');
+if (meals?.open) meals.close();
 if (document.getElementById('equip-compare')?.open) closeEquipmentComparison();
 document.getElementById('start-screen').classList.add('active');
 syncHuntRewardMotion();
@@ -13643,6 +13773,7 @@ if (pioneerReward) showPioneerReward(pioneerReward, proceed);
 else proceed();
 }
 function finishSlotEntry(opts, resumeTarget) {
+cardFinds.notify();
 fallOmensCheck();
 if (state.player.fallStage) {
 setTimeout(fallResume, 800);
@@ -13887,6 +14018,7 @@ state.player.cheatRate = 1;
 state.player.usedCheat = false;
 state.player.inventory = [];
 state.player.cardAlbum = {};
+state.player.cardFinds = [];
 state.player.pioneerRewardChecked = true;
 state.player.equipment = {
 earring1: null, earring2: null, necklace: null,
@@ -13915,14 +14047,12 @@ state.player.vipTitle = null;
 state.player.skillPts26 = 0;
 state.player.skillSlots = [null, null, null];
 state.player.currentLocation = 'town';
-state.player.foodTimer = 0;
+state.player.mealSlots = [null, null, null];
 state.player.foodTickAccum = 0;
-state.player.foodKind = null;
 state.player.ilgradOpen = false;
 state.player.underwoodFallen = false;
 state.player.fallStage = null;
 state.player.fallBattle = null;
-state.player.dish = null;
 state.player.guildBuffs = {};
 state.player.tavernBuffs = {};
 state.player.weaponSkills = {};
@@ -14518,8 +14648,7 @@ return;
 if (!item) return;
 showItemTooltip(e, item);
 }
-function showItemTooltip(e, item) {
-const tt = document.getElementById('item-tooltip');
+function buildItemTooltip(item, showMilestones = true) {
 const lines = [];
 const rarityId = item.rarity || 'white';
 const rarity = (typeof RARITIES !== 'undefined' && RARITIES[rarityId]) ? RARITIES[rarityId] : null;
@@ -14535,8 +14664,10 @@ if (y && dust) lines.push(`<div class="tt-line" style="color:${dust.color};">У 
 if (soulGem.cut) {
 const reroll = (typeof ALCHEMY_GEM_REROLL !== 'undefined' && ALCHEMY_GEM_REROLL[soulGem.color]) || 1;
 const ascendPrice = getAscendPrice({ tier: soulGem.tier, rarity: soulGem.color });
-const ascend = ascendPrice ? ` · возвышение — ${ascendPrice}` : '';
-lines.push(`<div class="tt-line" style="color:${nameColor};">Плата Алхимику за вещи тира ${soulGem.tier} того же цвета: переролл — ${reroll}${ascend}</div>`);
+const t5Price = soulGem.tier === 4 ? getAscendPrice({ tier: 5, rarity: soulGem.color }) : 0;
+const ascend = ascendPrice ? ` · возвышение Т${soulGem.tier} — ${ascendPrice}` : '';
+const ascendT5 = t5Price ? ` · Т5 — ${t5Price}` : '';
+lines.push(`<div class="tt-line" style="color:${nameColor};">Плата Алхимику за вещи тира ${soulGem.tier} того же цвета: переролл — ${reroll}${ascend}${ascendT5}</div>`);
 }
 } else if (rarity && rarityId !== 'white') {
 const bonusText = formatRarityBonus(item.bonusStats);
@@ -14632,10 +14763,11 @@ if (rb.dropBonusPercent) lines.push(`<div class="tt-line" style="color: #a0e080;
 } else if (itemRefine > 0) {
 lines.push(`<div class="tt-line refine-title">🔧 Подгонка +${itemRefine}</div>`);
 }
-if (isMedallionArmor(item) && item.armorMilestones?.length) {
+if (showMilestones && isMedallionArmor(item) && item.armorMilestones?.some(Boolean)) {
 const extra = armorQualityBonus(item);
 lines.push(`<div class="tt-line refine-title">Качество +${(getCraftQuality(item) || 0) + extra}% · от вех +${extra}%</div>`);
 item.armorMilestones.forEach((medal, i) => {
+if (!medal) return;
 const level = (i+1)*5;
 lines.push(`<div class="tt-line stat">${itemRefine >= level ? '✓' : '🔒'} +${level} · ${armorMedalLabel(medal)}</div>`);
 });
@@ -14647,7 +14779,7 @@ lines.push(`<div class="tt-line food-effect">${d.icon} ${d.text} · ${buffShopDu
 lines.push(`<div class="tt-line type" style="color: #a0d080;">Клик чтобы съесть. Не насыщает. То же блюдо продлевает (макс. 12 ч), другое заменяет.</div>`);
 } else if (item.food) {
 const k = FOOD_KINDS[getFoodKindId(item)];
-lines.push(`<div class="tt-line food-effect">${k.icon} Сытость: ${foodKindText(k)} · ${buffShopDur(getFoodDuration(item))}</div>`);
+lines.push(`<div class="tt-line food-effect">${k.icon} Восстановление: ${foodKindText(k)} · ${buffShopDur(getFoodDuration(item))}</div>`);
 lines.push(`<div class="tt-line type" style="color: #a0d080;">Клик чтобы съесть. Та же еда складывается (макс. 12 ч), другая заменяет.</div>`);
 }
 const consSlot = (typeof consumableSlotType === 'function') ? consumableSlotType(item) : null;
@@ -14703,7 +14835,11 @@ return `<br><span style="opacity:${on ? 1 : 0.55}">${on ? '✓ ' : ''}${i + 2} �
 lines.push(`<div class="tt-line set">${set.name}: ${eq}/${set.pieces.length}${tiers}${parts}<br>Полный сет: ${set.bonusText}${step2}</div>`);
 }
 }
-tt.innerHTML = lines.join('');
+return lines.join('');
+}
+function showItemTooltip(e, item) {
+const tt = document.getElementById('item-tooltip');
+tt.innerHTML = buildItemTooltip(item);
 tt.style.display = 'block';
 tt.style.left = Math.min(window.innerWidth - 320, e.clientX + 15) + 'px';
 tt.style.top = Math.min(window.innerHeight - 220, e.clientY + 15) + 'px';
@@ -17118,7 +17254,8 @@ if (Object.values(state.player.cardAlbum || {}).some(entry => entry?.unread)) {
 button.style.boxShadow = 'inset 0 0 12px #ffd058, 0 0 10px #ffc14e';
 button.title += ' · Новые карты';
 }
-button.onclick = () => openMonsterAlbum();
+button.classList.toggle('has-card-finds', state.player.cardFinds.length > 0);
+button.onclick = () => state.player.cardFinds.length ? cardFinds.show(true) : openMonsterAlbum();
 return button;
 }
 function openMonsterAlbum(picker = null) {
@@ -17303,7 +17440,7 @@ const percent = (rate * 100).toLocaleString('ru-RU', { maximumFractionDigits: 4 
 return `<div class="row" title="Сразу в альбом. Бонусы добычи не влияют на шанс.">${ALBUM_DROP_ICON}<span>${label}</span>
     <span class="chance${unlocked ? '' : ' chance-hidden'}">${unlocked ? percent : '???'}%</span></div>`;
 }
-function rollAlbumCard(monster) {
+function rollAlbumCard(monster, expedition = false) {
 if (monster.fled || monster.summoned) return null;
 const rate = ALBUM_DROP_RATE[monster.variantId];
 if (!rate || Math.random() >= rate) return null;
@@ -17314,11 +17451,235 @@ if (!Object.hasOwn(ALBUM_EFFECTS, id)) return null;
 const card = ALL_HUNT_MONSTERS.find(m => m.id === id);
 if (!card) return null;
 const album = state.player.cardAlbum ||= {};
-const entry = album[id] ||= { count: 0, unread: true };
+const repeat = !!album[id];
+const entry = album[id] ||= { count: 0, unread: false };
 entry.count++;
-document.querySelectorAll('.album-slot').forEach(slot => slot.replaceWith(createAlbumSlot()));
+state.player.cardFinds.push({ id, loc: getMonsterLocation(monster.id), expedition, repeat });
 return card;
 }
+
+;
+
+// ==== ФАЙЛ js/systems/card-finds.js ====
+const CARD_FIND_LAYOUT = `<style>
+*{box-sizing:border-box}
+button{color:inherit;cursor:pointer;font:inherit;touch-action:manipulation;border:0;border-radius:4px;padding:0}
+button:focus-visible{outline:2px solid ivory;outline-offset:4px}
+button:disabled{cursor:default}
+h1,p{margin:0;font-weight:normal}
+dialog{font:17px/1.4 Georgia,serif;overscroll-behavior:contain}
+dialog{max-width:none;max-height:none;width:100%;height:100%;padding:0;border:0;color:#efe0c7;background:radial-gradient(ellipse at center,#281905aa,#0b080bd9 62%,#060609ee);overflow:auto}
+dialog::backdrop{background:#05040a8a;backdrop-filter:blur(4px)}
+.scene{min-height:100%;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;isolation:isolate;overflow:hidden;padding:26px 12px;position:relative}
+
+.label{display:flex;align-items:center;gap:14px;letter-spacing:4px;color:#f0c27b}
+.label:before,.label:after{content:'';width:min(14vw,108px);height:1px;background:linear-gradient(90deg,transparent,#d99544)}
+.label:after{transform:rotate(180deg)}
+
+h1{font-size:clamp(30px,min(6vw,6.6vh),60px);line-height:1.13;color:#ffe1a0;text-shadow:0 2px 4px #130a03,0 0 28px #ffa72e60;margin:11px 0 8px}
+#sub{color:#d7c6ae;font-size:clamp(15px,2.1vh,19px)}
+
+.stage{width:min(56vw,31vh,270px);aspect-ratio:2/3;position:relative;margin:clamp(26px,4.6vh,52px) 0;perspective:1200px;isolation:isolate}
+.stage:before,.stage:after{content:'';position:absolute;inset:-40% -90%;z-index:-1;background:radial-gradient(ellipse,#ffdb86 0%,#ea931c88 28%,#96501b37 46%,transparent 68%);pointer-events:none}
+.stage:after{background:repeating-conic-gradient(#ffca610f 0deg,transparent 4deg,transparent 11deg,#ffbb3826 12deg,transparent 13deg);mask-image:radial-gradient(#000 12%,transparent 67%);animation:spin 80s linear infinite}
+
+#flip{width:100%;height:100%;position:relative;border:0;background:none;padding:0;display:block;animation:float 3s ease-in-out infinite}
+#rotor{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .85s cubic-bezier(.25,.68,.22,1)}
+.turned #rotor{transform:rotateY(180deg)}
+.turned #flip{animation:none}
+
+.face{position:absolute;inset:0;backface-visibility:hidden;border-radius:6%;overflow:hidden;border:2px solid #ffd281;box-shadow:0 0 0 3px #714216,0 0 0 4px #f3bf66,0 0 32px #ffae4166,inset 0 0 26px #000;background:radial-gradient(ellipse,#295162,#0c212d 56%,#050f18);display:block}
+.back svg{width:100%;height:100%;display:block}
+.back:after{content:'';position:absolute;inset:0;background:linear-gradient(115deg,transparent 38%,#fffbda38,transparent 62%);animation:shine 4s infinite}
+
+.front{transform:rotateY(180deg);background:radial-gradient(ellipse,#7a493d,#210f18 68%);outline:1px solid #e8ab57;outline-offset:-7px}
+.front img{width:100%;height:89%;object-fit:contain;filter:drop-shadow(0 4px 8px #000)}
+.front strong{position:absolute;bottom:0;left:0;width:100%;padding:15% 0 10%;background:linear-gradient(transparent,#140b0afc 47%);font-size:clamp(16px,3vh,25px);color:#ffe2a2;font-weight:normal}
+.front small{position:absolute;left:5%;top:4%;color:#ffe1a3;background:#160e0bda;padding:2px 6px;border:1px solid #ab7838;letter-spacing:1px}
+
+.spark{position:absolute;pointer-events:none;color:#ffdd88;text-shadow:0 0 6px #fb3,0 0 15px #f81;animation:rise var(--t) linear infinite;opacity:0}
+.burst{animation:burst 1.25s ease-out forwards}
+
+@keyframes rise{0%{transform:translateY(50px) scale(.25)}
+35%,72%{opacity:1}
+100%{transform:translateY(-100px) scale(.4);opacity:0}
+}
+@keyframes burst{0%{opacity:1}
+100%{opacity:0;transform:translate(var(--x),var(--y)) scale(.2)}
+}
+@keyframes spin{to{transform:rotate(360deg)}
+}
+@keyframes shine{0%,30%{transform:translateX(-110%)}
+75%,100%{transform:translateX(110%)}
+}
+@keyframes float{50%{transform:translateY(-7px)}
+}
+
+#effect{max-width:460px;margin:0 auto 17px;color:#fae3b1;font-size:18px;text-wrap:balance}
+.gold{background:linear-gradient(#ffe5a4,#e2a947 76%,#c88a37);color:#382009;font-weight:bold;min-width:215px;box-shadow:0 0 25px #e4922633,inset 0 0 0 2px #f7d180;border:1px solid #89551a;padding:12px 23px;font-size:18px}
+.link{background:none;border:none;color:#d0ba9b;font-size:15px;padding:13px 10px 0}
+.link:hover{text-decoration:underline}
+#progress{font-size:14px;color:#ffd47e;margin-top:10px}
+
+
+@media(max-width:640px){
+.label{letter-spacing:2px;font-size:11px}
+#effect{font-size:16px}
+h1{font-size:clamp(26px,7.8vw,40px)}
+.scene{padding:19px 12px}
+}
+@media(prefers-reduced-motion:reduce){
+*{animation:none!important;transition:none!important}
+.spark{opacity:.55}.burst{display:none}
+}
+</style>
+<dialog id="modal" aria-labelledby="title"><div class="scene">
+<div class="label" id="label"></div><h1 id="title"></h1><p id="sub"></p>
+<div class="stage" id="stage"><button id="flip" type="button" aria-label="Перевернуть карту"><span id="rotor"><span class="face back"><svg viewBox="0 0 240 360" xmlns="http://www.w3.org/2000/svg"><defs>
+<linearGradient id="gold" x2=".28" y2="1"><stop stop-color="#ffe9a7"/><stop offset=".35" stop-color="#ad6926"/><stop offset=".6" stop-color="#fff0b0"/><stop offset="1" stop-color="#c5863a"/></linearGradient>
+<pattern id="grid" width="24" height="36" patternUnits="userSpaceOnUse"><path d="M12 0L24 18 12 36 0 18Z" stroke="#abcfcc" stroke-opacity=".16" fill="none"/><circle cx="12" cy="18" r="1" fill="#edc46f66"/></pattern>
+<g id="c" stroke="url(#gold)" fill="none"><path d="M5 95V16Q5 5 16 5H110L61 10 39 15 15 39 10 61Z M12 46Q44 41 45 12 M14 76Q16 49 48 43T76 14 M15 83L51 48 92 15" stroke-width="2"/><path d="M13 13L30 15 15 30Z M23 32L35 25 32 37Z M16 52Q40 50 51 24Q49 50 16 52 M48 47Q78 48 80 20Q85 51 48 47" fill="url(#gold)"/></g>
+<g id="ray"><path d="M0 -88L12 -13 0 0 -12 -13Z" fill="#86502a" stroke="#ffdc87"/><path d="M0 -88V0L-12 -13Z" fill="url(#gold)"/></g>
+<g id="half"><use href="#c"/><use href="#c" transform="translate(240 0) scale(-1 1)"/><path d="M120 10L145 44 120 86 95 44Z M120 27L132 44 120 65 108 44Z M25 178L120 37 215 178" stroke="url(#gold)" fill="none"/><path fill="url(#gold)" d="M120 20L124 40 136 44 124 48 120 70 116 48 104 44 116 40Z"/></g></defs>
+<rect width="240" height="360" fill="url(#grid)"/><rect x="11" y="11" width="218" height="338" rx="6" fill="none" stroke="#d79e51"/><use href="#half"/><use href="#half" transform="translate(0 360) scale(1 -1)"/>
+<g transform="translate(120 180)"><circle r="93" fill="none" stroke="#c68e4d"/><circle r="84" fill="#0b1c28" stroke="url(#gold)" stroke-width="4"/><circle r="77" stroke="#fac568" stroke-width="5" stroke-dasharray="1 4.04" fill="none"/><circle r="69" fill="#163340" stroke="#e9b55d"/>
+<use href="#ray" transform="rotate(0) scale(1)"/><use href="#ray" transform="rotate(22.5) scale(0.54)"/><use href="#ray" transform="rotate(45) scale(0.76)"/><use href="#ray" transform="rotate(67.5) scale(0.54)"/><use href="#ray" transform="rotate(90) scale(1)"/><use href="#ray" transform="rotate(112.5) scale(0.54)"/><use href="#ray" transform="rotate(135) scale(0.76)"/><use href="#ray" transform="rotate(157.5) scale(0.54)"/><use href="#ray" transform="rotate(180) scale(1)"/><use href="#ray" transform="rotate(202.5) scale(0.54)"/><use href="#ray" transform="rotate(225) scale(0.76)"/><use href="#ray" transform="rotate(247.5) scale(0.54)"/><use href="#ray" transform="rotate(270) scale(1)"/><use href="#ray" transform="rotate(292.5) scale(0.54)"/><use href="#ray" transform="rotate(315) scale(0.76)"/><use href="#ray" transform="rotate(337.5) scale(0.54)"/>
+<circle r="29" fill="#0d202c" stroke="url(#gold)" stroke-width="3"/><path d="M0 -25L16 0 0 25 -16 0Z" fill="#53bdb3" stroke="#ffdc86" stroke-width="2"/><path d="M0 -23L0 0 -14 0Z" fill="#defff5"/><path d="M0 23V0H14Z" fill="#155d67"/></g></svg></span><span class="face front"><img id="portrait" alt=""><small id="num"></small><strong id="name"></strong></span></span></button></div>
+<p id="effect" hidden></p><button class="gold" id="action"></button><button class="link" id="later">Посмотреть позже</button><div id="progress"></div></div></dialog>`;
+const cardFinds = (() => {
+const title = document.title;
+let active = null;
+function sync() {
+const n = state.player.cardFinds.length;
+document.title = !n ? title : (n === 1 ? '🃏 Найдена карта!' : '🃏 Новые карты (' + n + ')') + ' — Андервуд';
+const tab = document.querySelector('.tab[data-tab="inventory"]');
+if (tab) {
+if (n) tab.dataset.cards = '✦ ' + n;
+else delete tab.dataset.cards;
+}
+for (const button of document.querySelectorAll('.album-slot')) {
+button.classList.toggle('has-card-finds', n > 0);
+}
+if (active) active.update();
+}
+function show(fromAlbum = false) {
+const queue = state.player.cardFinds;
+if (!queue.length || document.hidden || state.activeSlotIndex == null ||
+document.getElementById('pioneer-reward') ||
+document.getElementById('start-screen')?.classList.contains('active')) return;
+if (active) return;
+const host = document.createElement('div');
+host.id = 'card-find';
+document.body.append(host);
+const root = host.attachShadow({mode:'open'});
+root.innerHTML = CARD_FIND_LAYOUT;
+const $ = id => root.getElementById(id);
+const modal = $('modal'), stage = $('stage');
+const reduced = matchMedia('(prefers-reduced-motion:reduce)').matches;
+let viewed = 0, revealed = false, busy = false;
+function spark(burst) {
+const el = document.createElement('i');
+el.className = burst ? 'spark burst' : 'spark';
+el.textContent = Math.random() < .25 ? '✦' : '•';
+el.setAttribute('aria-hidden', 'true');
+const angle = Math.random() * Math.PI * 2;
+const distance = .6 + Math.random() * .55;
+const x = Math.cos(angle) * distance, y = Math.sin(angle) * distance;
+el.style.left = 50 + x * (burst ? 32 : 90) + '%';
+el.style.top = 50 + y * (burst ? 27 : 51) + '%';
+el.style.fontSize = 7 + Math.random() * 12 + 'px';
+el.style.setProperty('--x', x * 245 + 'px');
+el.style.setProperty('--y', y * 245 + 'px');
+el.style.setProperty('--t', 3 + Math.random() * 4 + 's');
+el.style.animationDelay = (burst ? 0 : -Math.random() * 7) + 's';
+stage.append(el);
+if (burst) setTimeout(() => el.remove(), 1400);
+}
+for (let i = 0; i < 80; i++) spark(false);
+function update() {
+const total = viewed + queue.length;
+const number = revealed ? viewed : viewed + 1;
+$('progress').textContent = total > 1 ? 'Карта ' + number + ' из ' + total : '';
+$('action').textContent = !revealed ? 'Перевернуть карту' : queue.length ? 'Следующая карта'
+: fromAlbum ? 'Открыть альбом' : 'Продолжить';
+$('later').hidden = busy || !queue.length;
+}
+function draw() {
+const item = queue[0];
+const card = ALL_HUNT_MONSTERS.find(m => m.id === item.id);
+revealed = false;
+$('rotor').style.transition = 'none';
+stage.classList.remove('turned');
+void stage.offsetWidth;
+$('rotor').style.transition = '';
+$('name').textContent = card.name;
+$('portrait').src = card.art;
+$('num').textContent = '№ ' + String(ALBUM_CARD_IDS.indexOf(item.id) + 1).padStart(3, '0');
+$('label').textContent = LOCATION_NAMES[item.loc] || 'Андервуд';
+$('title').textContent = 'Невероятная находка!';
+$('sub').textContent = item.expedition ? 'Из экспедиции вы привезли карту монстра.'
+: 'Во время охоты вам выпала карта монстра.';
+$('effect').textContent = ALBUM_EFFECTS[item.id];
+$('effect').hidden = true;
+$('flip').disabled = false;
+update();
+if (!modal.open) modal.showModal();
+$('action').focus({preventScroll:true});
+}
+function close() {
+modal.close();
+host.remove();
+active = null;
+}
+async function proceed() {
+if (busy) return;
+if (revealed) {
+if (queue.length) return draw();
+close();
+if (fromAlbum) openMonsterAlbum();
+return;
+}
+const item = queue[0];
+busy = true;
+$('flip').disabled = true;
+$('later').hidden = true;
+stage.classList.add('turned');
+if (!reduced) await new Promise(resolve => setTimeout(resolve, 370));
+if (!modal.open) return;
+if (!reduced) for (let i = 0; i < 62; i++) spark(true);
+$('title').textContent = 'Карта в альбоме';
+$('sub').textContent = item.repeat ? 'Ещё один экземпляр' : 'Новая находка';
+$('effect').hidden = false;
+if (!reduced) await new Promise(resolve => setTimeout(resolve, 500));
+if (!modal.open) return;
+if (document.hidden || queue !== state.player.cardFinds || queue[0] !== item) return close();
+queue.shift();
+viewed++;
+busy = false;
+revealed = true;
+sync();
+saveCurrentSlot();
+$('action').focus({preventScroll:true});
+}
+active = {update};
+modal.onkeydown = event => event.stopPropagation();
+modal.oncancel = event => {
+event.preventDefault();
+if (!busy) close();
+};
+$('action').onclick = $('flip').onclick = proceed;
+$('later').onclick = close;
+draw();
+}
+function notify() {
+sync();
+show();
+}
+document.addEventListener('visibilitychange', () => {
+if (!document.hidden && state.player.cardFinds.length) show();
+});
+return {notify, show};
+})();
 
 ;
 
@@ -17534,6 +17895,241 @@ $('all').onclick = () => reveal(drops.flatMap((card, i) => card ? [] : [i]), fal
 $('close').onclick = $('ok').onclick = () => $('detail').close();
 update();
 $('reward').showModal();
+}
+
+;
+
+// ==== ФАЙЛ js/systems/meals.js ====
+const FOOD_SLOT_COUNT = 3;
+function mealKey(item) {
+if (item?.type !== 'food') return '';
+return Object.hasOwn(DISHES, item.food?.dish) ? 'dish:' + item.food.dish : 'food:' + getFoodKindId(item);
+}
+function mealDefinition(key) {
+const [type, id] = String(key).split(':');
+if (type === 'food' && Object.hasOwn(FOOD_KINDS, id)) return FOOD_KINDS[id];
+if (type === 'dish' && Object.hasOwn(DISHES, id)) return DISHES[id];
+return null;
+}
+function normalizeMealSlots(p) {
+const old = [
+{key: 'food:' + (Object.hasOwn(FOOD_KINDS, p.foodKind) ? p.foodKind : 'cookedMeat'), timer: p.foodTimer},
+{key: 'dish:' + p.dish?.id, timer: p.dish?.timer},
+];
+const entries = Array.isArray(p.mealSlots) ? p.mealSlots : old;
+const seen = new Set();
+p.mealSlots = Array.from({length: FOOD_SLOT_COUNT}, (_, i) => {
+const meal = entries[i];
+if (!meal || !mealDefinition(meal.key) || !(Number.isFinite(meal.timer) && meal.timer > 0) || seen.has(meal.key)) return null;
+seen.add(meal.key);
+return {key: meal.key, timer: Math.min(MAX_BUFF_DURATION, meal.timer), repeat: meal.repeat === true};
+});
+delete p.foodKind;
+delete p.foodTimer;
+delete p.dish;
+}
+function activeMeals(p = state.player) {
+return p.mealSlots.filter(meal => meal && meal.timer > 0);
+}
+function mealRegen(p, inBattle) {
+let hp = 0, mp = 0;
+for (const meal of activeMeals(p)) {
+if (!meal.key.startsWith('food:')) continue;
+const def = mealDefinition(meal.key);
+hp += def.hp + (inBattle ? 0 : (def.restHp || 0));
+mp += def.mp || 0;
+}
+return {hp, mp};
+}
+function mealStock(key) {
+return state.player.inventory.filter(item => item.qty > 0 && mealKey(item) === key);
+}
+function mealApply(item, index, auto = false) {
+const p = state.player;
+const itemIndex = p.inventory.indexOf(item);
+if (itemIndex < 0 || !(item.qty > 0)) return false;
+const key = mealKey(item);
+const def = mealDefinition(key);
+if (!def) return false;
+const previous = p.mealSlots[index];
+const same = previous?.key === key;
+const timer = (same ? previous.timer : 0) + getFoodDuration(item);
+if (timer > MAX_BUFF_DURATION) {
+showToast(def.icon, 'Порция не помещается в предел 12 часов');
+return false;
+}
+p.mealSlots[index] = {key, timer, repeat: same && previous.repeat};
+if (--item.qty <= 0) p.inventory.splice(itemIndex, 1);
+logCombat(def.icon + (auto ? ' Автоохота · ' : ' Съедено · ') + def.name, 'log-entry food');
+if (!auto) {
+const loreKey = loreFoodKey(item);
+unlockLoreMany([loreKey, key.startsWith('food:') ? 'satiety' : null]);
+if (loreKey && typeof annalsFirst === 'function') annalsFirst(loreKey);
+}
+return true;
+}
+function refreshMealEffects() {
+recalcStats();
+updateCharacterPanel();
+renderInventory();
+renderEffectsPanel();
+}
+function useFood(item) {
+const p = state.player;
+const key = mealKey(item);
+if (!p.classId || !key || !p.inventory.includes(item) || p.expedition) return false;
+const same = p.mealSlots.findIndex(slot => slot?.key === key);
+const index = same >= 0 ? same : p.mealSlots.indexOf(null);
+if (index < 0) {
+showMealDialog('replace', item);
+return false;
+}
+if (!mealApply(item, index)) return false;
+refreshMealEffects();
+if (same < 0) expPaceStamp();
+saveCurrentSlot();
+return true;
+}
+function advanceMealTimers(seconds, allowRepeat = false) {
+const p = state.player;
+let changed = false;
+p.mealSlots.forEach((meal, index) => {
+if (!meal || meal.timer <= 0) return;
+meal.timer = Math.max(0, meal.timer - seconds);
+if (meal.timer > 0) return;
+const autoHunt = allowRepeat && meal.repeat && p.hp > 0 && expCurrentHuntKey();
+const next = autoHunt ? mealStock(meal.key)[0] : null;
+if (!next || !mealApply(next, index, true)) {
+p.mealSlots[index] = null;
+const def = mealDefinition(meal.key);
+logCombat(def.icon + ' Эффект закончился · ' + def.name, 'log-entry food');
+}
+changed = true;
+});
+return changed;
+}
+function mealIcon(key) {
+const [, id] = key.split(':');
+const recipe = RECIPES.consumables.find(r => r.id === id);
+return recipe?.result.icon || '';
+}
+function mealTime(timer) {
+const sec = Math.max(0, Math.ceil(timer));
+return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
+}
+function renderMealSlots() {
+const root = document.getElementById('meal-slots');
+if (!root) return;
+state.player.mealSlots.forEach((meal, index) => {
+const button = root.children[index];
+const def = meal && mealDefinition(meal.key);
+button.classList.toggle('empty', !def);
+button.setAttribute('aria-label', def ? def.name : 'Свободная ячейка еды');
+const art = def ? mealIcon(meal.key) : '';
+button.innerHTML = (art ? '<img alt="" src="' + art + '">' : '<span class="meal-empty-icon">＋</span>') +
+'<span><strong>' + (def?.name || 'Свободно') + '</strong><span class="meal-timer"></span></span>';
+button.onclick = () => {
+if (state.player.mealSlots[index]) showMealDialog(index);
+else {
+const search = document.getElementById('inv-search');
+if (search) search.value = '';
+document.querySelector('.inv-filters button[data-kind="food"]')?.click();
+}
+};
+});
+updateMealTimers();
+}
+function updateMealTimers() {
+const p = state.player;
+document.querySelectorAll('#meal-slots .meal-timer').forEach((el, i) => {
+const meal = p.mealSlots[i];
+const value = meal ? mealTime(meal.timer) + (meal.repeat ? ' ↻' : '') : '';
+if (el.textContent !== value) el.textContent = value;
+});
+const dialog = document.getElementById('meal-dialog');
+if (!dialog?.open) return;
+dialog.querySelectorAll('[data-meal-timer]').forEach(el => {
+const meal = p.mealSlots[Number(el.dataset.mealTimer)];
+el.textContent = meal ? mealTime(meal.timer) : 'Свободно';
+});
+if (dialog.dataset.mealKey && !p.mealSlots.some(meal => meal?.key === dialog.dataset.mealKey)) {
+dialog.close();
+return;
+}
+const stock = dialog.querySelector('[data-meal-stock]');
+if (stock) stock.textContent = mealStock(stock.dataset.mealStock).reduce((sum, item) => sum + item.qty, 0);
+}
+function showMealDialog(index, incoming) {
+const dialog = document.getElementById('meal-dialog');
+const p = state.player;
+const heading = document.getElementById('meal-dialog-title');
+const body = document.getElementById('meal-dialog-body');
+body.replaceChildren();
+delete dialog.dataset.mealKey;
+const add = (tag, text, parent = body) => {
+const el = document.createElement(tag);
+el.textContent = text;
+parent.append(el);
+return el;
+};
+if (index === 'replace') {
+heading.textContent = 'Какое блюдо заменить?';
+add('p', 'Съесть «' + mealDefinition(mealKey(incoming)).name + '». Оставшееся время выбранного блюда пропадёт.');
+p.mealSlots.forEach((meal, i) => {
+const row = add('button', '');
+row.type = 'button';
+row.className = 'btn meal-replace';
+add('span', meal ? mealDefinition(meal.key).name : 'Занять свободную ячейку', row);
+add('time', '', row).dataset.mealTimer = i;
+row.onclick = () => {
+dialog.close();
+if (p.expedition || !p.inventory.includes(incoming)) return;
+if (p.mealSlots[i] && p.mealSlots[i]?.key !== meal?.key) return useFood(incoming);
+if (!p.mealSlots[i] || p.mealSlots.some(slot => slot?.key === mealKey(incoming))) return useFood(incoming);
+if (mealApply(incoming, i)) {
+refreshMealEffects();
+expPaceStamp();
+saveCurrentSlot();
+}
+};
+});
+} else {
+const meal = p.mealSlots[index];
+if (!meal) return;
+const def = mealDefinition(meal.key);
+dialog.dataset.mealKey = meal.key;
+heading.textContent = def.name;
+const art = mealIcon(meal.key);
+if (art) {
+const icon = document.createElement('img');
+icon.src = art;
+icon.alt = '';
+heading.prepend(icon);
+}
+add('p', def.text || foodKindText(def));
+const metrics = add('div', '');
+metrics.className = 'meal-metrics';
+const remaining = add('div', 'Осталось', metrics);
+add('strong', '', remaining).dataset.mealTimer = index;
+const stock = add('div', 'Порций в сумке', metrics);
+add('strong', '', stock).dataset.mealStock = meal.key;
+const label = add('label', '');
+label.className = 'meal-repeat';
+const checkbox = add('input', '', label);
+checkbox.type = 'checkbox';
+checkbox.checked = meal.repeat;
+add('strong', 'Повторять на автоохоте', label);
+add('p', 'Когда эффект закончится на автоохоте, герой съест одну порцию из сумки.');
+checkbox.onchange = () => {
+const current = p.mealSlots[index];
+if (!current || current.key !== meal.key) return dialog.close();
+current.repeat = checkbox.checked;
+updateMealTimers();
+saveCurrentSlot();
+};
+}
+if (!dialog.open) dialog.showModal();
+updateMealTimers();
 }
 
 ;
@@ -18012,6 +18608,7 @@ grid.appendChild(slot);
 }
 renderInventoryPagination(pages);
 renderInventoryFullMessage();
+renderMealSlots();
 }
 function renderInventoryPagination(pages) {
 const cont = document.getElementById('inventory-pagination');
@@ -18046,78 +18643,6 @@ msg.style.display = 'block';
 } else {
 msg.style.display = 'none';
 }
-}
-function useFood(item) {
-const p = state.player;
-if (!p.classId) {
-showToast('🍖', 'Сначала выберите класс');
-logLoot(`Сначала выберите класс.`, 'log-info');
-return;
-}
-if (item.food && item.food.dish && DISHES[item.food.dish]) { eatDish(item); return; }
-const duration = getFoodDuration(item);
-const kindId = getFoodKindId(item);
-const kind = FOOD_KINDS[kindId];
-const had = p.foodTimer > 0 ? (p.foodKind && FOOD_KINDS[p.foodKind] ? p.foodKind : 'cookedMeat') : null;
-const same = had === kindId;
-if (same) {
-const freeSpace = MAX_BUFF_DURATION - p.foodTimer;
-if (freeSpace <= 0) {
-showToast(kind.icon, 'Сытость уже на максимуме (12 часов)');
-logLoot(`Сытость уже на максимуме (12 часов).`, 'log-info');
-return;
-}
-if (freeSpace < duration) {
-const freeMin = Math.ceil(freeSpace / 60);
-const addMin = Math.floor(duration / 60);
-showToast(kind.icon, `Не поместится: до потолка ${freeMin} мин, еда даёт ${addMin} мин`);
-logLoot(`Не поместится: до потолка ${freeMin} мин, а еда даёт ${addMin} мин.`, 'log-info');
-return;
-}
-}
-const lostMin = (!same && had) ? Math.ceil(p.foodTimer / 60) : 0;
-if (lostMin >= 5 && !confirm(`Сейчас действует «${FOOD_KINDS[had].name}» — ещё ${buffShopDur(Math.floor(p.foodTimer))}.\n\n«${kind.name}» заменит её, остаток пропадёт. Съесть?`)) return;
-p.foodTimer = same ? addBuffTime(p.foodTimer, duration) : duration;
-p.foodKind = kindId;
-if (!same && typeof expPaceStamp === 'function') expPaceStamp();
-const idx = p.inventory.indexOf(item);
-item.qty--;
-if (item.qty <= 0) p.inventory.splice(idx, 1);
-logCombat(`${kind.icon} Съедено: ${item.name} — ${foodKindText(kind)}. ` +
-(same ? 'Сытость продлена.' : had ? `Вместо «${FOOD_KINDS[had].name}» (пропало ${lostMin} мин).` : 'Сытость на ' + buffShopDur(duration) + '.'),
-'log-entry food');
-if (typeof unlockLoreMany === 'function') unlockLoreMany([loreFoodKey(item), 'satiety']);
-if (typeof annalsFirst === 'function') annalsFirst(loreFoodKey(item));
-renderInventory(); renderEffectsPanel();
-showToast(kind.icon, same ? `Сытость +${buffShopDur(duration)}` : `${kind.name}: ${foodKindText(kind)}`);
-saveCurrentSlot();
-}
-function eatDish(item) {
-const p = state.player;
-const id = item.food.dish;
-const dish = DISHES[id];
-const dur = getFoodDuration(item);
-const same = p.dish && p.dish.id === id && p.dish.timer > 0;
-if (same && p.dish.timer + dur > MAX_BUFF_DURATION) {
-const freeMin = Math.max(0, Math.ceil((MAX_BUFF_DURATION - p.dish.timer) / 60));
-showToast(dish.icon, `Не поместится: до потолка ${freeMin} мин`);
-logLoot(`${dish.name}: до потолка 12 часов осталось ${freeMin} мин.`, 'log-info');
-return;
-}
-const replaced = p.dish && p.dish.timer > 0 && !same ? DISHES[p.dish.id] : null;
-p.dish = { id, timer: same ? p.dish.timer + dur : dur };
-if (!same && typeof expPaceStamp === 'function') expPaceStamp();
-const idx = p.inventory.indexOf(item);
-item.qty--;
-if (item.qty <= 0) p.inventory.splice(idx, 1);
-recalcStats();
-if (typeof updateCharacterPanel === 'function') updateCharacterPanel();
-logCombat(`${dish.icon} Съедено: ${dish.name} — ${dish.text}${replaced ? ` (вместо «${replaced.name}»)` : ''}.`, 'log-entry food');
-showToast(dish.icon, `${dish.text} · ${Math.floor(p.dish.timer / 60)} мин`);
-if (typeof unlockLoreMany === 'function') unlockLoreMany(['food.' + id]);
-if (typeof annalsFirst === 'function') annalsFirst('food.' + id);
-renderInventory(); renderEffectsPanel();
-saveCurrentSlot();
 }
 function typeLabel(type) {
 const map = { weapon:'Оружие', shield:'Щит', helmet:'Шлем', armorTop:'Верхняя броня', armorBottom:'Нижняя броня',
@@ -19663,7 +20188,7 @@ lines.push(`<div class="recipe-bonus food-effect">${dish.icon} ${dish.text} на
 lines.push(`<div class="recipe-bonus food-duration">Не насыщает · то же блюдо продлевает, другое заменяет</div>`);
 } else {
 const k = FOOD_KINDS[getFoodKindId(r.result)];
-lines.push(`<div class="recipe-bonus food-effect">${k.icon} Сытость: ${foodKindText(k)}</div>`);
+lines.push(`<div class="recipe-bonus food-effect">${k.icon} Восстановление: ${foodKindText(k)}</div>`);
 lines.push(`<div class="recipe-bonus food-duration">${buffShopDur(getFoodDuration(r.result))} · та же еда складывается, другая заменяет</div>`);
 }
 }
@@ -21191,12 +21716,13 @@ updateInventoryFooter();
 renderAlchemistSmelt();
 saveCurrentSlot();
 }
-function getAlchemyPay(item) {
+function getAlchemyPay(item, { ascend = false } = {}) {
 const color = item.rarity;
 const dust = ALCHEMY_DUST[color];
 const cssColor = dust ? dust.color : '#c8c0b0';
 if (isGemTier(item.tier)) {
-const name = getTierGemName(item.tier || ALCHEMY_GEM_TIER, color);
+const tier = item.tier || ALCHEMY_GEM_TIER;
+const name = getTierGemName(ascend ? getAscendGemTier(tier) : tier, color);
 const def = name ? SOUL_GEM_ITEMS[name] : null;
 return {
 gem: true, color, name: name || '?', cssColor,
@@ -21503,7 +22029,7 @@ const pane = document.getElementById('alchemist-pane-ascend');
 if (!pane) return;
 const list = getAscendItems();
 const intro = `<div class="alchemist-ascend-intro">Возвышение поднимает редкость на ступень: 🟢→🔵→🟣→🟡→🔴. ` +
-`Платится пылью текущего цвета — как от ${ALCHEMY_ASCEND_ITEMS} распылённых таких же вещей. ` +
+`Т1–Т3 оплачиваются пылью текущего цвета. Т4 — ${ALCHEMY_T4_GEM_ASCEND}, Т5 — ${ALCHEMY_T5_GEM_ASCEND} огранённых камней текущего цвета. ` +
 `Бонусы и подгонка сохраняются, добавляются новые очки.</div>`;
 if (list.length === 0) {
 pane.innerHTML = intro + `<div class="alchemist-empty">Нечего возвышать.<br><span class="alchemist-empty-sub">Нужны вещи от зелёной до жёлтой — в сумке или надетые.</span></div>`;
@@ -21521,7 +22047,7 @@ const rarity = item.rarity;
 const target = getAscendTarget(item);
 card.className = 'alchemist-card alchemist-card-ascend rarity-' + rarity;
 const price = getAscendPrice(item);
-const pay = getAlchemyPay(item);
+const pay = getAlchemyPay(item, { ascend: true });
 const dustColor = pay.cssColor;
 const dustIcon = pay.icon;
 const have = pay.have();
@@ -21563,7 +22089,7 @@ const target = getAscendTarget(item);
 if (!target) return;
 const rarity = item.rarity;
 const price = getAscendPrice(item);
-const pay = getAlchemyPay(item);
+const pay = getAlchemyPay(item, { ascend: true });
 const have = pay.have();
 if (have < price) {
 showToast('⚠', `Мало: ${pay.name.toLowerCase()} ${have} / ${price}`);
@@ -22107,7 +22633,7 @@ if (typeof MINE_MONSTERS !== 'undefined' && kills.some(k => MINE_MONSTERS.some(m
 if (Object.values(p.equipment || {}).some(it => it && it.refineLevel > 0)) f.refine = now;
 Object.keys(p.guildBuffs || {}).forEach(id => { if (p.guildBuffs[id] && p.guildBuffs[id].timer > 0) f['buff.' + id] = now; });
 Object.keys(p.tavernBuffs || {}).forEach(id => { if (p.tavernBuffs[id] && p.tavernBuffs[id].timer > 0) f['buff.' + id] = now; });
-if (p.dish && p.dish.timer > 0) f['food.' + p.dish.id] = now;
+for (const meal of activeMeals(p)) f['food.' + meal.key.split(':')[1]] = now;
 return f;
 }
 function migrateBagEntries(c) {
@@ -23705,17 +24231,11 @@ return rows;
 function loreFoodArticle(r) {
 const dish = r.result.food && r.result.food.dish && DISHES[r.result.food.dish];
 const rows = [];
-if (dish) {
-rows.push(['Бонус', `${dish.text} на ${buffShopDur(DISH_DURATION)}`]);
-rows.push(['Сытость', 'не даёт — только бонус']);
-rows.push(['Одно за раз', 'другое блюдо заменяет бонус, то же — продлевает']);
-} else {
-const k = FOOD_KINDS[getFoodKindId(r.result)];
-rows.push(['Сытость', `${foodKindText(k)} на ${buffShopDur(getFoodDuration(r.result))}`]);
-rows.push(['Одна за раз', 'та же еда продлевает, другая заменяет — остаток прежней пропадает']);
-}
+const effect = dish ? dish.text : foodKindText(FOOD_KINDS[getFoodKindId(r.result)]);
+rows.push(['Эффект', effect + ' · ' + buffShopDur(getFoodDuration(r.result))]);
+rows.push(['Ячейки еды', 'Действуют до трёх разных блюд. Повторная порция продлевает эффект.']);
 rows.push(['Где взять', `Кузница, «Расходники»: ${r.materials.map(m => `${m.name} ×${m.qty}`).join(', ')} и ${buffShopNum(r.price)} Оболов`]);
-rows.push(['При гибели', dish ? 'сытость и бонус пропадают' : 'сытость пропадает']);
+rows.push(['При гибели', 'эффект пропадает']);
 return {
 id: 'food.' + r.id, cat: 'buffs', order: 4, title: r.name, kind: dish ? 'Блюдо' : 'Еда', icon: r.icon,
 parts: [{ key: 'food.' + r.id, text: LORE_FOOD_FLAVOR[r.id] || '', rows }],
@@ -23741,8 +24261,10 @@ const p = state.player;
 const keys = [];
 Object.keys(p.guildBuffs || {}).forEach(id => { if (p.guildBuffs[id] && p.guildBuffs[id].timer > 0) keys.push('buff.' + id); });
 Object.keys(p.tavernBuffs || {}).forEach(id => { if (p.tavernBuffs[id] && p.tavernBuffs[id].timer > 0) keys.push('buff.' + id); });
-if (p.dish && p.dish.timer > 0) keys.push('food.' + p.dish.id);
-if (p.foodTimer > 0) keys.push('satiety');
+for (const meal of activeMeals(p)) {
+keys.push('food.' + meal.key.split(':')[1]);
+if (meal.key.startsWith('food:')) keys.push('satiety');
+}
 unlockLoreMany(keys, true);
 }
 function getLoreArticle(id) {
@@ -33251,8 +33773,8 @@ else firstLootEarned = awardMonsterDeath(m);
 const card = rollAlbumCard(m);
 if (card) {
 const message = 'Карта «' + card.name + '» добавлена в альбом';
-logLoot('🃏 ' + message, 'log-loot', m.id === 'shapeshifter' ? 'Перевёртыш' : '');
-showToast('🃏', message);
+logLoot('🃏 ' + message, 'log-loot card-find-log', m.id === 'shapeshifter' ? 'Перевёртыш' : '');
+logCombat('✦ Карта монстра добавлена в альбом', 'log-entry card-find-log');
 }
 updateBattleKillsCounter(m);
 updateTopStatus();
@@ -33267,7 +33789,10 @@ if (typeof clearMonsterDebuffs === 'function') {
 clearMonsterDebuffs(m.index);
 }
 monsterTagsOnDeath(m);
-if (firstLootEarned || card) saveCurrentSlot();
+if (firstLootEarned || card) {
+saveCurrentSlot();
+if (card) cardFinds.notify();
+}
 else saveCurrentSlotSoon();
 const aliveLeft = state.battle.monsters.filter(x => x.hp > 0).length;
 if (aliveLeft > 0) {
@@ -33395,10 +33920,9 @@ p.xp = Math.max(0, p.xp - lostXp);
 logCombat(`☠ ${p.name} погиб. Потеряно ${lostXp} опыта (10%).`, 'log-entry loss');
 if (typeof bumpChronicleCounter === 'function') bumpChronicleCounter('deaths');
 if (typeof annalsFirst === 'function') annalsFirst('death', null, { loc: homeTown() });
-p.foodTimer = 0;
+p.mealSlots.fill(null);
 p.foodTickAccum = 0;
-p.foodKind = null;
-p.dish = null;
+renderMealSlots();
 p.guildBuffs = {};
 p.tavernBuffs = {};
 state.battle.activeEffects.mixture = null;
@@ -33869,25 +34393,19 @@ state.lastTick = now;
 flushPendingSlotSave(false);
 if (state.player.expedition) return;
 let huntEffectsChanged = false;
-if (state.player.foodTimer > 0) {
-state.player.foodTimer -= dt;
-if (state.player.foodTimer <= 0) {
-const k = FOOD_KINDS[state.player.foodKind] || FOOD_KINDS.cookedMeat;
-state.player.foodTimer = 0;
-state.player.foodTickAccum = 0;
-state.player.foodKind = null;
+const foodChanged = advanceMealTimers(dt, true);
+if (foodChanged) {
+refreshMealEffects();
 huntEffectsChanged = true;
-logCombat(`${k.icon} Действие сытности («${k.name}») закончилось.`, 'log-entry food');
 }
-}
-if (state.player.foodTimer > 0 && state.player.classId) {
 const p = state.player;
-const k = currentFoodKind(p);
+const {hp: foodHp, mp: foodMp} = mealRegen(p, state.battle.active);
+if ((foodHp || foodMp) && p.classId) {
 const inBattle = state.battle.active;
 p.foodTickAccum = (p.foodTickAccum || 0) + dt;
 while (p.foodTickAccum >= 1) {
 p.foodTickAccum -= 1;
-const rate = k.hp + (inBattle ? 0 : (k.restHp || 0));
+const rate = foodHp;
 if (p.hp < p.maxHp) {
 const heal = Math.min(rate, p.maxHp - p.hp);
 p.hp += heal;
@@ -33895,24 +34413,15 @@ if (inBattle) spawnFloatDamage('fighter-player', Math.floor(heal), 'food');
 else REGEN_SHOW.hp += heal;
 if (inBattle && typeof subclassOnHeroHeal === 'function') subclassOnHeroHeal(heal, rate - heal);
 } else if (inBattle && typeof subclassOnHeroHeal === 'function') subclassOnHeroHeal(0, rate);
-if (k.mp && p.mp < p.maxMp) {
-const mp = Math.min(k.mp, p.maxMp - p.mp);
+if (foodMp && p.mp < p.maxMp) {
+const mp = Math.min(foodMp, p.maxMp - p.mp);
 p.mp += mp;
 REGEN_SHOW.mp += mp;
 }
 }
 }
-if (state.player.dish && state.player.dish.timer > 0) {
-state.player.dish.timer -= dt;
-if (state.player.dish.timer <= 0) {
-const d = DISHES[state.player.dish.id];
-state.player.dish = null;
-huntEffectsChanged = true;
-if (d) logCombat(`${d.icon} Действие блюда «${d.name}» закончилось.`, 'log-entry food');
-recalcStats();
-updateCharacterPanel();
-}
-}
+if (!foodHp && !foodMp) p.foodTickAccum = 0;
+updateMealTimers();
 if (state.player.guildBuffs) {
 let needRecalc = false;
 Object.keys(state.player.guildBuffs).forEach(buffId => {
@@ -33933,6 +34442,7 @@ updateCharacterPanel();
 }
 }
 if (huntEffectsChanged && typeof expPaceStamp === 'function') expPaceStamp();
+if (foodChanged) saveCurrentSlot();
 if (state.player.tavernBuffs) {
 Object.keys(state.player.tavernBuffs).forEach(buffId => {
 const b = state.player.tavernBuffs[buffId];
@@ -36717,24 +37227,30 @@ return { hp: p.campHpRegen || 0, mp: p.campMpRegen || 0 };
 }
 function restRegenRates() {
 const p = state.player;
-const k = typeof currentFoodKind === 'function' ? currentFoodKind(p) : null;
 const camp = restCampBonus();
 return {
 hp: 1 + (p.hpRegenOutBonus || 0) + camp.hp,
 mp: (p.mpRegenOut || 1) + (p.mpRegenOutBonus || 0) + camp.mp,
-food: k ? k.hp + (k.restHp || 0) : 0,
-foodMp: k ? (k.mp || 0) : 0,
 };
 }
-function restTicksFor(need, rate, food, foodTicks) {
+function restTicksFor(need, rate, resource) {
 if (need <= 0) return 0;
-if (food > 0 && foodTicks > 0) {
-const fast = rate + food;
-if (need <= fast * foodTicks) return Math.ceil(need / fast - 1e-9);
-need -= fast * foodTicks;
-return foodTicks + Math.ceil(need / rate - 1e-9);
+const foods = activeMeals().flatMap(meal => {
+if (!meal.key.startsWith('food:')) return [];
+const def = mealDefinition(meal.key);
+const extra = resource === 'hp' ? def.hp + (def.restHp || 0) : (def.mp || 0);
+return extra ? [{extra, end: Math.floor(meal.timer)}] : [];
+}).sort((a,b) => a.end - b.end);
+let speed = rate + foods.reduce((sum, food) => sum + food.extra, 0);
+let elapsed = 0;
+for (const food of foods) {
+const ticks = food.end - elapsed;
+if (need <= speed * ticks) return elapsed + Math.ceil(need / speed - 1e-9);
+need -= speed * ticks;
+elapsed = food.end;
+speed -= food.extra;
 }
-return Math.ceil(need / rate - 1e-9);
+return elapsed + Math.ceil(need / rate - 1e-9);
 }
 function restEtaSec() {
 const p = state.player;
@@ -36742,12 +37258,12 @@ const r = restRegenRates();
 let eta = 0;
 if (p.resumeHpPercent > 0 && p.maxHp > 0) {
 const need = p.maxHp * p.resumeHpPercent / 100 - p.hp;
-const ticks = restTicksFor(need, r.hp, r.food, Math.floor(p.foodTimer || 0));
+const ticks = restTicksFor(need, r.hp, 'hp');
 if (ticks > 0) eta = Math.max(eta, ticks - (state.regenAccumulator || 0));
 }
 if (p.resumeMpPercent > 0 && p.maxMp > 0) {
 const need = p.maxMp * p.resumeMpPercent / 100 - p.mp;
-const ticks = restTicksFor(need, r.mp, r.foodMp, Math.floor(p.foodTimer || 0));
+const ticks = restTicksFor(need, r.mp, 'mp');
 if (ticks > 0) eta = Math.max(eta, ticks - (state.mpRegenAccumulator || 0));
 }
 return Math.max(0, eta);
@@ -36909,8 +37425,7 @@ Object.entries(p.guildBuffs || {}).forEach(([id, buff]) => {
 const def = GUILD_BUFFS[id];
 if (def && buff?.timer > 0 && (!def.mageOnly || p.classId === 'mage')) effects['guild:' + id] = buff.timer;
 });
-if (p.foodTimer > 0) effects['food:' + (p.foodKind || 'cookedMeat')] = p.foodTimer;
-if (p.dish?.timer > 0) effects['dish:' + p.dish.id] = p.dish.timer;
+for (const meal of activeMeals(p)) effects[meal.key] = meal.timer;
 return effects;
 }
 function expPaceEntry(key, effects) {
@@ -37636,17 +38151,8 @@ return heroText(line.replace('%kills%', expNum(rep.kills)));
 function expBurnTimers(sec) {
 const p = state.player;
 if (!(sec > 0)) return false;
-let any = false, recalc = false;
-if (p.foodTimer > 0) {
-any = true;
-p.foodTimer -= sec;
-if (p.foodTimer <= 0) { p.foodTimer = 0; p.foodTickAccum = 0; p.foodKind = null; }
-}
-if (p.dish && p.dish.timer > 0) {
-any = true;
-p.dish.timer -= sec;
-if (p.dish.timer <= 0) { p.dish = null; recalc = true; }
-}
+let any = activeMeals(p).length > 0;
+let recalc = advanceMealTimers(sec);
 ['guildBuffs', 'tavernBuffs'].forEach(k => {
 Object.values(p[k] || {}).forEach(b => {
 if (!b || !(b.timer > 0)) return;
@@ -37662,7 +38168,7 @@ function expAwardCards(template, variantId, rewardRolls) {
 const counts = new Map();
 const target = { id: template.id, variantId };
 for (let i = 0; i < rewardRolls; i++) {
-const card = rollAlbumCard(target);
+const card = rollAlbumCard(target, true);
 if (card) counts.set(card.name, (counts.get(card.name) || 0) + 1);
 }
 return Array.from(counts, ([name, count]) => count > 1 ? name + ' ×' + count : name);
@@ -37751,6 +38257,10 @@ updateCharacterPanel();
 updateMapUI();
 saveCurrentSlot();
 expShowReport(rep);
+if (cards.length) {
+logLoot('✦ Экспедиция · В альбоме · ' + cards.join(' · '), 'log-loot card-find-log');
+cardFinds.notify();
+}
 } finally {
 __expResolving = false;
 }
@@ -37785,7 +38295,7 @@ if (rep.supplies && rep.supplies.length) {
 const s = rep.supplies.map(x => `${x.name}: ушло ${expNum(x.used)}${x.left > 0 ? `, вернулось ${expNum(x.left)}` : ''}`).join(' · ');
 body += `<div class="exp-rep-supplies">🎒 ${s}</div>`;
 }
-if (rep.burned) body += `<div class="exp-rep-supplies">⏳ Бафы и сытость тоже потратили ${expFormatDuration(rep.elapsed)}</div>`;
+if (rep.burned) body += `<div class="exp-rep-supplies">⏳ Таймеры бафов и еды уменьшились на ${expFormatDuration(rep.elapsed)}</div>`;
 }
 const order = (typeof RARITY_ORDER !== 'undefined') ? RARITY_ORDER : [];
 const chips = pool.slice().sort((a, b) => (order.indexOf(b.drop.rarity) - order.indexOf(a.drop.rarity)) || (b.qty - a.qty)).map(e => {
