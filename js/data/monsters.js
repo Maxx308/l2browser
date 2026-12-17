@@ -113,7 +113,7 @@ const MONSTERS = [
       // ---- СЕТ «ПОТРЁПАННЫЙ»: ШЛЕМ (тир 1) ----
       { name: 'Потрёпанный шлем', icon: 'img/armor/patched_helm.webp',
         chance: 5, type: 'helmet', sellPrice: 8, tier: 1,
-        stats: { pDef: 1, hpBonus: 7 },
+        stats: { pDef: 2, hpBonus: 7 },
         setId: 'patched' },
     ],
   },
@@ -160,13 +160,13 @@ const MONSTERS = [
       // ---- СЕТ «ПОТРЁПАННЫЙ»: ВЕРХ (тир 1) ----
       { name: 'Потрёпанная куртка', icon: 'img/armor/patched_top.webp',
         chance: 10, type: 'armorTop', sellPrice: 12, tier: 1,
-        stats: { pDef: 2 },
+        stats: { pDef: 3 },
         setId: 'patched' },
 
       // ---- СЕТ «ПОТРЁПАННЫЙ»: НИЗ (тир 1) ----
       { name: 'Потрёпанные штаны', icon: 'img/armor/patched_bottom.webp',
         chance: 10, type: 'armorBottom', sellPrice: 12, tier: 1,
-        stats: { pDef: 2, mpBonus: 10 },
+        stats: { pDef: 3, mpBonus: 10 },
         setId: 'patched' },
     ],
   },
@@ -252,7 +252,7 @@ const MINE_MONSTERS = [
   {
     id: 'goblin', name: 'Гоблин', level: 7,   // v0.33: было 6
     tags: ['flesh', 'scavenger', 'coward', 'thief'],
-    hp: 176, atk: 26, xpReward: 2, attackType: 'physical',
+    hp: 176, atk: 34, xpReward: 2, attackType: 'physical',
     pDef: 28, mDef: 12,   // v0.20: было 46 — воины тоже могут фармить Копи
     goldMin: 40, goldMax: 60, goldChance: 80,   // v0.25: 0.21 Обола на 1 HP (было 30–60)
     art: 'img/monsters/goblin.webp',
@@ -269,7 +269,7 @@ const MINE_MONSTERS = [
     id: 'kobold', name: 'Кобольд', level: 9,   // v0.33: было 7
     tags: ['scaled', 'packmind', 'savage', 'formation'],
     pack: 'pack',   // v0.29: стайный
-    hp: 270, atk: 22, xpReward: 2, attackType: 'physical',   // v0.33: HP 242 → 270 (стая на 9 ур. давала слишком много опыта)
+    hp: 270, atk: 29, xpReward: 2, attackType: 'physical',   // v0.33: HP 242 → 270 (стая на 9 ур. давала слишком много опыта)
     pDef: 31, mDef: 14,   // v0.20: было 52
     goldMin: 65, goldMax: 95, goldChance: 80,   // v0.33: 0.24 Обола на 1 HP — по новому уровню (было 50–80)
     art: 'img/monsters/kobold.webp',
@@ -284,7 +284,7 @@ const MINE_MONSTERS = [
     id: 'arachnid', name: 'Арахнид', level: 11,   // v0.33: было 8
     tags: ['chitin', 'venomous', 'keen', 'sharp'],
     hp: 210, mp: 90, mpCost: 3,  // v0.36: мана и щит; часть здоровья ушла в ману (было 286 HP)
-    atk: 28, xpReward: 2, attackType: 'magic',
+    atk: 34, xpReward: 2, attackType: 'magic',
     pDef: 32, mDef: 25,   // v0.20: было 43
     goldMin: 80, goldMax: 110, goldChance: 80,   // v0.33: 0.26 Обола на 1 HP — по новому уровню (было 70–100)
     art: 'img/monsters/arachnid.webp',
@@ -301,7 +301,7 @@ const MINE_MONSTERS = [
     id: 'caveBat', name: 'Пещерный крылан', level: 13,
     tags: ['chitin', 'flying', 'packmind', 'keen', 'swift'],
     pack: 'pack',   // стая
-    hp: 400, atk: 28, xpReward: 2, attackType: 'physical',
+    hp: 400, atk: 36, xpReward: 2, attackType: 'physical',
     pDef: 35, mDef: 20,
     goldMin: 120, goldMax: 160, goldChance: 80,   // 0.28 Обола на 1 HP (формула: 0.15 + 0.01 × уровень)
     art: 'img/monsters/cave_bat.webp',
@@ -321,7 +321,7 @@ const MINE_MONSTERS = [
     id: 'golem', name: 'Каменный голем', level: 15,   // v0.33: было 10
     tags: ['construct', 'stone', 'lumbering', 'steadfast', 'thickhide'],
     pack: 'solo',   // v0.29: одиночка
-    hp: 580, atk: 32, xpReward: 2, attackType: 'physical',   // v0.33: HP 462 → 580 — 15 уровень даёт в 1.5 раза больше опыта
+    hp: 580, atk: 35, xpReward: 2, attackType: 'physical',   // v0.33: HP 462 → 580 — 15 уровень даёт в 1.5 раза больше опыта
     pDef: 39, mDef: 18,   // v0.20: было 65
     goldMin: 170, goldMax: 240, goldChance: 85,   // v0.33: 0.30 Обола на 1 HP — по новому уровню (было 110–160)
     art: 'img/monsters/golem.webp',
@@ -416,7 +416,7 @@ const OUTSKIRTS_MONSTERS = [
     id: 'undeadMilitia', name: 'Ополченец', level: 20,   // скелет городского ополчения (подробнее — в будущей статье Бестиария)
     weapon: 'swords', skill: 'doubleStrike', tags: ['dead', 'bone', 'warrior', 'formation', 'undying'],
     pack: 'pack',   // строем: стража города, так и не сменившаяся с поста
-    hp: 660, atk: 38, xpReward: 2, attackType: 'physical',
+    hp: 660, atk: 55, xpReward: 2, attackType: 'physical',
     pDef: 46, mDef: 22,   // кости: мечом плохо, магией легко
     goldMin: 210, goldMax: 250, goldChance: 85,
     art: 'img/monsters/undead_militia.webp',
@@ -429,7 +429,7 @@ const OUTSKIRTS_MONSTERS = [
     id: 'boneHound', name: 'Костяная гончая', level: 21,
     weapon: 'axes', skill: 'orcRage', tags: ['dead', 'bone', 'beast', 'thorny', 'packmind', 'savage', 'keen'],
     pack: 'pack',   // стая
-    hp: 680, atk: 42, xpReward: 2, attackType: 'physical',
+    hp: 680, atk: 54, xpReward: 2, attackType: 'physical',
     pDef: 36, mDef: 26,
     goldMin: 220, goldMax: 270, goldChance: 85,
     art: 'img/monsters/bone_hound.webp',
@@ -441,7 +441,7 @@ const OUTSKIRTS_MONSTERS = [
   {
     id: 'ghoul', name: 'Гуль', level: 22,
     weapon: 'daggers', skill: 'lifeDrain', tags: ['dead', 'flesh', 'scavenger', 'stench', 'roots', 'sharp'],
-    hp: 820, atk: 44, xpReward: 2, attackType: 'physical',
+    hp: 820, atk: 56, xpReward: 2, attackType: 'physical',
     pDef: 40, mDef: 28,
     goldMin: 270, goldMax: 340, goldChance: 85,
     art: 'img/monsters/ghoul.webp',
@@ -454,7 +454,7 @@ const OUTSKIRTS_MONSTERS = [
     id: 'weeper', name: 'Плакальщица', level: 23,
     weapon: 'spears', skill: 'discharge', tags: ['dead', 'ethereal', 'wail', 'undying'],
     hp: 555, mp: 240, mpCost: 6,  // v0.36: мана и щит; часть здоровья ушла в ману (было 760 HP)
-    atk: 46, xpReward: 2, attackType: 'magic',   // магический монстр локации
+    atk: 68, xpReward: 2, attackType: 'magic',   // магический монстр локации
     pDef: 30, mDef: 44,
     goldMin: 260, goldMax: 320, goldChance: 85,
     art: 'img/monsters/weeper.webp',
@@ -468,7 +468,7 @@ const OUTSKIRTS_MONSTERS = [
     id: 'boneColossus', name: 'Костяной колосс', level: 25,
     weapon: 'maces', skill: 'whirlwind', tags: ['construct', 'bone', 'lumbering', 'steadfast', 'siege'],
     pack: 'solo',   // одиночка
-    hp: 1150, atk: 52, xpReward: 2, attackType: 'hybrid',   // полумагический: то кулак, то разряд сердцевины
+    hp: 1150, atk: 58, xpReward: 2, attackType: 'hybrid',   // полумагический: то кулак, то разряд сердцевины
     pDef: 48, mDef: 34,
     goldMin: 410, goldMax: 510, goldChance: 85,
     art: 'img/monsters/bone_colossus.webp',
@@ -481,9 +481,7 @@ const OUTSKIRTS_MONSTERS = [
   },
 ];
 
-// Временные показатели новых противников для локального просмотра боя.
-const BELLY_PREVIEW_STATS = {
-  atk: 62,
+const BELLY_COMMON_STATS = {
   goldMin: 360, goldMax: 440, goldChance: 85,
   pack: 'solo', drops: [],
 };
@@ -495,7 +493,7 @@ const BELLY_MONSTERS = [
     basicSkill: 'crewRaid', skill: 'trip',
     tags: ['artel', 'warrior', 'flesh', 'keen', 'cave'],
     pack: 'crew',
-    hp: 1300, atk: 62, attackType: 'physical',
+    hp: 1800, atk: 90, attackType: 'physical',
     pDef: 135, mDef: 66,
     goldMin: 360, goldMax: 440, goldChance: 85,
     art: 'img/monsters/melkari-bonecarvers.webp',
@@ -508,13 +506,13 @@ const BELLY_MONSTERS = [
     ],
   },
   {
-    ...BELLY_PREVIEW_STATS,
+    ...BELLY_COMMON_STATS,
     id: 'sinewWeaver', name: 'Жилоплёт', level: 32, attackType: 'physical',
     tags: ['flying', 'beast', 'swift', 'sharp', 'cave'],
     weapon: 'daggers',
     skill: 'weaverBreath',
     skillRotation: [null, 'weaverBackstab', null, 'weaverFlurry'],
-    hp: 1500, pDef: 124, mDef: 77,
+    hp: 2000, atk: 100, pDef: 124, mDef: 77,
     art: 'img/monsters/sinew-weaver.webp',
     drops: [
       { name: 'Шовная нить', icon: 'img/materials/suture_thread.webp', chance: 3.5, type: 'material', sellPrice: 12 },
@@ -525,11 +523,11 @@ const BELLY_MONSTERS = [
     ],
   },
   {
-    ...BELLY_PREVIEW_STATS,
+    ...BELLY_COMMON_STATS,
     id: 'shapeshifter', name: 'Перевёртыш', level: 34, attackType: 'magic',
     tags: ['mimic', 'flesh', 'thickhide', 'cave'],
     weapon: 'spears',
-    hp: 1700, pDef: 144, mDef: 90,
+    hp: 2200, atk: 115, pDef: 144, mDef: 90,
     art: 'img/monsters/shapeshifter.webp',
     drops: [
       { name: 'Многоликая кожа', icon: 'img/materials/manyfaced_hide.webp', chance: 2.5, type: 'material', sellPrice: 12 },
@@ -540,13 +538,13 @@ const BELLY_MONSTERS = [
     ],
   },
   {
-    ...BELLY_PREVIEW_STATS,
+    ...BELLY_COMMON_STATS,
     id: 'deathKnight', name: 'Рыцарь смерти', level: 36, attackType: 'hybrid',
     tags: ['dead', 'bone', 'warrior', 'formation', 'summoner', 'cave'],
     weapon: 'swords',
     skill: 'knightSummon',
     skillRotation: ['knightChallenge', 'knightWave'],
-    hp: 2000, pDef: 168, mDef: 85,
+    hp: 2500, atk: 130, pDef: 168, mDef: 85,
     art: 'img/monsters/death-knight.webp',
     drops: [
       { name: 'Осколок клятвенных лат', icon: 'img/materials/sworn_armor_shard.webp', chance: 1.5, type: 'material', sellPrice: 14 },
@@ -558,12 +556,12 @@ const BELLY_MONSTERS = [
     ],
   },
   {
-    ...BELLY_PREVIEW_STATS,
+    ...BELLY_COMMON_STATS,
     id: 'lich', name: 'Лич', level: 38, attackType: 'magic',
     tags: ['dead', 'bone', 'summoner', 'cave'],
     skill: 'lichSummon',
     skillRotation: ['lichWeakness', 'lichBonds', null, 'lichWeakness', null, 'lichBonds', null],
-    hp: 2300, pDef: 124, mDef: 116,
+    hp: 2800, atk: 140, pDef: 124, mDef: 116,
     art: 'img/monsters/lich.webp',
     drops: [
       { name: 'Накладка гримуара', icon: 'img/materials/grimoire_mount.webp', chance: 1.5, type: 'material', sellPrice: 14 },

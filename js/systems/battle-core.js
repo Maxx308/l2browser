@@ -84,7 +84,8 @@ function startBattle(template, variantId) {
   if (wCat === 'bows')        startATB = 0.75;
   else if (wCat === 'crossbows') startATB = 1.0;
 
-  state.battle.playerATB = startATB;
+  state.battle.playerATB = state.battle.breakthrough ? startATB :
+    setHuntInitiative(monsters, state.player.currentLocation, startATB);
   state.battle.atbCarry = 0;             // v0.23: перебор шкалы от Скорости молнии
   state.battle.t5Action = null;
   state.battle.t5SwingCharges = 0;

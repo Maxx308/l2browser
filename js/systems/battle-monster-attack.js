@@ -183,6 +183,9 @@ function monsterStrike(attacker, skill, raidHit) {
   let raw = base + Math.floor(Math.random() * variance * 2) - variance;
   raw = monsterKitRaw(m, skill, raw);   // v0.36: навык, зарубки на герое, добивание
   raw = monsterTagRaw(m, raw);          // v0.36: Стайный, Свирепый, Злопамятный, Осадный
+  // Штраф применяется после навыков и тегов, до вычета защиты.
+  const penalty = state.battle.breakthrough ? 0 : huntPenaltyPercent(p, hitIsMagic);
+  raw = Math.floor(raw * (100 + penalty) / 100);
   const armorLeft = 1 - (m.armorIgnore || 0);   // v0.36: Острый
   let dmg;
   if (raidHit) raidHit.landed = true;
@@ -253,12 +256,12 @@ function monsterStrike(attacker, skill, raidHit) {
   monsterKitOnHit(m, skill, dmg, chanceMult, raidHit?.effects);   // v0.36: зарубка, вторые цели
   monsterTagOnHit(m);                           // v0.36: Вор
 
-  // ---- 1. КРИТ (Бандит) ----
+  // Кинжалы используют собственный крит. Магические удары не критуют.
   let monsterCrit = false;   // v0.38: Ответ щита — в конце удара
-  if (traits && traits.critChance) {
-    const critChance = traits.critChance * chanceMult;
+  if (!hitIsMagic) {
+    const critChance = (traits?.critChance ?? 10) * chanceMult;
     if (Math.random() * 100 < critChance) {
-      const critMult = traits.critMult || 2.0;
+      const critMult = traits?.critMult ?? 1.8;
       const sh = manaShieldAbsorb(Math.floor(rawHit * (critMult - 1)));   // v0.34.1: крит — от удара до щита, щит режет и его
       const bonus = sh.hp; msAbsorbed += sh.mp;
       p.hp -= bonus; hitDamageForBleed += bonus;

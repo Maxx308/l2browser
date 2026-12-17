@@ -156,97 +156,97 @@ const RECIPES = {
     // ---- ГАМБЕЗОН (воинский сет) — ТИР 2 ----
     { id: 'gambesonTop', name: 'Гамбезон (верх)', icon: 'img/armor/gambesonTop.webp', setId: 'gambeson', price: CRAFT_PRICE_GEAR, tier: 2,
       result: { name: 'Гамбезон (верх)', icon: 'img/armor/gambesonTop.webp', type: 'armorTop', sellPrice: 30,
-        stats: { pDef: 8 }, setId: 'gambeson' },
+        stats: { pDef: 10 }, setId: 'gambeson' },
       materials: [{ name: 'Ткань', qty: 5 }, { name: 'Клей', qty: 2 }] },
 
     { id: 'gambesonBottom', name: 'Гамбезон (низ)', icon: 'img/armor/gambesonBottom.webp', setId: 'gambeson', price: CRAFT_PRICE_GEAR, tier: 2,
       result: { name: 'Гамбезон (низ)', icon: 'img/armor/gambesonBottom.webp', type: 'armorBottom', sellPrice: 30,
-        stats: { pDef: 8 }, setId: 'gambeson' },
+        stats: { pDef: 10 }, setId: 'gambeson' },
       materials: [{ name: 'Ткань', qty: 5 }, { name: 'Клей', qty: 2 }] },
 
     { id: 'gambesonHelm', name: 'Гамбезон (шлем)', icon: 'img/armor/gambesonHelm.webp', setId: 'gambeson', price: CRAFT_PRICE_GEAR, tier: 2,
       result: { name: 'Гамбезон (шлем)', icon: 'img/armor/gambesonHelm.webp', type: 'helmet', sellPrice: 15,
-        stats: { pDef: 3 }, setId: 'gambeson' },
+        stats: { pDef: 5 }, setId: 'gambeson' },
       materials: [{ name: 'Ткань', qty: 2 }, { name: 'Клей', qty: 1 }] },
 
     { id: 'gambesonBoots', name: 'Гамбезон (ботинки)', icon: 'img/armor/gambesonBoots.webp', setId: 'gambeson', price: CRAFT_PRICE_GEAR, tier: 2,
       result: { name: 'Гамбезон (ботинки)', icon: 'img/armor/gambesonBoots.webp', type: 'boots', sellPrice: 15,
-        stats: { pDef: 3 }, setId: 'gambeson' },
+        stats: { pDef: 5 }, setId: 'gambeson' },
       materials: [{ name: 'Ткань', qty: 2 }, { name: 'Клей', qty: 1 }] },
 
     { id: 'gambesonGloves', name: 'Гамбезон (перчатки)', icon: 'img/armor/gambesonGloves.webp', setId: 'gambeson', price: CRAFT_PRICE_GEAR, tier: 2,
       result: { name: 'Гамбезон (перчатки)', icon: 'img/armor/gambesonGloves.webp', type: 'gloves', sellPrice: 15,
-        stats: { pDef: 3 }, setId: 'gambeson' },
+        stats: { pDef: 5 }, setId: 'gambeson' },
       materials: [{ name: 'Ткань', qty: 2 }, { name: 'Клей', qty: 1 }] },
 
     // ---- МАНТИЯ УЧЕНИКА (магический сет) — ТИР 2 ----
     { id: 'robeTop', name: 'Мантия ученика (верх)', icon: 'img/armor/robe_top.webp', setId: 'robe', price: CRAFT_PRICE_GEAR, tier: 2,
       result: { name: 'Мантия ученика (верх)', icon: 'img/armor/robe_top.webp', type: 'armorTop', sellPrice: 30,
-        stats: { pDef: 3, mpBonus: 40 }, setId: 'robe' },
+        stats: { pDef: 6, mDef: 2, mpBonus: 40 }, setId: 'robe' },
       materials: [{ name: 'Ткань', qty: 5 }, { name: 'Клей', qty: 2 }] },
 
     { id: 'robeBottom', name: 'Мантия ученика (низ)', icon: 'img/armor/robe_bottom.webp', setId: 'robe', price: CRAFT_PRICE_GEAR, tier: 2,
       result: { name: 'Мантия ученика (низ)', icon: 'img/armor/robe_bottom.webp', type: 'armorBottom', sellPrice: 30,
-        stats: { pDef: 3, mpBonus: 40 }, setId: 'robe' },
+        stats: { pDef: 6, mDef: 2, mpBonus: 40 }, setId: 'robe' },
       materials: [{ name: 'Ткань', qty: 5 }, { name: 'Клей', qty: 2 }] },
 
     { id: 'robeHelm', name: 'Мантия ученика (шлем)', icon: 'img/armor/robe_helm.webp', setId: 'robe', price: CRAFT_PRICE_GEAR, tier: 2,
       result: { name: 'Мантия ученика (шлем)', icon: 'img/armor/robe_helm.webp', type: 'helmet', sellPrice: 15,
-        stats: { pDef: 1, mpBonus: 15 }, setId: 'robe' },
+        stats: { pDef: 2, mDef: 2, mpBonus: 15 }, setId: 'robe' },
       materials: [{ name: 'Ткань', qty: 2 }, { name: 'Клей', qty: 1 }] },
 
     { id: 'robeBoots', name: 'Мантия ученика (ботинки)', icon: 'img/armor/robe_boots.webp', setId: 'robe', price: CRAFT_PRICE_GEAR, tier: 2,
       result: { name: 'Мантия ученика (ботинки)', icon: 'img/armor/robe_boots.webp', type: 'boots', sellPrice: 15,
-        stats: { pDef: 1, mpBonus: 15 }, setId: 'robe' },
+        stats: { pDef: 2, mDef: 1, mpBonus: 15 }, setId: 'robe' },
       materials: [{ name: 'Ткань', qty: 2 }, { name: 'Клей', qty: 1 }] },
 
     { id: 'robeGloves', name: 'Мантия ученика (перчатки)', icon: 'img/armor/robe_gloves.webp', setId: 'robe', price: CRAFT_PRICE_GEAR, tier: 2,
       result: { name: 'Мантия ученика (перчатки)', icon: 'img/armor/robe_gloves.webp', type: 'gloves', sellPrice: 15,
-        stats: { pDef: 1, mpBonus: 15 }, setId: 'robe' },
+        stats: { pDef: 2, mDef: 1, mpBonus: 15 }, setId: 'robe' },
       materials: [{ name: 'Ткань', qty: 2 }, { name: 'Клей', qty: 1 }] },
 
     // ---- v0.21: КОЛЬЧУГА КОПЕЙ (воинский сет) — ТИР 3 ----
     { id: 'chainTop', name: 'Кольчуга Копей (верх)', icon: 'img/armor/chain_top.webp', setId: 'chain', price: CRAFT_PRICE_GEAR_T3, tier: 3,
       result: { name: 'Кольчуга Копей (верх)', icon: 'img/armor/chain_top.webp', type: 'armorTop', sellPrice: 120,
-        stats: { pDef: 9, hpBonus: 40 }, setId: 'chain' },
+        stats: { pDef: 20, mDef: 1, hpBonus: 40 }, setId: 'chain' },
       materials: [{ name: 'Слиток железа', qty: 20 }, { name: 'Каменные пластины', qty: 14 }, { name: 'Ткань', qty: 5 }, { name: 'Ядро голема', qty: 2 }] },
     { id: 'chainBottom', name: 'Кольчуга Копей (низ)', icon: 'img/armor/chain_bottom.webp', setId: 'chain', price: CRAFT_PRICE_GEAR_T3, tier: 3,
       result: { name: 'Кольчуга Копей (низ)', icon: 'img/armor/chain_bottom.webp', type: 'armorBottom', sellPrice: 120,
-        stats: { pDef: 9, hpBonus: 40 }, setId: 'chain' },
+        stats: { pDef: 20, mDef: 1, hpBonus: 40 }, setId: 'chain' },
       materials: [{ name: 'Слиток железа', qty: 16 }, { name: 'Каменные пластины', qty: 12 }, { name: 'Ткань', qty: 4 }, { name: 'Ядро голема', qty: 1 }] },
     { id: 'chainHelm', name: 'Кольчуга Копей (шлем)', icon: 'img/armor/chain_helm.webp', setId: 'chain', price: CRAFT_PRICE_GEAR_T3, tier: 3,
       result: { name: 'Кольчуга Копей (шлем)', icon: 'img/armor/chain_helm.webp', type: 'helmet', sellPrice: 60,
-        stats: { pDef: 4, hpBonus: 20 }, setId: 'chain' },
+        stats: { pDef: 10, mDef: 1, hpBonus: 20 }, setId: 'chain' },
       materials: [{ name: 'Слиток железа', qty: 8 }, { name: 'Каменные пластины', qty: 6 }, { name: 'Ткань', qty: 2 }] },
     { id: 'chainBoots', name: 'Кольчуга Копей (ботинки)', icon: 'img/armor/chain_boots.webp', setId: 'chain', price: CRAFT_PRICE_GEAR_T3, tier: 3,
       result: { name: 'Кольчуга Копей (ботинки)', icon: 'img/armor/chain_boots.webp', type: 'boots', sellPrice: 60,
-        stats: { pDef: 4, hpBonus: 20 }, setId: 'chain' },
+        stats: { pDef: 10, mDef: 1, hpBonus: 20 }, setId: 'chain' },
       materials: [{ name: 'Слиток железа', qty: 8 }, { name: 'Каменные пластины', qty: 6 }, { name: 'Ткань', qty: 2 }] },
     { id: 'chainGloves', name: 'Кольчуга Копей (перчатки)', icon: 'img/armor/chain_gloves.webp', setId: 'chain', price: CRAFT_PRICE_GEAR_T3, tier: 3,
       result: { name: 'Кольчуга Копей (перчатки)', icon: 'img/armor/chain_gloves.webp', type: 'gloves', sellPrice: 60,
-        stats: { pDef: 4, hpBonus: 20 }, setId: 'chain' },
+        stats: { pDef: 10, mDef: 1, hpBonus: 20 }, setId: 'chain' },
       materials: [{ name: 'Слиток железа', qty: 8 }, { name: 'Каменные пластины', qty: 6 }, { name: 'Ткань', qty: 2 }] },
 
     // ---- v0.21: ШЁЛКОВАЯ МАНТИЯ (магический сет) — ТИР 3 ----
     { id: 'silkTop', name: 'Шёлковая мантия (верх)', icon: 'img/armor/silk_top.webp', setId: 'silk', price: CRAFT_PRICE_GEAR_T3, tier: 3,
       result: { name: 'Шёлковая мантия (верх)', icon: 'img/armor/silk_top.webp', type: 'armorTop', sellPrice: 120,
-        stats: { pDef: 5, mpBonus: 60, hpBonus: 25 }, setId: 'silk' },
+        stats: { pDef: 10, mDef: 6, mpBonus: 60, hpBonus: 25 }, setId: 'silk' },
       materials: [{ name: 'Паучий шёлк', qty: 30 }, { name: 'Ткань', qty: 5 }, { name: 'Хитин', qty: 10 }, { name: 'Слиток олова', qty: 5 }, { name: 'Ядовитая железа', qty: 2 }] },
     { id: 'silkBottom', name: 'Шёлковая мантия (низ)', icon: 'img/armor/silk_bottom.webp', setId: 'silk', price: CRAFT_PRICE_GEAR_T3, tier: 3,
       result: { name: 'Шёлковая мантия (низ)', icon: 'img/armor/silk_bottom.webp', type: 'armorBottom', sellPrice: 120,
-        stats: { pDef: 5, mpBonus: 60, hpBonus: 25 }, setId: 'silk' },
+        stats: { pDef: 10, mDef: 6, mpBonus: 60, hpBonus: 25 }, setId: 'silk' },
       materials: [{ name: 'Паучий шёлк', qty: 25 }, { name: 'Ткань', qty: 4 }, { name: 'Хитин', qty: 8 }, { name: 'Слиток олова', qty: 4 }, { name: 'Ядовитая железа', qty: 1 }] },
     { id: 'silkHelm', name: 'Шёлковая мантия (шлем)', icon: 'img/armor/silk_helm.webp', setId: 'silk', price: CRAFT_PRICE_GEAR_T3, tier: 3,
       result: { name: 'Шёлковая мантия (шлем)', icon: 'img/armor/silk_helm.webp', type: 'helmet', sellPrice: 60,
-        stats: { pDef: 2, mpBonus: 25, hpBonus: 10 }, setId: 'silk' },
+        stats: { pDef: 5, mDef: 2, mpBonus: 25, hpBonus: 10 }, setId: 'silk' },
       materials: [{ name: 'Паучий шёлк', qty: 12 }, { name: 'Ткань', qty: 2 }, { name: 'Хитин', qty: 4 }, { name: 'Слиток олова', qty: 2 }] },
     { id: 'silkBoots', name: 'Шёлковая мантия (ботинки)', icon: 'img/armor/silk_boots.webp', setId: 'silk', price: CRAFT_PRICE_GEAR_T3, tier: 3,
       result: { name: 'Шёлковая мантия (ботинки)', icon: 'img/armor/silk_boots.webp', type: 'boots', sellPrice: 60,
-        stats: { pDef: 2, mpBonus: 25, hpBonus: 10 }, setId: 'silk' },
+        stats: { pDef: 5, mDef: 2, mpBonus: 25, hpBonus: 10 }, setId: 'silk' },
       materials: [{ name: 'Паучий шёлк', qty: 12 }, { name: 'Ткань', qty: 2 }, { name: 'Хитин', qty: 4 }, { name: 'Слиток олова', qty: 2 }] },
     { id: 'silkGloves', name: 'Шёлковая мантия (перчатки)', icon: 'img/armor/silk_gloves.webp', setId: 'silk', price: CRAFT_PRICE_GEAR_T3, tier: 3,
       result: { name: 'Шёлковая мантия (перчатки)', icon: 'img/armor/silk_gloves.webp', type: 'gloves', sellPrice: 60,
-        stats: { pDef: 2, mpBonus: 25, hpBonus: 10 }, setId: 'silk' },
+        stats: { pDef: 5, mDef: 2, mpBonus: 25, hpBonus: 10 }, setId: 'silk' },
       materials: [{ name: 'Паучий шёлк', qty: 12 }, { name: 'Ткань', qty: 2 }, { name: 'Хитин', qty: 4 }, { name: 'Слиток олова', qty: 2 }] },
   ],
 
@@ -562,12 +562,11 @@ Object.entries(T4_MATERIALS).forEach(([name, m], i) => {
   });
 });
 
-// Сумма за комплект: лёгкий 20/14/110, скорость +6%; средний 32/7/170; тяжёлый 46/0/240, скорость −5%, уворот −8.
 // Порядок в массивах: верх, низ, шлем, ботинки, перчатки.
 const T4_WEIGHTS = {
-  light:  { pDef: [6, 6, 3, 3, 2],    mDef: [4, 4, 2, 2, 2], hpBonus: [33, 33, 15, 15, 14], atbSpeedMod: [0.02, 0.02, 0.01, 0.01, 0] },
-  medium: { pDef: [10, 10, 4, 4, 4],  mDef: [2, 2, 1, 1, 1], hpBonus: [50, 50, 24, 23, 23] },
-  heavy:  { pDef: [14, 14, 6, 6, 6],  hpBonus: [72, 72, 32, 32, 32], atbSpeedMod: [-0.02, -0.01, -0.01, -0.01, 0], evasionMod: [-3, -3, -1, -1, 0] },
+  light:  { pDef: [18, 18, 9, 9, 6], mDef: [10, 10, 6, 5, 5], hpBonus: [33, 33, 15, 15, 14], atbSpeedMod: [0.02, 0.02, 0.01, 0.01, 0] },
+  medium: { pDef: [27, 27, 12, 12, 12], mDef: [6, 6, 4, 3, 3], hpBonus: [50, 50, 24, 23, 23] },
+  heavy:  { pDef: [36, 36, 16, 16, 16], mDef: [3, 3, 2, 1, 1], hpBonus: [72, 72, 32, 32, 32], atbSpeedMod: [-0.02, -0.01, -0.01, -0.01, 0], evasionMod: [-3, -3, -1, -1, 0] },
 };
 const T4_PIECES = [
   { key: 'top',    label: 'верх',     type: 'armorTop',    sellPrice: 240, qty: [16, 8, 3] },
@@ -819,24 +818,19 @@ T5_JEWELRY.forEach(set => {
 
 // Порядок: верх, низ, шлем, ботинки, перчатки.
 const T5_WEIGHTS = {
-  light: { material: 'Шовное полотно', pDef: [8, 8, 6, 6, 5], mDef: [11, 11, 6, 5, 5], hpBonus: [125, 125, 60, 55, 55] },
-  medium: { material: 'Выделанная многоликая кожа', pDef: [10, 10, 7, 7, 7], mDef: [8, 8, 4, 3, 3], hpBonus: [155, 155, 74, 68, 68] },
-  heavy: { material: 'Панцирная сталь', pDef: [12, 12, 8, 8, 8], mDef: [5, 5, 2, 2, 2], hpBonus: [195, 195, 92, 84, 84] },
+  light: { material: 'Шовное полотно', pDef: [22, 22, 16, 16, 14], mDef: [17, 17, 10, 8, 8], hpBonus: [125, 125, 60, 55, 55] },
+  medium: { material: 'Выделанная многоликая кожа', pDef: [33, 33, 23, 23, 23], mDef: [12, 12, 4, 4, 4], hpBonus: [155, 155, 74, 68, 68] },
+  heavy: { material: 'Панцирная сталь', pDef: [45, 45, 30, 30, 30], mDef: [6, 6, 2, 2, 2], hpBonus: [195, 195, 92, 84, 84] },
 };
-// v0.47. Заменяем только прежнюю базу Т5, в том числе в старых сохранениях.
-const T5_PREVIOUS_PDEF = {
-  light: [23, 23, 18, 18, 17],
-  medium: [30, 30, 21, 21, 21],
-  heavy: [37, 37, 24, 23, 23],
-};
-function syncT5ArmorDefense(item) {
-  if (item?.tier !== 5 || !item.stats) return;
-  const set = T5_SETS.find(s => s.id === item.setId);
-  if (!set) return;
-  const index = T4_PIECES.findIndex(piece => piece.type === item.type);
-  if (index >= 0 && item.stats.pDef === T5_PREVIOUS_PDEF[set.weight][index]) {
-    item.stats.pDef = T5_WEIGHTS[set.weight].pDef[index];
-  }
+// Обновляем только базовую защиту известных вещей, включая старые сохранения.
+function syncArmorDefense(item) {
+  if (!isMedallionArmor(item) || !item.stats) return;
+  const source = item.setId === 'patched'
+    ? MONSTERS.flatMap(m => m.drops).find(d => d.setId === 'patched' && d.type === item.type)
+    : RECIPES.armor.find(r => r.result.name === item.name && r.result.type === item.type)?.result;
+  if (!source) return;
+  item.stats.pDef = source.stats.pDef;
+  if (source.stats.mDef) item.stats.mDef = source.stats.mDef;
 }
 const T5_PIECE_COSTS = [[28, 12, 4], [22, 8, 2], [14, 4, 2], [12, 4, 0], [12, 4, 0]];
 const T5_MANA_SHIELD = { manaShield: 50 };

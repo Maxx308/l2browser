@@ -1,4 +1,4 @@
-// L2 BROWSER — СБОРКА v0.48 (build.js; правки — в js/**, а не сюда). Файлов: 112
+// L2 BROWSER — СБОРКА v0.49 (build.js; правки — в js/**, а не сюда). Файлов: 113
 // ==== ФАЙЛ js/data/config.js ====
 const CHEAT_MULTIPLIER = 10;
 const MP_COST_PER_ATTACK = 5;
@@ -111,11 +111,36 @@ const WORLD_PHASES = [
 { id: 'evening', name: 'Вечер', icon: '🌇', from: 75, to: 90 },
 { id: 'night',   name: 'Ночь',  icon: '🌙', from: 90, to: 120 },
 ];
-const LOCATION_PLAYER_ATB_MULT = {
-town:  1.0,
-field: 1.0,
-mine:  0.85,
-};
+const HUNT_LOCATION_TIERS = { field: 1, mine: 3, outskirts: 4, belly: 5 };
+const ARMOR_SLOTS_FOR_PENALTY = ['helmet', 'armorTop', 'armorBottom', 'gloves', 'boots'];
+const TIER_PENALTY_PER_SLOT = [0, 3, 12, 30, 60, 100];
+function huntSpeedShift(location) {
+const tier = HUNT_LOCATION_TIERS[location] || 0;
+return Math.min(5, Math.max(0, tier - 2)) / 20;
+}
+function huntPenaltyPercent(player, magic) {
+const tier = HUNT_LOCATION_TIERS[player.currentLocation];
+if (!tier || tier === 1) return 0;
+const slots = magic ? JEWELRY_SLOTS : ARMOR_SLOTS_FOR_PENALTY;
+return slots.reduce((sum, slot) => {
+const item = player.equipment[slot];
+const gap = tier - (item ? getItemTier(item) : 0);
+return sum + TIER_PENALTY_PER_SLOT[Math.max(0, Math.min(5, gap))];
+}, 0);
+}
+function setHuntInitiative(monsters, location, playerStart) {
+const melee = Math.min(0.30, huntSpeedShift(location) * 2);
+let simultaneous = false;
+for (const m of monsters) {
+const start = m.attackType === 'magic' || m.weapon === 'crossbows' ? 1 :
+m.weapon === 'bows' ? 0.75 : melee;
+if (playerStart === 1 && start === 1) simultaneous = true;
+m.atb = start;
+}
+if (!simultaneous) return playerStart;
+for (const m of monsters) if (m.atb === 1) m.atb = 0;
+return 0;
+}
 const POISON_CHANCE      = 90;
 const POISON_DURATION    = 3;
 const POISON_BASE_DAMAGE = 4;
@@ -1120,7 +1145,7 @@ drops: [
 { name: 'Нить', icon: 'img/materials/thread.webp', chance: 30, type: 'material', sellPrice: 2 },
 { name: 'Потрёпанный шлем', icon: 'img/armor/patched_helm.webp',
 chance: 5, type: 'helmet', sellPrice: 8, tier: 1,
-stats: { pDef: 1, hpBonus: 7 },
+stats: { pDef: 2, hpBonus: 7 },
 setId: 'patched' },
 ],
 },
@@ -1162,11 +1187,11 @@ drops: [
 { name: 'Уголь', icon: 'img/materials/coal.webp', chance: 5, type: 'material', sellPrice: 3 },
 { name: 'Потрёпанная куртка', icon: 'img/armor/patched_top.webp',
 chance: 10, type: 'armorTop', sellPrice: 12, tier: 1,
-stats: { pDef: 2 },
+stats: { pDef: 3 },
 setId: 'patched' },
 { name: 'Потрёпанные штаны', icon: 'img/armor/patched_bottom.webp',
 chance: 10, type: 'armorBottom', sellPrice: 12, tier: 1,
-stats: { pDef: 2, mpBonus: 10 },
+stats: { pDef: 3, mpBonus: 10 },
 setId: 'patched' },
 ],
 },
@@ -1220,7 +1245,7 @@ const MINE_MONSTERS = [
 {
 id: 'goblin', name: 'Гоблин', level: 7,
 tags: ['flesh', 'scavenger', 'coward', 'thief'],
-hp: 176, atk: 26, xpReward: 2, attackType: 'physical',
+hp: 176, atk: 34, xpReward: 2, attackType: 'physical',
 pDef: 28, mDef: 12,
 goldMin: 40, goldMax: 60, goldChance: 80,
 art: 'img/monsters/goblin.webp',
@@ -1235,7 +1260,7 @@ drops: [
 id: 'kobold', name: 'Кобольд', level: 9,
 tags: ['scaled', 'packmind', 'savage', 'formation'],
 pack: 'pack',
-hp: 270, atk: 22, xpReward: 2, attackType: 'physical',
+hp: 270, atk: 29, xpReward: 2, attackType: 'physical',
 pDef: 31, mDef: 14,
 goldMin: 65, goldMax: 95, goldChance: 80,
 art: 'img/monsters/kobold.webp',
@@ -1249,7 +1274,7 @@ drops: [
 id: 'arachnid', name: 'Арахнид', level: 11,
 tags: ['chitin', 'venomous', 'keen', 'sharp'],
 hp: 210, mp: 90, mpCost: 3,
-atk: 28, xpReward: 2, attackType: 'magic',
+atk: 34, xpReward: 2, attackType: 'magic',
 pDef: 32, mDef: 25,
 goldMin: 80, goldMax: 110, goldChance: 80,
 art: 'img/monsters/arachnid.webp',
@@ -1265,7 +1290,7 @@ drops: [
 id: 'caveBat', name: 'Пещерный крылан', level: 13,
 tags: ['chitin', 'flying', 'packmind', 'keen', 'swift'],
 pack: 'pack',
-hp: 400, atk: 28, xpReward: 2, attackType: 'physical',
+hp: 400, atk: 36, xpReward: 2, attackType: 'physical',
 pDef: 35, mDef: 20,
 goldMin: 120, goldMax: 160, goldChance: 80,
 art: 'img/monsters/cave_bat.webp',
@@ -1285,7 +1310,7 @@ drops: [
 id: 'golem', name: 'Каменный голем', level: 15,
 tags: ['construct', 'stone', 'lumbering', 'steadfast', 'thickhide'],
 pack: 'solo',
-hp: 580, atk: 32, xpReward: 2, attackType: 'physical',
+hp: 580, atk: 35, xpReward: 2, attackType: 'physical',
 pDef: 39, mDef: 18,
 goldMin: 170, goldMax: 240, goldChance: 85,
 art: 'img/monsters/golem.webp',
@@ -1363,7 +1388,7 @@ const OUTSKIRTS_MONSTERS = [
 id: 'undeadMilitia', name: 'Ополченец', level: 20,
 weapon: 'swords', skill: 'doubleStrike', tags: ['dead', 'bone', 'warrior', 'formation', 'undying'],
 pack: 'pack',
-hp: 660, atk: 38, xpReward: 2, attackType: 'physical',
+hp: 660, atk: 55, xpReward: 2, attackType: 'physical',
 pDef: 46, mDef: 22,
 goldMin: 210, goldMax: 250, goldChance: 85,
 art: 'img/monsters/undead_militia.webp',
@@ -1376,7 +1401,7 @@ drops: [
 id: 'boneHound', name: 'Костяная гончая', level: 21,
 weapon: 'axes', skill: 'orcRage', tags: ['dead', 'bone', 'beast', 'thorny', 'packmind', 'savage', 'keen'],
 pack: 'pack',
-hp: 680, atk: 42, xpReward: 2, attackType: 'physical',
+hp: 680, atk: 54, xpReward: 2, attackType: 'physical',
 pDef: 36, mDef: 26,
 goldMin: 220, goldMax: 270, goldChance: 85,
 art: 'img/monsters/bone_hound.webp',
@@ -1388,7 +1413,7 @@ drops: [
 {
 id: 'ghoul', name: 'Гуль', level: 22,
 weapon: 'daggers', skill: 'lifeDrain', tags: ['dead', 'flesh', 'scavenger', 'stench', 'roots', 'sharp'],
-hp: 820, atk: 44, xpReward: 2, attackType: 'physical',
+hp: 820, atk: 56, xpReward: 2, attackType: 'physical',
 pDef: 40, mDef: 28,
 goldMin: 270, goldMax: 340, goldChance: 85,
 art: 'img/monsters/ghoul.webp',
@@ -1401,7 +1426,7 @@ drops: [
 id: 'weeper', name: 'Плакальщица', level: 23,
 weapon: 'spears', skill: 'discharge', tags: ['dead', 'ethereal', 'wail', 'undying'],
 hp: 555, mp: 240, mpCost: 6,
-atk: 46, xpReward: 2, attackType: 'magic',
+atk: 68, xpReward: 2, attackType: 'magic',
 pDef: 30, mDef: 44,
 goldMin: 260, goldMax: 320, goldChance: 85,
 art: 'img/monsters/weeper.webp',
@@ -1415,7 +1440,7 @@ drops: [
 id: 'boneColossus', name: 'Костяной колосс', level: 25,
 weapon: 'maces', skill: 'whirlwind', tags: ['construct', 'bone', 'lumbering', 'steadfast', 'siege'],
 pack: 'solo',
-hp: 1150, atk: 52, xpReward: 2, attackType: 'hybrid',
+hp: 1150, atk: 58, xpReward: 2, attackType: 'hybrid',
 pDef: 48, mDef: 34,
 goldMin: 410, goldMax: 510, goldChance: 85,
 art: 'img/monsters/bone_colossus.webp',
@@ -1427,8 +1452,7 @@ drops: [
 ],
 },
 ];
-const BELLY_PREVIEW_STATS = {
-atk: 62,
+const BELLY_COMMON_STATS = {
 goldMin: 360, goldMax: 440, goldChance: 85,
 pack: 'solo', drops: [],
 };
@@ -1438,7 +1462,7 @@ id: 'melkari', name: 'Мелкари', level: 30,
 basicSkill: 'crewRaid', skill: 'trip',
 tags: ['artel', 'warrior', 'flesh', 'keen', 'cave'],
 pack: 'crew',
-hp: 1300, atk: 62, attackType: 'physical',
+hp: 1800, atk: 90, attackType: 'physical',
 pDef: 135, mDef: 66,
 goldMin: 360, goldMax: 440, goldChance: 85,
 art: 'img/monsters/melkari-bonecarvers.webp',
@@ -1451,13 +1475,13 @@ drops: [
 ],
 },
 {
-...BELLY_PREVIEW_STATS,
+...BELLY_COMMON_STATS,
 id: 'sinewWeaver', name: 'Жилоплёт', level: 32, attackType: 'physical',
 tags: ['flying', 'beast', 'swift', 'sharp', 'cave'],
 weapon: 'daggers',
 skill: 'weaverBreath',
 skillRotation: [null, 'weaverBackstab', null, 'weaverFlurry'],
-hp: 1500, pDef: 124, mDef: 77,
+hp: 2000, atk: 100, pDef: 124, mDef: 77,
 art: 'img/monsters/sinew-weaver.webp',
 drops: [
 { name: 'Шовная нить', icon: 'img/materials/suture_thread.webp', chance: 3.5, type: 'material', sellPrice: 12 },
@@ -1468,11 +1492,11 @@ drops: [
 ],
 },
 {
-...BELLY_PREVIEW_STATS,
+...BELLY_COMMON_STATS,
 id: 'shapeshifter', name: 'Перевёртыш', level: 34, attackType: 'magic',
 tags: ['mimic', 'flesh', 'thickhide', 'cave'],
 weapon: 'spears',
-hp: 1700, pDef: 144, mDef: 90,
+hp: 2200, atk: 115, pDef: 144, mDef: 90,
 art: 'img/monsters/shapeshifter.webp',
 drops: [
 { name: 'Многоликая кожа', icon: 'img/materials/manyfaced_hide.webp', chance: 2.5, type: 'material', sellPrice: 12 },
@@ -1483,13 +1507,13 @@ drops: [
 ],
 },
 {
-...BELLY_PREVIEW_STATS,
+...BELLY_COMMON_STATS,
 id: 'deathKnight', name: 'Рыцарь смерти', level: 36, attackType: 'hybrid',
 tags: ['dead', 'bone', 'warrior', 'formation', 'summoner', 'cave'],
 weapon: 'swords',
 skill: 'knightSummon',
 skillRotation: ['knightChallenge', 'knightWave'],
-hp: 2000, pDef: 168, mDef: 85,
+hp: 2500, atk: 130, pDef: 168, mDef: 85,
 art: 'img/monsters/death-knight.webp',
 drops: [
 { name: 'Осколок клятвенных лат', icon: 'img/materials/sworn_armor_shard.webp', chance: 1.5, type: 'material', sellPrice: 14 },
@@ -1501,12 +1525,12 @@ drops: [
 ],
 },
 {
-...BELLY_PREVIEW_STATS,
+...BELLY_COMMON_STATS,
 id: 'lich', name: 'Лич', level: 38, attackType: 'magic',
 tags: ['dead', 'bone', 'summoner', 'cave'],
 skill: 'lichSummon',
 skillRotation: ['lichWeakness', 'lichBonds', null, 'lichWeakness', null, 'lichBonds', null],
-hp: 2300, pDef: 124, mDef: 116,
+hp: 2800, atk: 140, pDef: 124, mDef: 116,
 art: 'img/monsters/lich.webp',
 drops: [
 { name: 'Накладка гримуара', icon: 'img/materials/grimoire_mount.webp', chance: 1.5, type: 'material', sellPrice: 14 },
@@ -5458,83 +5482,83 @@ materials: [{ name: 'Медь', qty: 3 }, { name: 'Олово', qty: 1 }] },
 armor: [
 { id: 'gambesonTop', name: 'Гамбезон (верх)', icon: 'img/armor/gambesonTop.webp', setId: 'gambeson', price: CRAFT_PRICE_GEAR, tier: 2,
 result: { name: 'Гамбезон (верх)', icon: 'img/armor/gambesonTop.webp', type: 'armorTop', sellPrice: 30,
-stats: { pDef: 8 }, setId: 'gambeson' },
+stats: { pDef: 10 }, setId: 'gambeson' },
 materials: [{ name: 'Ткань', qty: 5 }, { name: 'Клей', qty: 2 }] },
 { id: 'gambesonBottom', name: 'Гамбезон (низ)', icon: 'img/armor/gambesonBottom.webp', setId: 'gambeson', price: CRAFT_PRICE_GEAR, tier: 2,
 result: { name: 'Гамбезон (низ)', icon: 'img/armor/gambesonBottom.webp', type: 'armorBottom', sellPrice: 30,
-stats: { pDef: 8 }, setId: 'gambeson' },
+stats: { pDef: 10 }, setId: 'gambeson' },
 materials: [{ name: 'Ткань', qty: 5 }, { name: 'Клей', qty: 2 }] },
 { id: 'gambesonHelm', name: 'Гамбезон (шлем)', icon: 'img/armor/gambesonHelm.webp', setId: 'gambeson', price: CRAFT_PRICE_GEAR, tier: 2,
 result: { name: 'Гамбезон (шлем)', icon: 'img/armor/gambesonHelm.webp', type: 'helmet', sellPrice: 15,
-stats: { pDef: 3 }, setId: 'gambeson' },
+stats: { pDef: 5 }, setId: 'gambeson' },
 materials: [{ name: 'Ткань', qty: 2 }, { name: 'Клей', qty: 1 }] },
 { id: 'gambesonBoots', name: 'Гамбезон (ботинки)', icon: 'img/armor/gambesonBoots.webp', setId: 'gambeson', price: CRAFT_PRICE_GEAR, tier: 2,
 result: { name: 'Гамбезон (ботинки)', icon: 'img/armor/gambesonBoots.webp', type: 'boots', sellPrice: 15,
-stats: { pDef: 3 }, setId: 'gambeson' },
+stats: { pDef: 5 }, setId: 'gambeson' },
 materials: [{ name: 'Ткань', qty: 2 }, { name: 'Клей', qty: 1 }] },
 { id: 'gambesonGloves', name: 'Гамбезон (перчатки)', icon: 'img/armor/gambesonGloves.webp', setId: 'gambeson', price: CRAFT_PRICE_GEAR, tier: 2,
 result: { name: 'Гамбезон (перчатки)', icon: 'img/armor/gambesonGloves.webp', type: 'gloves', sellPrice: 15,
-stats: { pDef: 3 }, setId: 'gambeson' },
+stats: { pDef: 5 }, setId: 'gambeson' },
 materials: [{ name: 'Ткань', qty: 2 }, { name: 'Клей', qty: 1 }] },
 { id: 'robeTop', name: 'Мантия ученика (верх)', icon: 'img/armor/robe_top.webp', setId: 'robe', price: CRAFT_PRICE_GEAR, tier: 2,
 result: { name: 'Мантия ученика (верх)', icon: 'img/armor/robe_top.webp', type: 'armorTop', sellPrice: 30,
-stats: { pDef: 3, mpBonus: 40 }, setId: 'robe' },
+stats: { pDef: 6, mDef: 2, mpBonus: 40 }, setId: 'robe' },
 materials: [{ name: 'Ткань', qty: 5 }, { name: 'Клей', qty: 2 }] },
 { id: 'robeBottom', name: 'Мантия ученика (низ)', icon: 'img/armor/robe_bottom.webp', setId: 'robe', price: CRAFT_PRICE_GEAR, tier: 2,
 result: { name: 'Мантия ученика (низ)', icon: 'img/armor/robe_bottom.webp', type: 'armorBottom', sellPrice: 30,
-stats: { pDef: 3, mpBonus: 40 }, setId: 'robe' },
+stats: { pDef: 6, mDef: 2, mpBonus: 40 }, setId: 'robe' },
 materials: [{ name: 'Ткань', qty: 5 }, { name: 'Клей', qty: 2 }] },
 { id: 'robeHelm', name: 'Мантия ученика (шлем)', icon: 'img/armor/robe_helm.webp', setId: 'robe', price: CRAFT_PRICE_GEAR, tier: 2,
 result: { name: 'Мантия ученика (шлем)', icon: 'img/armor/robe_helm.webp', type: 'helmet', sellPrice: 15,
-stats: { pDef: 1, mpBonus: 15 }, setId: 'robe' },
+stats: { pDef: 2, mDef: 2, mpBonus: 15 }, setId: 'robe' },
 materials: [{ name: 'Ткань', qty: 2 }, { name: 'Клей', qty: 1 }] },
 { id: 'robeBoots', name: 'Мантия ученика (ботинки)', icon: 'img/armor/robe_boots.webp', setId: 'robe', price: CRAFT_PRICE_GEAR, tier: 2,
 result: { name: 'Мантия ученика (ботинки)', icon: 'img/armor/robe_boots.webp', type: 'boots', sellPrice: 15,
-stats: { pDef: 1, mpBonus: 15 }, setId: 'robe' },
+stats: { pDef: 2, mDef: 1, mpBonus: 15 }, setId: 'robe' },
 materials: [{ name: 'Ткань', qty: 2 }, { name: 'Клей', qty: 1 }] },
 { id: 'robeGloves', name: 'Мантия ученика (перчатки)', icon: 'img/armor/robe_gloves.webp', setId: 'robe', price: CRAFT_PRICE_GEAR, tier: 2,
 result: { name: 'Мантия ученика (перчатки)', icon: 'img/armor/robe_gloves.webp', type: 'gloves', sellPrice: 15,
-stats: { pDef: 1, mpBonus: 15 }, setId: 'robe' },
+stats: { pDef: 2, mDef: 1, mpBonus: 15 }, setId: 'robe' },
 materials: [{ name: 'Ткань', qty: 2 }, { name: 'Клей', qty: 1 }] },
 { id: 'chainTop', name: 'Кольчуга Копей (верх)', icon: 'img/armor/chain_top.webp', setId: 'chain', price: CRAFT_PRICE_GEAR_T3, tier: 3,
 result: { name: 'Кольчуга Копей (верх)', icon: 'img/armor/chain_top.webp', type: 'armorTop', sellPrice: 120,
-stats: { pDef: 9, hpBonus: 40 }, setId: 'chain' },
+stats: { pDef: 20, mDef: 1, hpBonus: 40 }, setId: 'chain' },
 materials: [{ name: 'Слиток железа', qty: 20 }, { name: 'Каменные пластины', qty: 14 }, { name: 'Ткань', qty: 5 }, { name: 'Ядро голема', qty: 2 }] },
 { id: 'chainBottom', name: 'Кольчуга Копей (низ)', icon: 'img/armor/chain_bottom.webp', setId: 'chain', price: CRAFT_PRICE_GEAR_T3, tier: 3,
 result: { name: 'Кольчуга Копей (низ)', icon: 'img/armor/chain_bottom.webp', type: 'armorBottom', sellPrice: 120,
-stats: { pDef: 9, hpBonus: 40 }, setId: 'chain' },
+stats: { pDef: 20, mDef: 1, hpBonus: 40 }, setId: 'chain' },
 materials: [{ name: 'Слиток железа', qty: 16 }, { name: 'Каменные пластины', qty: 12 }, { name: 'Ткань', qty: 4 }, { name: 'Ядро голема', qty: 1 }] },
 { id: 'chainHelm', name: 'Кольчуга Копей (шлем)', icon: 'img/armor/chain_helm.webp', setId: 'chain', price: CRAFT_PRICE_GEAR_T3, tier: 3,
 result: { name: 'Кольчуга Копей (шлем)', icon: 'img/armor/chain_helm.webp', type: 'helmet', sellPrice: 60,
-stats: { pDef: 4, hpBonus: 20 }, setId: 'chain' },
+stats: { pDef: 10, mDef: 1, hpBonus: 20 }, setId: 'chain' },
 materials: [{ name: 'Слиток железа', qty: 8 }, { name: 'Каменные пластины', qty: 6 }, { name: 'Ткань', qty: 2 }] },
 { id: 'chainBoots', name: 'Кольчуга Копей (ботинки)', icon: 'img/armor/chain_boots.webp', setId: 'chain', price: CRAFT_PRICE_GEAR_T3, tier: 3,
 result: { name: 'Кольчуга Копей (ботинки)', icon: 'img/armor/chain_boots.webp', type: 'boots', sellPrice: 60,
-stats: { pDef: 4, hpBonus: 20 }, setId: 'chain' },
+stats: { pDef: 10, mDef: 1, hpBonus: 20 }, setId: 'chain' },
 materials: [{ name: 'Слиток железа', qty: 8 }, { name: 'Каменные пластины', qty: 6 }, { name: 'Ткань', qty: 2 }] },
 { id: 'chainGloves', name: 'Кольчуга Копей (перчатки)', icon: 'img/armor/chain_gloves.webp', setId: 'chain', price: CRAFT_PRICE_GEAR_T3, tier: 3,
 result: { name: 'Кольчуга Копей (перчатки)', icon: 'img/armor/chain_gloves.webp', type: 'gloves', sellPrice: 60,
-stats: { pDef: 4, hpBonus: 20 }, setId: 'chain' },
+stats: { pDef: 10, mDef: 1, hpBonus: 20 }, setId: 'chain' },
 materials: [{ name: 'Слиток железа', qty: 8 }, { name: 'Каменные пластины', qty: 6 }, { name: 'Ткань', qty: 2 }] },
 { id: 'silkTop', name: 'Шёлковая мантия (верх)', icon: 'img/armor/silk_top.webp', setId: 'silk', price: CRAFT_PRICE_GEAR_T3, tier: 3,
 result: { name: 'Шёлковая мантия (верх)', icon: 'img/armor/silk_top.webp', type: 'armorTop', sellPrice: 120,
-stats: { pDef: 5, mpBonus: 60, hpBonus: 25 }, setId: 'silk' },
+stats: { pDef: 10, mDef: 6, mpBonus: 60, hpBonus: 25 }, setId: 'silk' },
 materials: [{ name: 'Паучий шёлк', qty: 30 }, { name: 'Ткань', qty: 5 }, { name: 'Хитин', qty: 10 }, { name: 'Слиток олова', qty: 5 }, { name: 'Ядовитая железа', qty: 2 }] },
 { id: 'silkBottom', name: 'Шёлковая мантия (низ)', icon: 'img/armor/silk_bottom.webp', setId: 'silk', price: CRAFT_PRICE_GEAR_T3, tier: 3,
 result: { name: 'Шёлковая мантия (низ)', icon: 'img/armor/silk_bottom.webp', type: 'armorBottom', sellPrice: 120,
-stats: { pDef: 5, mpBonus: 60, hpBonus: 25 }, setId: 'silk' },
+stats: { pDef: 10, mDef: 6, mpBonus: 60, hpBonus: 25 }, setId: 'silk' },
 materials: [{ name: 'Паучий шёлк', qty: 25 }, { name: 'Ткань', qty: 4 }, { name: 'Хитин', qty: 8 }, { name: 'Слиток олова', qty: 4 }, { name: 'Ядовитая железа', qty: 1 }] },
 { id: 'silkHelm', name: 'Шёлковая мантия (шлем)', icon: 'img/armor/silk_helm.webp', setId: 'silk', price: CRAFT_PRICE_GEAR_T3, tier: 3,
 result: { name: 'Шёлковая мантия (шлем)', icon: 'img/armor/silk_helm.webp', type: 'helmet', sellPrice: 60,
-stats: { pDef: 2, mpBonus: 25, hpBonus: 10 }, setId: 'silk' },
+stats: { pDef: 5, mDef: 2, mpBonus: 25, hpBonus: 10 }, setId: 'silk' },
 materials: [{ name: 'Паучий шёлк', qty: 12 }, { name: 'Ткань', qty: 2 }, { name: 'Хитин', qty: 4 }, { name: 'Слиток олова', qty: 2 }] },
 { id: 'silkBoots', name: 'Шёлковая мантия (ботинки)', icon: 'img/armor/silk_boots.webp', setId: 'silk', price: CRAFT_PRICE_GEAR_T3, tier: 3,
 result: { name: 'Шёлковая мантия (ботинки)', icon: 'img/armor/silk_boots.webp', type: 'boots', sellPrice: 60,
-stats: { pDef: 2, mpBonus: 25, hpBonus: 10 }, setId: 'silk' },
+stats: { pDef: 5, mDef: 2, mpBonus: 25, hpBonus: 10 }, setId: 'silk' },
 materials: [{ name: 'Паучий шёлк', qty: 12 }, { name: 'Ткань', qty: 2 }, { name: 'Хитин', qty: 4 }, { name: 'Слиток олова', qty: 2 }] },
 { id: 'silkGloves', name: 'Шёлковая мантия (перчатки)', icon: 'img/armor/silk_gloves.webp', setId: 'silk', price: CRAFT_PRICE_GEAR_T3, tier: 3,
 result: { name: 'Шёлковая мантия (перчатки)', icon: 'img/armor/silk_gloves.webp', type: 'gloves', sellPrice: 60,
-stats: { pDef: 2, mpBonus: 25, hpBonus: 10 }, setId: 'silk' },
+stats: { pDef: 5, mDef: 2, mpBonus: 25, hpBonus: 10 }, setId: 'silk' },
 materials: [{ name: 'Паучий шёлк', qty: 12 }, { name: 'Ткань', qty: 2 }, { name: 'Хитин', qty: 4 }, { name: 'Слиток олова', qty: 2 }] },
 ],
 weapons: [
@@ -5792,9 +5816,9 @@ materials: m.from,
 });
 });
 const T4_WEIGHTS = {
-light:  { pDef: [6, 6, 3, 3, 2],    mDef: [4, 4, 2, 2, 2], hpBonus: [33, 33, 15, 15, 14], atbSpeedMod: [0.02, 0.02, 0.01, 0.01, 0] },
-medium: { pDef: [10, 10, 4, 4, 4],  mDef: [2, 2, 1, 1, 1], hpBonus: [50, 50, 24, 23, 23] },
-heavy:  { pDef: [14, 14, 6, 6, 6],  hpBonus: [72, 72, 32, 32, 32], atbSpeedMod: [-0.02, -0.01, -0.01, -0.01, 0], evasionMod: [-3, -3, -1, -1, 0] },
+light:  { pDef: [18, 18, 9, 9, 6], mDef: [10, 10, 6, 5, 5], hpBonus: [33, 33, 15, 15, 14], atbSpeedMod: [0.02, 0.02, 0.01, 0.01, 0] },
+medium: { pDef: [27, 27, 12, 12, 12], mDef: [6, 6, 4, 3, 3], hpBonus: [50, 50, 24, 23, 23] },
+heavy:  { pDef: [36, 36, 16, 16, 16], mDef: [3, 3, 2, 1, 1], hpBonus: [72, 72, 32, 32, 32], atbSpeedMod: [-0.02, -0.01, -0.01, -0.01, 0], evasionMod: [-3, -3, -1, -1, 0] },
 };
 const T4_PIECES = [
 { key: 'top',    label: 'верх',     type: 'armorTop',    sellPrice: 240, qty: [16, 8, 3] },
@@ -6032,23 +6056,18 @@ materials: [
 });
 });
 const T5_WEIGHTS = {
-light: { material: 'Шовное полотно', pDef: [8, 8, 6, 6, 5], mDef: [11, 11, 6, 5, 5], hpBonus: [125, 125, 60, 55, 55] },
-medium: { material: 'Выделанная многоликая кожа', pDef: [10, 10, 7, 7, 7], mDef: [8, 8, 4, 3, 3], hpBonus: [155, 155, 74, 68, 68] },
-heavy: { material: 'Панцирная сталь', pDef: [12, 12, 8, 8, 8], mDef: [5, 5, 2, 2, 2], hpBonus: [195, 195, 92, 84, 84] },
+light: { material: 'Шовное полотно', pDef: [22, 22, 16, 16, 14], mDef: [17, 17, 10, 8, 8], hpBonus: [125, 125, 60, 55, 55] },
+medium: { material: 'Выделанная многоликая кожа', pDef: [33, 33, 23, 23, 23], mDef: [12, 12, 4, 4, 4], hpBonus: [155, 155, 74, 68, 68] },
+heavy: { material: 'Панцирная сталь', pDef: [45, 45, 30, 30, 30], mDef: [6, 6, 2, 2, 2], hpBonus: [195, 195, 92, 84, 84] },
 };
-const T5_PREVIOUS_PDEF = {
-light: [23, 23, 18, 18, 17],
-medium: [30, 30, 21, 21, 21],
-heavy: [37, 37, 24, 23, 23],
-};
-function syncT5ArmorDefense(item) {
-if (item?.tier !== 5 || !item.stats) return;
-const set = T5_SETS.find(s => s.id === item.setId);
-if (!set) return;
-const index = T4_PIECES.findIndex(piece => piece.type === item.type);
-if (index >= 0 && item.stats.pDef === T5_PREVIOUS_PDEF[set.weight][index]) {
-item.stats.pDef = T5_WEIGHTS[set.weight].pDef[index];
-}
+function syncArmorDefense(item) {
+if (!isMedallionArmor(item) || !item.stats) return;
+const source = item.setId === 'patched'
+? MONSTERS.flatMap(m => m.drops).find(d => d.setId === 'patched' && d.type === item.type)
+: RECIPES.armor.find(r => r.result.name === item.name && r.result.type === item.type)?.result;
+if (!source) return;
+item.stats.pDef = source.stats.pDef;
+if (source.stats.mDef) item.stats.mDef = source.stats.mDef;
 }
 const T5_PIECE_COSTS = [[28, 12, 4], [22, 8, 2], [14, 4, 2], [12, 4, 0], [12, 4, 0]];
 const T5_MANA_SHIELD = { manaShield: 50 };
@@ -6421,6 +6440,18 @@ return Math.min(50, total);
 
 // ==== ФАЙЛ js/data/changelog.js ====
 const CHANGELOG = [
+{
+version: 'v0.49',
+date: '17.12.2026',
+title: 'Баланс охоты и награда первопроходцам',
+changes: [
+{ icon: '🎁', text: 'При первом входе каждый герой получит по сундуку за каждые полные 35 000 убийств. Это разовая награда. Случайные карты из сундуков сразу попадают в альбом' },
+{ icon: '🛡️', text: 'Пересмотрена защита брони Т1–Т5. Изменения действуют и на уже созданные доспехи' },
+{ icon: '⚔️', text: 'В Копях (Т3), на Окраинах Ильграда (Т4) и в Чреве зверя (Т5) слабая броня увеличивает входящий физический урон, а слабая бижутерия — магический. Пустая ячейка считается Т0. На Зелёной поляне штрафа нет' },
+{ icon: '⏳', text: 'В Копях герой и его приспешники действуют на 5% медленнее, а монстры на 5% быстрее. На Окраинах разница для каждой стороны составляет 10%, в Чреве — 15%' },
+{ icon: '🐾', text: 'Изменены атака монстров, физические критические удары и готовность к первому ходу. Все пять монстров Чрева получили по 500 здоровья' },
+],
+},
 {
 version: 'v0.48',
 date: '14.12.2026',
@@ -9468,6 +9499,7 @@ gold: 1000,
 cheatRate: 1,
 inventory: [],
 cardAlbum: {},
+pioneerRewardChecked: true,
 equipment: {
 earring1: null, earring2: null, necklace: null,
 helmet: null, armorTop: null, armorBottom: null,
@@ -10731,6 +10763,7 @@ gold: 1000,
 cheatRate: 1,
 inventory: [],
 cardAlbum: {},
+pioneerRewardChecked: false,
 equipment: {
 earring1: null, earring2: null, necklace: null,
 helmet: null, armorTop: null, armorBottom: null,
@@ -10859,8 +10892,8 @@ try { step(payload); } catch (e) { console.error('[save] миграция ' + v 
 }
 }
 saveNormalizePlayer(payload.player);
-payload.player.inventory.forEach(syncT5ArmorDefense);
-Object.values(payload.player.equipment).forEach(syncT5ArmorDefense);
+payload.player.inventory.forEach(syncArmorDefense);
+Object.values(payload.player.equipment).forEach(syncArmorDefense);
 if (typeof migrateDustScale === 'function') {
 const n = migrateDustScale(payload.player.inventory);
 if (n > 0) Object.defineProperty(payload, '_dustRescaled', { value: n, enumerable: false });
@@ -13599,11 +13632,17 @@ if (!state.player.classId) {
 openCreateScreen(slotIndex);
 return;
 }
+const pioneerReward = grantPioneerReward();
 hideStartScreen();
 initGame();
 if (equipmentRepaired) saveCurrentSlotSoon();
 if (typeof expOnEnterGame === 'function') expOnEnterGame();
 if (typeof loreSyncBeasts === 'function') loreSyncBeasts(true);
+const proceed = () => finishSlotEntry(opts, resumeTarget);
+if (pioneerReward) showPioneerReward(pioneerReward, proceed);
+else proceed();
+}
+function finishSlotEntry(opts, resumeTarget) {
 fallOmensCheck();
 if (state.player.fallStage) {
 setTimeout(fallResume, 800);
@@ -13848,6 +13887,7 @@ state.player.cheatRate = 1;
 state.player.usedCheat = false;
 state.player.inventory = [];
 state.player.cardAlbum = {};
+state.player.pioneerRewardChecked = true;
 state.player.equipment = {
 earring1: null, earring2: null, necklace: null,
 helmet: null, armorTop: null, armorBottom: null,
@@ -17282,6 +17322,222 @@ return card;
 
 ;
 
+// ==== ФАЙЛ js/systems/pioneer-reward.js ====
+function grantPioneerReward() {
+const p = state.player;
+if (p.pioneerRewardChecked || !p.classId || state.activeSlotIndex == null) return null;
+const kills = getPlayerKillsTotal();
+const count = Number.isSafeInteger(kills) ? Math.floor(kills / 35000) : 0;
+const cards = [];
+for (let i = 0; i < count; i++) {
+const index = Math.floor(Math.random() * ALBUM_CARD_IDS.length);
+const id = ALBUM_CARD_IDS[index];
+const monster = ALL_HUNT_MONSTERS.find(m => m.id === id);
+cards.push({ id, name: monster.name, art: monster.art, effect: ALBUM_EFFECTS[id],
+n: String(index + 1).padStart(2, '0') });
+}
+for (const { id } of cards) {
+const entry = p.cardAlbum[id] ||= { count: 0 };
+entry.count++;
+entry.unread = true;
+}
+p.pioneerRewardChecked = true;
+saveCurrentSlot();
+return cards.length ? { kills, cards } : null;
+}
+const PIONEER_LAYOUT = `<style>
+*{box-sizing:border-box}
+#reward{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;background:#090609bc;backdrop-filter:blur(4px);border:0;outline:none;color:#f9eacf;font:17px/1.45 Georgia,serif;text-align:center;padding:16px;overscroll-behavior:contain}
+#reward[open]{display:flex;overflow:auto}
+main{margin:auto}
+#reward::backdrop{background:transparent}
+button{color:inherit;font:inherit;cursor:pointer;background:none;border:0;padding:0;touch-action:manipulation}
+button:focus-visible{outline:2px solid #ffdf97;outline-offset:3px}
+main{width:min(920px,100%);min-width:0}
+section,#detail{background:radial-gradient(ellipse at 50% 0%,#50332266,transparent 58%),linear-gradient(120deg,#1d1716f7,#0f0d10fc 50%,#1d1513fa);border:1px solid #be904e;outline:1px solid #845a31;outline-offset:-7px;box-shadow:0 12px 70px #000,0 0 0 4px #150f0b,inset 0 0 30px #000;position:relative;padding:32px 38px 29px;border-radius:6px}
+.corner{position:absolute;width:62px;left:1px;top:1px;pointer-events:none}
+.corner.b{left:auto;right:1px;transform:scaleX(-1)}.corner.c{top:auto;bottom:1px;transform:scaleY(-1)}.corner.d{inset:auto 1px 1px auto;transform:rotate(180deg)}
+small,.cap,.number{font: bold 11px/1.4 Georgia;letter-spacing:3px;text-transform:uppercase;color:#d0a76e}
+.cap{display:flex;align-items:center;justify-content:center;gap:14px}
+.cap:before,.cap:after{content:'';width:90px;height:1px;background:linear-gradient(90deg,transparent,#bc8c49)}
+.cap:after{transform:rotate(180deg)}
+h1,h2{font-weight:normal;margin:9px 0;line-height:1.1;color:#ffda8b;font-size:clamp(27px,4.4vw,46px);text-shadow:0 2px 6px #000}
+p{margin:12px auto;color:#d8cab3;max-width:595px;text-wrap:pretty}
+.stats{color:#e4cda9;display:flex;align-items:center;justify-content:center;gap:15px;margin:20px auto 10px;font-size:16px}
+.stats b{font-size:21px;color:#ffda8b;font-weight:normal}.stats i{font-size:11px;color:#a9743f}
+#slots{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;padding:8px 0 14px;perspective:1200px}
+.slot{aspect-ratio: .81;position:relative;display:grid;place-items:center;isolation:isolate;border:1px solid #70513388;border-radius:6px;background:radial-gradient(ellipse,#ad671743,transparent 72%),linear-gradient(#23181360,#120f10);transition:.24s;min-width:0}
+.slot:hover,.slot:focus-visible{border-color:#e1ae5e;box-shadow:0 0 19px #fd932026,inset 0 0 24px #f8911924;transform:translateY(-4px)}
+.slot:before{content:'✦';position:absolute;top:2%;color:#95703d}
+.chest{width:98%;filter:drop-shadow(0 10px 6px #000);margin-top:-3%}
+.number{position:absolute;bottom:5%;font-size:13px;color:#ddaf70;letter-spacing:2px}
+.lid{transform-origin:50% 29%;transition:transform .32s ease-in}
+.opening .lid{transform:translateY(-13px) scaleY(.65)}
+.opening:after{content:'';position:absolute;inset:0;background:radial-gradient(ellipse,#fff,#ffbf49aa 24%,transparent 65%);animation:flash .65s both;pointer-events:none}
+@keyframes flash{0%{opacity:0;transform:scale(.3)}65%{opacity:1}100%{opacity:0;transform:scale(1.7)}}
+.star{position:absolute;width:3px;height:3px;box-shadow:0 0 7px #ffae00;background:#ffdd85;border-radius:50%;pointer-events:none;animation:float 3s infinite both}
+@keyframes float{0%{opacity:0}50%{opacity:1}100%{transform:translateY(-60px);opacity:0}}
+.card{position:absolute;inset:0;display:grid;grid-template-rows:1fr auto;align-items:center;justify-items:center;border:2px ridge #d4ae69;border-radius:5px;background:radial-gradient(ellipse,#70513a,#2a2120 63%,#171217);box-shadow:inset 0 0 0 3px #241711,inset 0 0 0 4px #8f693e;animation:reveal .55s both}
+@keyframes reveal{from{transform:rotateY(95deg) scale(.5);filter:brightness(3)}to{transform:none;filter:none}}
+.card img{width:93%;height:100%;position:absolute;inset:3% 3.5% auto;height:76%;object-fit:contain;filter:drop-shadow(0 4px 5px #100a07)}
+.card strong{grid-row:2;font-weight:normal;font-size:clamp(14px,1.8vw,19px);color:#ffe0a2;background:linear-gradient(90deg,transparent,#120f0e 15% 85%,transparent);width:95%;padding:5px 0 8px;line-height:1.1;margin-bottom:3%;border-top:1px solid #956b3c}
+.card sup{position:absolute;left:7px;top:7px;font:12px Georgia;background:#1a110ce6;border:1px solid #996f3c;color:#ffdd95;padding:3px 7px}
+#note{color:#c4aa85;font-size:15px;min-height:22px;margin:1px 0 17px}
+.actions{display:flex;justify-content:center;gap:14px}
+.btn{padding:12px 24px;min-width:190px;background:linear-gradient(#453225,#231910);border:1px solid #af8146;border-radius:4px;color:#f9d99d;box-shadow:inset 0 0 0 3px #291b10,0 3px 6px #0009;font-size:18px}
+.primary{background:linear-gradient(#ffdf94,#dca14a 65%,#c38535);color:#321e0c;border-color:#ffe7ab;box-shadow:inset 0 0 0 3px #935c2488,0 0 17px #e995222b;font-weight:bold}
+.btn:hover{filter:brightness(1.16)}button:disabled{pointer-events:none;opacity:.65}
+#detail{position:fixed;width:min(380px,92vw);color:#f7dcb1;padding:26px 26px 30px;background:radial-gradient(ellipse at top,#453124,#130e0c 80%)}
+#detail::backdrop{background:#050304ca;backdrop-filter:blur(4px)}
+#detail img{width:100%;height:min(33vh,260px);object-fit:contain;filter:drop-shadow(0 0 22px #ffc16c44);animation:reveal .45s}
+#detail p{font-size:16px}#detail h2{font-size:30px}
+#close{position:absolute;top:9px;right:10px;color:#e3ba7b;width:38px;height:38px;font-size:26px}
+[hidden]{display:none!important}
+@media(max-width:680px){
+#reward{padding:12px 10px}section{padding:23px 15px 20px}.corner{width:34px}.cap{font-size:10px;letter-spacing:2px;gap:6px}.cap:before,.cap:after{width:26px}h1{font-size:clamp(24px,6.6vw,36px)}p{font-size:14px;margin:9px auto}.stats{gap:7px;font-size:13px;margin:10px 0 4px;flex-wrap:wrap}.stats b{font-size:16px}
+#slots{grid-template-columns:repeat(2,1fr);gap:8px;max-width:400px;margin:auto;padding-bottom:8px}.slot{aspect-ratio:1.05}.number{font-size:11px;bottom:3%}.chest{width:80%}.card img{height:71%}.actions{gap:8px}.btn{padding:11px 6px;min-width:0;font-size:15px;flex:1}#note{font-size:13px;margin-bottom:11px}#detail .btn{width:100%}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#slots{display:flex;flex-wrap:wrap;justify-content:center}
+.slot{width:calc((100% - 42px)/4)}
+@media(max-width:680px){.slot{width:calc((100% - 8px)/2)}}
+#reward:focus{outline:none}
+</style>
+<dialog id="reward" aria-labelledby="heading"><main><section id="panel">
+<div class="cap">Андервуд</div>
+<h1 id="heading">Награда первопроходцам</h1>
+<p><span id="hero"></span>, спасибо за охоту в Андервуде до появления карт монстров!<br>За каждые 35 000 убийств тебя ждёт сундук со случайной картой.</p>
+<div class="stats"><span>Монстров убито <b id="kills"></b></span><i>◆</i><span>Сундуков <b id="count"></b></span></div>
+<div id="slots"></div><div id="note" role="status"></div>
+<div class="actions"><button id="one" class="btn primary">Открыть сундук</button><button id="all" class="btn">Открыть все</button></div>
+</section>
+</main>
+<dialog id="detail"><button id="close" aria-label="Закрыть">×</button><small id="caption"></small><img id="portrait" alt=""><h2 id="name"></h2><p id="effect"></p><button id="ok" class="btn primary">Продолжить</button></dialog></dialog>`;
+const PIONEER_CHEST = `<svg viewBox="0 0 200 162" class="chest" aria-hidden="true">
+<defs>
+<linearGradient id="gold" x2="0" y2="1"><stop stop-color="#ffe7a2"/><stop offset=".18" stop-color="#d89c42"/><stop offset=".5" stop-color="#764321"/><stop offset=".77" stop-color="#ffce71"/><stop offset="1" stop-color="#86501f"/></linearGradient>
+<linearGradient id="wood" x2="0" y2="1"><stop stop-color="#461411"/><stop offset=".32" stop-color="#af4522"/><stop offset=".6" stop-color="#6c1b13"/><stop offset="1" stop-color="#29100e"/></linearGradient>
+<linearGradient id="gem" x2=".8" y2="1"><stop stop-color="white"/><stop offset=".25" stop-color="#95fff6"/><stop offset=".52" stop-color="#0b9fbb"/><stop offset="1" stop-color="#0a2146"/></linearGradient></defs>
+<ellipse fill="#090404" cx="100" cy="142" rx="82" ry="7"/>
+<g stroke="#28150e" stroke-width="2" fill="url(#gold)" stroke-linejoin="round">
+<path d="M24 128h26v17H25zM150 128h26v17h-25z"/>
+<path fill="url(#wood)" d="M20 78h160l-5 60H25Z"/>
+<path d="M24 104h152M24 120h152" stroke="#35120a"/>
+<path d="M19 80h14l4 55H23Zm162 0h-14l-4 55h14Z"/>
+<path d="M21 129h158l-2 12H23z"/>
+<path d="M48 80h17l2 58H50zm87 0h17l-2 58h-17z"/>
+<path fill="#180b0b" d="M20 81q75-25 160 0l-5 11H25z"/>
+<path fill="#ffc451" d="M29 81q13-19 25-6 14-18 25-5 9-16 29-8 9-6 22 3 21-4 33 16Z"/>
+<g class="lid"><path d="M16 79Q18 32 41 26Q100 19 159 26Q182 32 184 79Z"/>
+<path fill="url(#wood)" d="M25 75Q26 39 44 31Q100 25 156 31Q174 39 175 75Z"/>
+<path fill="none" stroke="#320e08" d="M29 51Q100 46 171 51M26 65Q100 62 174 65"/>
+<path d="M41 76Q41 43 50 24L70 22Q60 40 61 76ZM159 76Q159 43 150 24L130 22Q140 40 139 76Z"/>
+<path d="M15 71Q100 68 185 71V83H15Z"/>
+<path d="M75 41l25-13 25 13-25-3Z"/>
+</g>
+<path d="M17 84h166v10H17Z"/>
+<path d="M21 94l22 4-9 10-10 13zm158 0-22 4 9 10 10 13z"/>
+<path d="M70 74l18-7 12-13 12 13 18 7-7 12 1 17-24 19-24-19 1-17z"/>
+<path fill="#371e14" stroke="#ffc96b" d="M100 65l18 13-2 22-16 13-16-13-2-22Z"/>
+<path stroke="#e8b254" stroke-width="3" fill="url(#gem)" d="M100 70l12 16-12 20-12-20Z"/>
+<path fill="#eaffff" stroke="none" d="M100 74l-2 12-6 1Z"/>
+</g>
+<g fill="#ffe198" stroke="#502410" stroke-width="1.7"><circle cx="57" cy="35" r="3"/><circle cx="52" cy="60" r="3"/><circle cx="58" cy="110" r="3"/><circle cx="143" cy="35" r="3"/><circle cx="148" cy="60" r="3"/><circle cx="142" cy="110" r="3"/><circle cx="31" cy="134" r="3"/><circle cx="169" cy="134" r="3"/><circle cx="26" cy="77" r="3"/><circle cx="174" cy="77" r="3"/></g></svg>`;
+function showPioneerReward({ kills, cards }, onFinish) {
+const host = document.createElement('div');
+host.id = 'pioneer-reward';
+document.body.append(host);
+const root = host.attachShadow({ mode: 'open' });
+root.innerHTML = PIONEER_LAYOUT;
+const $ = id => root.getElementById(id);
+const buttons = [];
+const drops = cards.map(() => null);
+const numbers = ['I','II','III','IV','V','VI','VII','VIII','IX','X'];
+let busy = false;
+$('hero').textContent = state.player.name;
+$('kills').textContent = kills.toLocaleString('ru-RU');
+$('count').textContent = cards.length;
+$('reward').addEventListener('keydown', e => e.stopPropagation());
+function finish() {
+if (!$('reward').open) return;
+$('reward').close();
+host.remove();
+onFinish();
+}
+$('reward').addEventListener('cancel', event => {
+event.preventDefault();
+finish();
+});
+for(let c of ['a','b','c','d'])$('panel').insertAdjacentHTML('beforeend','<svg class="corner '+c+'" viewBox="0 0 62 62"><path fill="none" stroke="#dcaf66" d="M3 56V3h53L36 8H8v28L3 56M8 32l11-13L32 8M11 11l4 4-4 4-4-4Z"/><path fill="#ffe3a1" d="M21 13l2 6 6 2-6 2-2 6-2-6-6-2 6-2Z"/></svg>');
+cards.forEach((card, i) => {
+const b = document.createElement('button');
+b.className = 'slot';
+b.setAttribute('aria-label', 'Открыть сундук ' + (i + 1));
+b.innerHTML = PIONEER_CHEST.replaceAll('id="', 'id="c' + i).replaceAll('url(#', 'url(#c' + i)
++ '<span class="number">' + (numbers[i] || i + 1) + '</span>';
+for (let k = 0; k < 11; k++) {
+const spark = document.createElement('i');
+spark.className = 'star';
+spark.style.cssText = 'left:' + (10 + Math.random()*80) + '%;top:' + (27 + Math.random()*55) + '%;animation-delay:-' + Math.random()*3 + 's';
+b.append(spark);
+}
+b.onclick = () => drops[i] ? inspect(i) : reveal([i], true);
+buttons.push(b);
+$('slots').append(b);
+});
+function update() {
+const n = drops.filter(Boolean).length;
+const left = cards.length - n;
+$('note').textContent = !left ? 'В альбоме ' + n + ' из ' + n + '. Нажми на карту, чтобы прочитать её эффект.'
+: n ? 'Открыто ' + n + ' из ' + cards.length : left === 1 ? 'Нажми на сундук, чтобы увидеть карту.' : 'Выбери сундук или открой все сразу';
+$('one').textContent = !left ? 'Завершить' : left === 1 && n ? 'Открыть последний' : 'Открыть сундук';
+$('all').hidden = left < 2;
+$('all').textContent = n ? 'Открыть остальные' : 'Открыть все';
+$('one').disabled = $('all').disabled = busy;
+}
+const wait = ms => new Promise(resolve => setTimeout(resolve, matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : ms));
+async function reveal(ids, single) {
+if (busy) return;
+busy = true;
+update();
+$('note').textContent = 'Открываем…';
+await Promise.all(ids.map(async (i, k) => {
+await wait(k * Math.min(300, 1500 / ids.length));
+const b = buttons[i];
+b.classList.add('opening');
+await wait(420);
+const c = drops[i] = cards[i];
+b.innerHTML = '<span class="card"><img alt="" src="' + c.art + '"><sup>№ ' + c.n + '</sup><strong>' + c.name + '</strong></span>';
+b.setAttribute('aria-label', c.name + ' — посмотреть эффект');
+await wait(420);
+b.classList.remove('opening');
+}));
+busy = false;
+update();
+if (single && $('reward').open) inspect(ids[0]);
+}
+function inspect(i) {
+if (busy) return;
+const c = drops[i];
+const qty = drops.filter(d => d?.id === c.id).length;
+$('caption').textContent = 'В альбоме · № ' + c.n + (qty > 1 ? ' · ×' + qty : '');
+$('portrait').src = c.art;
+$('name').textContent = c.name;
+$('effect').textContent = c.effect;
+$('detail').showModal();
+}
+$('one').onclick = () => {
+const i = drops.indexOf(null);
+if (i < 0) finish();
+else reveal([i], true);
+};
+$('all').onclick = () => reveal(drops.flatMap((card, i) => card ? [] : [i]), false);
+$('close').onclick = $('ok').onclick = () => $('detail').close();
+update();
+$('reward').showModal();
+}
+
+;
+
 // ==== ФАЙЛ js/systems/inventory.js ====
 const INVENTORY_MAX_SLOTS = 60;
 const INVENTORY_PAGE_SIZE = 29;
@@ -19662,7 +19918,7 @@ if (typeof migrateDustScale === 'function' && migrateDustScale(arr) > 0) {
 storageDustRescaled = true;
 try { localStorage.setItem(storageKey(), JSON.stringify(arr)); } catch (e) {}
 }
-arr.forEach(syncT5ArmorDefense);
+arr.forEach(syncArmorDefense);
 arr.forEach(refreshT5MaterialIcon);
 return typeof isRetiredGem === 'function' ? arr.filter(i => !isRetiredGem(i)) : arr;
 } catch (e) {
@@ -19744,7 +20000,7 @@ __storagePulling = (async () => {
 const res = await cloudFetchSlot(STORAGE_CLOUD_SLOT);
 if (!res || !res.ok) return false;
 const cloud = res.data && Array.isArray(res.data.items) ? res.data : null;
-if (cloud) cloud.items.forEach(syncT5ArmorDefense);
+if (cloud) cloud.items.forEach(syncArmorDefense);
 if (cloud && typeof migrateDustScale === 'function') migrateDustScale(cloud.items);
 const local = loadStorage();
 const localAt = getStorageLocalUpdatedAt();
@@ -32629,6 +32885,8 @@ const variance = Math.floor(base * 0.3);
 let raw = base + Math.floor(Math.random() * variance * 2) - variance;
 raw = monsterKitRaw(m, skill, raw);
 raw = monsterTagRaw(m, raw);
+const penalty = state.battle.breakthrough ? 0 : huntPenaltyPercent(p, hitIsMagic);
+raw = Math.floor(raw * (100 + penalty) / 100);
 const armorLeft = 1 - (m.armorIgnore || 0);
 let dmg;
 if (raidHit) raidHit.landed = true;
@@ -32687,10 +32945,10 @@ let hitDamageForBleed = dmg;
 monsterKitOnHit(m, skill, dmg, chanceMult, raidHit?.effects);
 monsterTagOnHit(m);
 let monsterCrit = false;
-if (traits && traits.critChance) {
-const critChance = traits.critChance * chanceMult;
+if (!hitIsMagic) {
+const critChance = (traits?.critChance ?? 10) * chanceMult;
 if (Math.random() * 100 < critChance) {
-const critMult = traits.critMult || 2.0;
+const critMult = traits?.critMult ?? 1.8;
 const sh = manaShieldAbsorb(Math.floor(rawHit * (critMult - 1)));
 const bonus = sh.hp; msAbsorbed += sh.mp;
 p.hp -= bonus; hitDamageForBleed += bonus;
@@ -33455,7 +33713,8 @@ const w = state.player.equipment.weapon;
 const wCat = w ? getWeaponCategory(w.name) : null;
 if (wCat === 'bows')        startATB = 0.75;
 else if (wCat === 'crossbows') startATB = 1.0;
-state.battle.playerATB = startATB;
+state.battle.playerATB = state.battle.breakthrough ? startATB :
+setHuntInitiative(monsters, state.player.currentLocation, startATB);
 state.battle.atbCarry = 0;
 state.battle.t5Action = null;
 state.battle.t5SwingCharges = 0;
@@ -33770,11 +34029,12 @@ updateBattleUI();
 return;
 }
 const p = state.player;
-const locMult = (LOCATION_PLAYER_ATB_MULT && LOCATION_PLAYER_ATB_MULT[p.currentLocation]) || 1.0;
+const shift = huntSpeedShift(p.currentLocation);
+const locMult = 1 - shift;
 const slowMult = Math.min(getDebuff('player', 'web')?.atbMult || 1, getDebuff('player', 'trip')?.atbMult || 1);
 const playerSpeed = p.atbSpeed * 0.5 * locMult * slowMult * (typeof subclassAtbMult === 'function' ? subclassAtbMult() : 1);
 const packSpeed = 0.7 * 0.5;
-const monsterSpeed = packSpeed * 0.97 ** equippedCardCount('silkworm');
+const monsterSpeed = packSpeed * (1 + shift) * 0.97 ** equippedCardCount('silkworm');
 if (!state.battle.autoBattle && state.battle.manualWait) {
 setText(document.getElementById('battle-status'), 'Ваш ход');
 manualTick(dt);
@@ -33903,7 +34163,7 @@ if (groupCounter.style.display !== 'none') groupCounter.style.display = 'none';
 }
 }
 setBarWidth(document.getElementById('player-atb-bar'), state.battle.playerATB * 100);
-setBarWidth(document.getElementById('monster-atb-bar'), state.battle.monstersATB * 100);
+setBarWidth(document.getElementById('monster-atb-bar'), (m.atb || 0) * 100);
 if (typeof renderManualPanel === 'function') renderManualPanel(false);
 if (typeof renderDebuffBar === 'function') {
 renderDebuffBar('monster');

@@ -24,6 +24,7 @@ const state = {
     cheatRate: 1,
     inventory: [],
     cardAlbum: {},
+    pioneerRewardChecked: true,
     equipment: {
       earring1: null, earring2: null, necklace: null,
       helmet: null, armorTop: null, armorBottom: null,

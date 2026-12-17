@@ -15,7 +15,7 @@
 //  НОВОЕ (v0.11, групповые бои):
 //  + updateBattleUI показывает ×N поверх HP-полоски и тёмный
 //    фон .grouped, если живых мобов больше 1.
-//  + ATB-полоса читается из state.battle.monstersATB.
+//  + ATB-полоса читается из m.atb.
 // ========================================================
 
 function updateBattleUI() {
@@ -57,7 +57,7 @@ function updateBattleUI() {
   }
 
   setBarWidth(document.getElementById('player-atb-bar'), state.battle.playerATB * 100);
-  setBarWidth(document.getElementById('monster-atb-bar'), state.battle.monstersATB * 100);
+  setBarWidth(document.getElementById('monster-atb-bar'), (m.atb || 0) * 100);
 
   // ---- v0.20: панель ручного режима (заменила кнопку «Ударить») ----
   if (typeof renderManualPanel === 'function') renderManualPanel(false);

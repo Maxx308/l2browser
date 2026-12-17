@@ -375,6 +375,7 @@ function loadSlotAndStart(slotIndex, opts) {
     return;
   }
 
+  const pioneerReward = grantPioneerReward();
   hideStartScreen();
   initGame();
   if (equipmentRepaired) saveCurrentSlotSoon();
@@ -384,6 +385,12 @@ function loadSlotAndStart(slotIndex, opts) {
   // v0.34.1: Бестиарий и Поляна — открыть то, что герой уже заслужил убийствами (без всплывашек)
   if (typeof loreSyncBeasts === 'function') loreSyncBeasts(true);
 
+  const proceed = () => finishSlotEntry(opts, resumeTarget);
+  if (pioneerReward) showPioneerReward(pioneerReward, proceed);
+  else proceed();
+}
+
+function finishSlotEntry(opts, resumeTarget) {
   fallOmensCheck();
   if (state.player.fallStage) {   // обновили страницу посреди падения Андервуда — продолжаем с этого места
     setTimeout(fallResume, 800);
@@ -679,6 +686,7 @@ function resetStateToFresh() {
   state.player.usedCheat = false;   // v0.26
   state.player.inventory = [];
   state.player.cardAlbum = {};
+  state.player.pioneerRewardChecked = true;
   state.player.equipment = {
     earring1: null, earring2: null, necklace: null,
     helmet: null, armorTop: null, armorBottom: null,

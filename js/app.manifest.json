@@ -69,6 +69,7 @@
     "js/systems/buff-shop.js",
     "js/systems/map.js",
     "js/systems/card-album.js",
+    "js/systems/pioneer-reward.js",
     "js/systems/inventory.js",
     "js/systems/equipment.js",
     "js/systems/trader.js",

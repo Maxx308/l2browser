@@ -227,14 +227,15 @@ function gameLoop() {
     }
 
     const p = state.player;
-    const locMult = (LOCATION_PLAYER_ATB_MULT && LOCATION_PLAYER_ATB_MULT[p.currentLocation]) || 1.0;
+    const shift = huntSpeedShift(p.currentLocation);
+    const locMult = 1 - shift;
 
     // Паутина и Подсечка замедляют шкалу хода. Действует более сильное замедление.
     const slowMult = Math.min(getDebuff('player', 'web')?.atbMult || 1, getDebuff('player', 'trip')?.atbMult || 1);
 
     const playerSpeed = p.atbSpeed * 0.5 * locMult * slowMult * (typeof subclassAtbMult === 'function' ? subclassAtbMult() : 1);   // v0.38: Неистовство, Волк
     const packSpeed = 0.7 * 0.5;
-    const monsterSpeed = packSpeed * 0.97 ** equippedCardCount('silkworm');
+    const monsterSpeed = packSpeed * (1 + shift) * 0.97 ** equippedCardCount('silkworm');
 
     // ---- v0.20: ручной режим — пока игрок выбирает действие, бой на паузе ----
     if (!state.battle.autoBattle && state.battle.manualWait) {

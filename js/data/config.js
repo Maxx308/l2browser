@@ -178,12 +178,40 @@ const WORLD_PHASES = [
   { id: 'night',   name: 'Ночь',  icon: '🌙', from: 90, to: 120 },
 ];
 
-// ==== МНОЖИТЕЛЬ СКОРОСТИ ATB ИГРОКА ПО ЛОКАЦИЯМ ====
-const LOCATION_PLAYER_ATB_MULT = {
-  town:  1.0,
-  field: 1.0,
-  mine:  0.85,
-};
+// Скорость меняется по порядку локаций. Для новых тиров предел ±25%.
+const HUNT_LOCATION_TIERS = { field: 1, mine: 3, outskirts: 4, belly: 5 };
+const ARMOR_SLOTS_FOR_PENALTY = ['helmet', 'armorTop', 'armorBottom', 'gloves', 'boots'];
+const TIER_PENALTY_PER_SLOT = [0, 3, 12, 30, 60, 100];
+
+function huntSpeedShift(location) {
+  const tier = HUNT_LOCATION_TIERS[location] || 0;
+  return Math.min(5, Math.max(0, tier - 2)) / 20;
+}
+
+function huntPenaltyPercent(player, magic) {
+  const tier = HUNT_LOCATION_TIERS[player.currentLocation];
+  if (!tier || tier === 1) return 0;
+  const slots = magic ? JEWELRY_SLOTS : ARMOR_SLOTS_FOR_PENALTY;
+  return slots.reduce((sum, slot) => {
+    const item = player.equipment[slot];
+    const gap = tier - (item ? getItemTier(item) : 0);
+    return sum + TIER_PENALTY_PER_SLOT[Math.max(0, Math.min(5, gap))];
+  }, 0);
+}
+
+function setHuntInitiative(monsters, location, playerStart) {
+  const melee = Math.min(0.30, huntSpeedShift(location) * 2);
+  let simultaneous = false;
+  for (const m of monsters) {
+    const start = m.attackType === 'magic' || m.weapon === 'crossbows' ? 1 :
+      m.weapon === 'bows' ? 0.75 : melee;
+    if (playerStart === 1 && start === 1) simultaneous = true;
+    m.atb = start;
+  }
+  if (!simultaneous) return playerStart;
+  for (const m of monsters) if (m.atb === 1) m.atb = 0;
+  return 0;
+}
 
 // ==== ЯД (Арахнид) ====
 const POISON_CHANCE      = 90;

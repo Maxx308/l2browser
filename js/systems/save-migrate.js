@@ -27,6 +27,7 @@ const SAVE_PLAYER_DEFAULTS = {
   cheatRate: 1,
   inventory: [],
   cardAlbum: {},
+  pioneerRewardChecked: false,
   equipment: {
     earring1: null, earring2: null, necklace: null,
     helmet: null, armorTop: null, armorBottom: null,
@@ -200,8 +201,8 @@ function migrateSavePayload(payload) {
 
   // 3) типы
   saveNormalizePlayer(payload.player);
-  payload.player.inventory.forEach(syncT5ArmorDefense);
-  Object.values(payload.player.equipment).forEach(syncT5ArmorDefense);
+  payload.player.inventory.forEach(syncArmorDefense);
+  Object.values(payload.player.equipment).forEach(syncArmorDefense);
 
   // 4) v0.36.3: пыль ÷10. Не по версии сейва, а по метке на каждой стопке —
   //    так безопасно при любом числе загрузок (см. migrateDustScale в alchemy.js).
