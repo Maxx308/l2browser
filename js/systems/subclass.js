@@ -3663,18 +3663,13 @@ SKILLS.fmBellows.autoCheck = function () { return !getDebuff('player', 'bellows'
 // ========================================================
 //  ГНОМ: ремесло вне боя — ковка, Переплавка, подгонка
 // ========================================================
-// Ковка: Рука мастера выбирает лучший бросок редкости.
+// Ковка: бросок редкости (Рука мастера — двойной бросок).
 function subclassForgeRarity() {
   const r1 = rollRarity(CRAFT_RARITY_OVERRIDES);
   const d = hasSubclass('dwarf_forgemaster') ? scSkillData('fmSmith') : null;
   if (!d || Math.random() * 100 >= d.reroll) return r1;
-  const rolls = d.thirdRollChance && Math.random() * 100 < d.thirdRollChance ? 3 : 2;
-  let best = r1;
-  for (let i = 1; i < rolls; i++) {
-    const rarity = rollRarity(CRAFT_RARITY_OVERRIDES);
-    if (RARITY_ORDER.indexOf(rarity) > RARITY_ORDER.indexOf(best)) best = rarity;
-  }
-  return best;
+  const r2 = rollRarity(CRAFT_RARITY_OVERRIDES);
+  return RARITY_ORDER.indexOf(r2) > RARITY_ORDER.indexOf(r1) ? r2 : r1;
 }
 // Ковка: материалы не потратились.
 function subclassForgeSaveMaterials() {
@@ -3690,23 +3685,15 @@ function subclassRefineFailRefund(price) {
   const d = hasSubclass('dwarf_runemaster') ? scSkillData('rmSteady') : null;
   return d ? Math.floor(price / 2) : 0;
 }
-// Подгонка: Руническая вязь выбирает лучший из случайных бонусов.
+// Подгонка: лучший из двух случайных бонусов (Руническая вязь).
 const RUNE_WEAVE_RANK = ['mpBonus', 'hpBonus', 'critBonus', 'xpBonusPercent', 'dropBonusPercent', 'goldBonusPercent', 'profBonusPercent', 'mpRegenOutBonus', 'hpRegenOutBonus', 'blockBonus', 'accuracyBonus', 'evasionBonus'];
 function subclassRefinePick(pool) {
   const first = pool[Math.floor(Math.random() * pool.length)];
   const d = hasSubclass('dwarf_runemaster') ? scSkillData('rmWeave') : null;
   if (!d || Math.random() * 100 >= d.chance) return first;
-  const rank = bonus => {
-    const index = RUNE_WEAVE_RANK.indexOf(bonus.key);
-    return index < 0 ? Infinity : index;
-  };
-  const rolls = d.thirdRollChance && Math.random() * 100 < d.thirdRollChance ? 3 : 2;
-  let best = first;
-  for (let i = 1; i < rolls; i++) {
-    const candidate = pool[Math.floor(Math.random() * pool.length)];
-    if (rank(candidate) < rank(best)) best = candidate;
-  }
-  return best;
+  const second = pool[Math.floor(Math.random() * pool.length)];
+  const rank = b => { const i = RUNE_WEAVE_RANK.indexOf(b.key); return i < 0 ? 99 : i; };
+  return rank(second) < rank(first) ? second : first;
 }
 
 // ---- Переплавка (Мастер горна): кнопка в кузнице ----

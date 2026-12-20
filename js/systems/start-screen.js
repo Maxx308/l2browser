@@ -223,12 +223,27 @@ function selectStartSlot(index) {
 // спрашиваем только при риске (cloudConflictIsRisky): другой герой или свежий ниже уровнем.
 let __slotClickBusy = false;
 async function onSlotClick(slotIndex, isUsed) {
+  if (__slotClickBusy) return;
+  if (cloudIsReady()) {
+    __slotClickBusy = true;
+    try {
+      if (readSaveQueue(cloudUser.id).conflict && !await resolveSaveQueue()) return;
+      if (cloudPending(slotIndex)) {
+        const local = readSlot(slotIndex);
+        if (local?.uid === cloudUser.id) loadSlotAndStart(slotIndex);
+        else showToast('⚠', 'Слот ожидает синхронизации.');
+        return;
+      }
+    } catch (e) {
+      console.warn('[cloud] pending save', e);
+      showToast('⚠', 'Не удалось проверить сохранения. Проверьте свободное место в браузере.');
+      return;
+    } finally { __slotClickBusy = false; }
+  }
   if (!isUsed) {
     openCreateScreen(slotIndex);
     return;
   }
-  if (__slotClickBusy) return;
-
   if (typeof cloudIsReady === 'function' && cloudIsReady() && typeof cloudCompareSlots === 'function') {
     __slotClickBusy = true;
     try { if (typeof cloudEnsureFresh === 'function') await cloudEnsureFresh(4000); } finally { __slotClickBusy = false; }
@@ -272,6 +287,8 @@ function handleSlotConflict(slotIndex, cmp) {
       if (source === 'cloud') {
         loadSlotFromCloudAndStartOverwrite(slotIndex);
       } else {
+        const row = cloudGetCachedSlot(slotIndex);
+        if (row) rememberRevision(slotIndex, row.revision);
         loadSlotAndStart(slotIndex);
       }
     },
@@ -287,6 +304,10 @@ function onSlotDelete(slotIndex, name) {
 
 // opts.resume — страница обновлена посреди игры (mobile.js): вернуть героя в охоту.
 function loadSlotAndStart(slotIndex, opts) {
+  if (opts?.resume && cloudIsReady() && readSaveQueue(cloudUser.id).conflict) {
+    renderSlots();
+    return;
+  }
   const saved = readSlot(slotIndex);
   if (!saved) { alert('Сохранение не найдено'); return; }
 
@@ -407,9 +428,6 @@ function finishSlotEntry(opts, resumeTarget) {
     else if (state.battle.waitingForResume && typeof enterRestCamp === 'function') setTimeout(() => enterRestCamp(true), 800);
   }
 
-  if (state.player.currentLocation === 'town' && typeof tryAutoStartElderDialogue === 'function') {
-    tryAutoStartElderDialogue();
-  }
 }
 
 async function loadSlotFromCloudAndStart(slotIndex) {
@@ -432,7 +450,8 @@ async function loadSlotFromCloudAndStart(slotIndex) {
 
   backupLocalSlot(slotIndex);   // v0.36.3: прежнюю локальную копию сохраняем до перезаписи
   if (typeof SLOT_CLOUD_SEEN !== 'undefined') SLOT_CLOUD_SEEN[slotIndex] = true;   // v0.36.4: этот сейв облако знает
-  writeSlot(slotIndex, res.data);
+  if (cloudPending(slotIndex) || !writeSlot(slotIndex, res.data)) return;
+  rememberRevision(slotIndex, res.revision);
 
   if (typeof showToast === 'function') showToast('☁️', 'Слот загружен из облака');
 
@@ -459,7 +478,8 @@ async function loadSlotFromCloudAndStartOverwrite(slotIndex) {
 
   backupLocalSlot(slotIndex);   // v0.36.3: прежнюю локальную копию сохраняем до перезаписи
   if (typeof SLOT_CLOUD_SEEN !== 'undefined') SLOT_CLOUD_SEEN[slotIndex] = true;   // v0.36.4: этот сейв облако знает
-  writeSlot(slotIndex, res.data);
+  if (cloudPending(slotIndex) || !writeSlot(slotIndex, res.data)) return;
+  rememberRevision(slotIndex, res.revision);
 
   if (typeof showToast === 'function') showToast('☁️', 'Облачный сейв загружен');
 
@@ -668,9 +688,7 @@ function confirmCreateCharacter() {
   document.getElementById('create-screen').classList.remove('active');
   initGame();
 
-  if (typeof tryAutoStartElderDialogue === 'function') {
-    tryAutoStartElderDialogue();
-  }
+  updateQuestGuide();
 }
 
 function resetStateToFresh() {
@@ -741,6 +759,8 @@ function resetStateToFresh() {
   // не переходят новому. Раньше слот удаляли, создавали персонажа — и квесты
   // с экспедицией оставались от предыдущего.
   state.player.quests = {};
+  state.player.questGuideEnabled = true;
+  state.player.trackedQuest = null;
   state.player.expedition = null;
   state.player.expeditionLoot = [];
   state.player.expeditionKills = {};

@@ -550,9 +550,5 @@ function showBagTooltip(e) {
   else lines += `<div class="tt-line next">Нажми — поговорить. Его поручения: +1 ячейка</div>`;
   lines += `<div class="tt-line next">Нельзя снять, продать или распылить</div>`;
   tt.innerHTML = lines;
-  tt.style.display = 'block';
-  const w = tt.offsetWidth || 320, h = tt.offsetHeight || 160;
-  tt.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, e.clientX + 15)) + 'px';
-  tt.style.top = Math.max(8, Math.min(window.innerHeight - h - 8, e.clientY + 15)) + 'px';
-  if (typeof resetTooltipTimer === 'function') resetTooltipTimer();
+  presentTooltip(e, tt);
 }

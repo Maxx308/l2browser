@@ -733,8 +733,9 @@ function craftItem(category, recipeId) {
   // ---- Списываем материалы (инвентарь, потом склад) ----
   // v0.38: Рука мастера — с шансом материалы не тратятся
   const scSaved = typeof subclassForgeSaveMaterials === 'function' && subclassForgeSaveMaterials();
-  if (!scSaved) takeRecipeMaterials(recipe, 1);
-  else logLoot(`⚒ Рука мастера: материалы на «${res.name}» не потрачены.`, 'log-info');
+  const cost = scSaved ? null : takeMaterials(recipe.materials, 1);
+  if (!scSaved && !cost) return;
+  if (scSaved) logLoot(`⚒ Рука мастера: материалы на «${res.name}» не потрачены.`, 'log-info');
 
   // ---- Списываем Оболы СРАЗУ (до броска редкости и фильтра) ----
   state.player.gold -= price;
@@ -746,7 +747,6 @@ function craftItem(category, recipeId) {
     food: res.food,
     tier: recipe.tier || null,      // ← НОВОЕ (v0.07)
   };
-
   const hasRarity = FORGE_GEAR_TYPES.includes(res.type);
   let rarityId = 'white';
   let bonusStats = {};
@@ -765,12 +765,13 @@ function craftItem(category, recipeId) {
   // ---- Фильтр крафта: материалы сгорели, Оболы списаны, предмет не создан ----
   if (hasRarity && !passesFilter(rarityId, craftFilterLevel)) {
     const rarity = RARITIES[rarityId];
+    if (!commitForgeMaterials(cost)) return;
     logLoot(`⚒ Крафт ниже порога: ${res.name} (${rarity.name}) — материалы и Оболы сгорели (−${price})`, 'log-info');
     showToast('⚒', `${res.name} (${rarity.name}) — сгорел (−${price} 🪙)`);
 
     renderForgeAll(); updateInventoryFooter(); updateForgeGold();
     if (typeof markDeed === 'function') markDeed('forge.burned');   // v0.31: тема у кузнеца
-    saveCurrentSlot();
+    saveAfterCraft(cost);
     return;
   }
 
@@ -793,7 +794,8 @@ function craftItem(category, recipeId) {
     drop.icon = SVG.gold;
   }
 
-  addToInventory(drop);
+  if (!addToInventory(drop)) { cost?.transfer?.cancel(); return; }
+  if (!commitForgeMaterials(cost)) return;
 
   // ---- Лог с учётом редкости и цены ----
   const rarity = RARITIES[rarityId];
@@ -817,7 +819,7 @@ function craftItem(category, recipeId) {
 
   if (typeof markDeed === 'function') markDeed('forge.crafted');   // v0.31: тема у кузнеца
   if (typeof rapportService === 'function') rapportService('smith');   // v0.32: отношения
-  saveCurrentSlot();
+  saveAfterCraft(cost);
 }
 
 // ========================================================
@@ -845,8 +847,8 @@ function getMaxCraftable(recipe) {
 }
 
 // Списать материал в количестве qty: сначала из инвентаря, недостающее — со склада.
-// Возвращает, сколько взято со склада.
-function takeMaterial(name, qty) {
+// Возвращает, сколько взято со склада, или −1 при нехватке.
+function takeMaterial(name, qty, arr) {
   const inv = state.player.inventory;
   let need = qty;
   while (need > 0) {
@@ -859,27 +861,51 @@ function takeMaterial(name, qty) {
 
   // v0.25: остаток — со склада
   let fromStore = 0;
-  if (need > 0 && typeof loadStorage === 'function') {
-    const arr = loadStorage();
+  if (need > 0 && arr) {
     for (let i = 0; i < arr.length && need > 0; i++) {
       const s = arr[i];
       if (s.name !== name || !STORAGE_STACKABLE_TYPES.includes(s.type)) continue;
       const take = Math.min(s.qty || 1, need);
       s.qty = (s.qty || 1) - take; need -= take; fromStore += take;
     }
-    if (fromStore > 0) saveStorage(arr.filter(s => (s.qty || 0) > 0));
+    for (let i = arr.length - 1; i >= 0; i--) {
+      if (arr[i].qty === 0) arr.splice(i, 1);
+    }
   }
-  return fromStore;
+  return need ? -1 : fromStore;
 }
 
-// Списать все материалы рецепта × n. Если что-то взято со склада — пишем в лог.
-function takeRecipeMaterials(recipe, n) {
+// Одно чтение и одна запись для всех ингредиентов рецепта или поручения.
+function takeMaterials(materials, n) {
+  const totals = new Map();
+  for (const m of materials) totals.set(m.name, (totals.get(m.name) || 0) + m.qty * n);
+  const usesStore = [...totals].some(([name, qty]) => countMaterialInInventory(name) < qty);
+  const transfer = usesStore ? beginStorageTransfer() : null;
+  if (usesStore && !transfer) return null;
   const fromStore = [];
-  recipe.materials.forEach(m => {
-    const got = takeMaterial(m.name, m.qty * n);
-    if (got > 0) fromStore.push(`${m.name} ×${got}`);
-  });
-  if (fromStore.length) logLoot(`🏦 Со склада в кузницу: ${fromStore.join(', ')}`, 'log-info');
+  for (const [name, qty] of totals) {
+    const got = takeMaterial(name, qty, transfer?.items);
+    if (got < 0) {
+      transfer?.cancel();
+      showToast('⚠', 'Недостаточно материалов. Списание отменено.');
+      return null;
+    }
+    if (got > 0) fromStore.push(name + ' ×' + got);
+  }
+  return { transfer, fromStore };
+}
+
+// Если перенос уже записал героя, достаточно отложить запись достижений.
+function saveAfterCraft(cost) {
+  if (cost?.transfer) saveCurrentSlotSoon();
+  else saveCurrentSlot();
+}
+
+function commitForgeMaterials(cost) {
+  if (!cost?.transfer) return true;
+  if (!cost.transfer.commit()) return false;
+  logLoot('🏦 Со склада в кузницу: ' + cost.fromStore.join(', '), 'log-info');
+  return true;
 }
 
 function craftItemBatch(category, recipeId, count) {
@@ -903,7 +929,8 @@ function craftItemBatch(category, recipeId, count) {
   const p = state.player;
   const price = recipe.price || 0;
 
-  takeRecipeMaterials(recipe, n);
+  const cost = takeMaterials(recipe.materials, n);
+  if (!cost) return;
   p.gold -= price * n;
 
   // Первая штука — обычным путём (правильная иконка и поля), остальное — в ту же стопку.
@@ -915,9 +942,10 @@ function craftItemBatch(category, recipeId, count) {
       ? `<img src="${res.icon}" alt="" style="width:100%;height:100%;object-fit:contain;">`
       : (res.iconKey && SVG[res.iconKey]) ? SVG[res.iconKey] : SVG.gold,
   };
-  addToInventory(drop);
+  if (!addToInventory(drop)) { cost.transfer?.cancel(); return; }
   const stack = p.inventory.find(i => i.name === res.name);
   if (stack) stack.qty += n - 1;
+  if (!commitForgeMaterials(cost)) return;
 
   const total = price * n;
   logLoot(`⚒ Создано: ${res.name} ×${n} (−${total} 🪙)`, 'log-craft');
@@ -927,6 +955,6 @@ function craftItemBatch(category, recipeId, count) {
   if (typeof updateTopStatus === 'function') updateTopStatus();
   if (typeof markDeed === 'function') markDeed('forge.crafted');   // v0.31: тема у кузнеца
   if (typeof rapportService === 'function') rapportService('smith');   // v0.32: отношения
-  saveCurrentSlot();
+  saveAfterCraft(cost);
 }
 

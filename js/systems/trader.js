@@ -177,7 +177,7 @@ function renderTraderSell() {
     // ---- ТУЛТИП ПРИ НАВЕДЕНИИ ----
     // Используем существующую функцию showItemTooltip из tooltips.js.
     el.onmouseenter = (e) => showItemTooltip(e, group.sampleItem);
-    el.onmouseleave = () => hideTooltip();
+    el.onmouseleave = () => leaveTooltip();
 
     pane.appendChild(el);
   });
@@ -394,7 +394,7 @@ function renderTraderBuyback() {
       </div>
     `;
     el.onmouseenter = (e) => showItemTooltip(e, it);
-    el.onmouseleave = () => hideTooltip();
+    el.onmouseleave = () => leaveTooltip();
     pane.appendChild(el);
   });
 }

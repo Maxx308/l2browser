@@ -83,7 +83,7 @@ function buildHeroProfile(forceShow) {
     st: {
       hp: p.maxHp, mp: p.maxMp,
       pa: Math.floor(p.pAtk || 0), ma: Math.floor(p.mAtk || 0),
-      pd: Math.floor(p.pDef || 0), md: Math.floor(p.mDef || 0),
+      pd: inspectNum(p.pDef), md: inspectNum(p.mDef),
       cr: p.critChance || 10, sp: Math.round((p.atbSpeed || 0) * 100) / 100,
       ac: typeof getPlayerAccuracy === 'function' ? getPlayerAccuracy() : 0,
       ev: typeof getPlayerEvasion === 'function' ? getPlayerEvasion() : 0,
@@ -325,14 +325,14 @@ function renderInspectBody(profile) {
 
   // ---- Характеристики ----
   const s = profile.st;
-  const stat = (label, v) => `<div class="inspect-stat"><span>${label}</span><b>${v}</b></div>`;
+  const stat = (label, v) => `<div class="inspect-stat"><span>${label}</span><b>${typeof v === 'number' ? formatStatNum(v) : v}</b></div>`;
   const stats = [
     stat('❤ HP', s.hp), stat('💧 MP', s.mp),
     stat('⚔ Атака', s.pa), stat('✦ Маг. атака', s.ma),
     stat('🛡 Защита', s.pd), stat('🔰 Маг. защита', s.md),
-    stat('💥 Крит', s.cr + '%'), stat('⏱ Скорость', s.sp),
+    stat('💥 Крит', formatStatNum(s.cr) + '%'), stat('⏱ Скорость', s.sp),
     stat('🎯 Точность', s.ac), stat('💨 Уворот', s.ev),
-    stat('🧱 Поглощение', s.dr), stat('🛡 Блок', s.bl + '%'),
+    stat('🧱 Поглощение', s.dr), stat('🛡 Блок', formatStatNum(s.bl) + '%'),
   ].join('');
 
   // ---- Навыки ----
@@ -365,7 +365,7 @@ function renderInspectBody(profile) {
     el.onmouseenter = event => {
       if (!el.matches('[aria-expanded="true"]')) showItemTooltip(event, it);
     };
-    el.onmouseleave = () => hideTooltip();
+    el.onmouseleave = () => leaveTooltip();
     el.onclick = event => {
       event.stopPropagation();
       if (hasMedals) openInspectArmor(it, el);

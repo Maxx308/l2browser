@@ -124,9 +124,17 @@ function questNeedsReady(questId) {
   const q = QUESTS[questId];
   return questStage(questId) === (q.needsStage || q.stages[0]) && q.needs.every((n, i) => questNeedMet(questId, i));
 }
-function takeQuestNeeds(questId) {
-  QUESTS[questId].needs.forEach(n => takeMaterial(n.name, n.qty));
+function takeQuestNeeds(questId, stage = 'done', bagLevel) {
+  const cost = takeMaterials(QUESTS[questId].needs, 1);
+  if (!cost) return false;
+  if (cost.transfer) {
+    const p = state.player;
+    cost.transfer.replace('quests', { ...p.quests, [questId]: { ...p.quests[questId], stage } });
+    if (bagLevel !== undefined) cost.transfer.replace('bag', { ...p.bag, level: bagLevel });
+    if (!cost.transfer.commit()) return false;
+  }
   if (typeof renderInventory === 'function') renderInventory();
+  return true;
 }
 
 // v0.32: «НАЙДИ» — находка в бою (find в QUESTS): пока поручение на стадии find.stage,
@@ -173,7 +181,7 @@ function finishOwnerQuest(questId, annalsKey, rapport) {
 // «Принеси» — сдача в разговоре: забрать собранное и закрыть поручение.
 function finishNeedsQuest(questId) {
   if (!questNeedsReady(questId)) return;
-  takeQuestNeeds(questId);
+  if (!takeQuestNeeds(questId)) return;
   finishOwnerQuest(questId);
 }
 
@@ -198,7 +206,7 @@ function mentorStoneShown() {
 }
 function mentorStoneCharged() {
   if (!questNeedsReady('mentorStone')) return;
-  takeQuestNeeds('mentorStone');
+  if (!takeQuestNeeds('mentorStone', 'to_urdah')) return;
   addRapport('guildmage', 3);
   setQuestStage('mentorStone', 'to_urdah');
 }
@@ -213,6 +221,7 @@ function mentorStoneCharged() {
 
 // Поручение изменилось — обновить точку и журнал, если открыт.
 function questJournalChanged() {
+  updateQuestGuide();
   if (typeof updateChronicleDot === 'function') updateChronicleDot();
   if (typeof isChronicleOpen === 'function' && isChronicleOpen()) renderChronicle();
 }
@@ -274,7 +283,7 @@ function renderQuestJournal(box) {
     if (pr && pr.stage === 'done') done.push(q);
     else if (pr && questLost(q)) lost.push(q);   // v0.37: взято в Андервуде и не сдано до падения
     else if (pr) active.push(q);
-    else if (isQuestOffered(q.id)) offered.push(q);
+    else if (isQuestOffered(q.id) || (q.id === 'firstSteps' && questGuideCanTrack(q))) offered.push(q);
   });
 
   if (!active.length && !offered.length && !done.length && !lost.length) {
@@ -283,6 +292,11 @@ function renderQuestJournal(box) {
     return;
   }
 
+  const track = q => {
+    const selected = trackedQuestForGuide()?.id === q.id;
+    return `<button type="button" class="chron-link quest-track" data-track-quest="${esc(q.id)}"
+      aria-pressed="${selected}" onclick="trackQuestGuide(this.dataset.trackQuest)">${selected ? 'Отслеживается' : 'Отслеживать'}</button>`;
+  };
   const head = q => `<header class="quest-head"><div class="quest-giver">${esc(q.giver)} · ${esc(q.place)}</div><h3 class="quest-name">${esc(q.name)}</h3></header>`;
   const oldGroups = new Map(Array.from(box.querySelectorAll('.quest-group-fold'), group => [group.dataset.group, group.open]));
   const openStories = new Set(Array.from(box.querySelectorAll('.quest-story[open]'), story => story.dataset.quest));
@@ -312,6 +326,7 @@ function renderQuestJournal(box) {
         : Object.values(LORE_ARTICLES).find(a => a.cat === 'people' && a.title === q.giver && a.kind === q.place)?.portrait;
       html += `<article class="quest-card quest-active">
         <div class="quest-identity">${portrait ? `<img class="quest-portrait" src="${portrait}" alt="" width="58" height="66">` : ''}${head(q)}</div>
+        ${track(q)}
         ${current.length ? `<div class="quest-current">
           <div class="chron-meta chron-attention">${current.length > 1 ? 'Что сделать сейчас' : 'Следующий шаг'}</div>
           <ul>${current.map(text => `<li>${text}</li>`).join('')}</ul>
@@ -324,7 +339,7 @@ function renderQuestJournal(box) {
   }
 
   if (offered.length) {
-    html += group('offered', 'Можно взять', offered.map(q => `<article class="quest-card offered">${head(q)}<p class="quest-text">${esc(heroText(q.offer))}</p></article>`), true);
+    html += group('offered', 'Можно взять', offered.map(q => `<article class="quest-card offered">${head(q)}${track(q)}<p class="quest-text">${esc(heroText(q.offer))}</p></article>`), true);
   }
 
   if (lost.length) {

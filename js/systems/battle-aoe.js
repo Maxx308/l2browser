@@ -330,7 +330,12 @@ function performAoeSkill(skill, data) {
       aoeGiveXp(skill);
       if (conductor) notes.push('проводник: молния не слабеет');
       // Цепной разум: шанс снизить КД
-      applyChainMind(skill.id, notes);
+      const cd = getSkillData('chainMind');
+      if (cd?.chance && Math.random() * 100 < cd.chance + (typeof subclassChainMindBonus === 'function' ? subclassChainMindBonus() : 0)) {
+        state.battle.skillCooldowns[skill.id] = Math.max(0, (state.battle.skillCooldowns[skill.id] || 0) - 1);
+        notes.push('🧠 Цепной разум: КД −1');
+        if (typeof subclassOnChainMind === 'function') subclassOnChainMind();   // v0.38: Искрение
+      }
       line = `⚡ ${skill.name}: ${r.total} (прыжков: ${hits.length})`;
       if (typeof subclassAfterChain === 'function') notes.push(subclassAfterChain(hits));   // v0.38: Цепь сна
       break;

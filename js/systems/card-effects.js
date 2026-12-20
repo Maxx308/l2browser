@@ -67,13 +67,13 @@ function heroCardDamage(m, damage) {
     const elements = ['fire', 'ice', 'lightning'];
     for (let i = 0; i < copies; i++) {
       const element = elements[Math.floor(Math.random() * elements.length)];
-      const level = getElementLevel(element);
+      const baseDamage = 1 + getElementLevel(element);
       // Стихия проходит через теги и мана-щит, без вычитания брони.
-      if (level && m.hp > damage + extra) {
+      if (m.hp > damage + extra) {
         const before = m.hp;
         m.hp -= damage + extra;
         try {
-          extra += monsterTagDmg(m, level, ['magic', element]);
+          extra += monsterTagDmg(m, baseDamage, ['magic', element]);
         } finally {
           m.hp = before;
         }
@@ -97,7 +97,7 @@ function finishHeroCardAction() {
   heroCardAction = null;
   if (!action?.drained) return;
   const p = state.player;
-  const cap = getElementLevel('death') * action.ghouls;
+  const cap = (1 + getElementLevel('death')) * action.ghouls;
   for (let i = 0; i < action.ghouls; i++) addElementXP('death');
   const heal = Math.min(cap, action.drained, p.maxHp - p.hp);
   if (p.hp <= 0 || heal <= 0) return;

@@ -26,8 +26,6 @@ function statInfoHtml(key) {
   const eff = (k) => p['eff' + k] || p[k] || 0;
   const v = eff(key);
   const lvl = p.level || 1;
-  const f1 = (x) => (Math.round(x * 10) / 10).toString().replace('.', ',');
-  const f2 = (x) => x.toFixed(2).replace('.', ',');
   const main = mage ? ['INT', 'WIT', 'MEN'] : ['STR', 'DEX', 'CON'];
   const isMain = main.includes(key);
   const own = isMain
@@ -40,16 +38,16 @@ function statInfoHtml(key) {
     rows.push(mage ? 'Маг бьёт магией — его урон от Силы не зависит.' : 'Чем выше атака, тем больше урон обычными ударами и навыками воина.');
   } else if (key === 'DEX') {
     const accEva = Math.sqrt(v) * 6;
-    rows.push(`Точность и уворот: <b>+${f1(accEva)}</b> к каждому (растёт всё медленнее с каждой единицей).`);
+    rows.push(`Точность и уворот: <b>+${formatStatNum(accEva)}</b> к каждому (растёт всё медленнее с каждой единицей).`);
     if (!mage) {
       const now = statAtbFrom(v), next = statAtbFrom(v + 1);
-      rows.push(`Скорость шкалы боя (как часто вы ходите): <b>${f2(now)}</b> от Ловкости (у монстров 0,70). +1 Ловкости сейчас даёт <b>+${f1((next / now - 1) * 100)}%</b> скорости.`);
+      rows.push(`Скорость шкалы боя (как часто вы ходите): <b>${formatStatNum(now)}</b> от Ловкости (у монстров 0,70). +1 Ловкости сейчас даёт <b>+${formatStatNum((next / now - 1) * 100)}%</b> скорости.`);
     } else {
       rows.push('У мага скорость шкалы зависит от Мудрости, а не от Ловкости.');
     }
   } else if (key === 'CON') {
     const perPt = (2.77 + 0.45 * (lvl - 1)) * (mage ? 1.2 : 1);
-    rows.push(`Здоровье: <b>+${f1(perPt)} HP</b> за единицу на вашем ${lvl} уровне (с уровнем растёт). Сейчас Телосложение даёт <b>${Math.floor(v * perPt)} HP</b>.`);
+    rows.push(`Здоровье: <b>+${formatStatNum(perPt)} HP</b> за единицу на вашем ${lvl} уровне (с уровнем растёт). Сейчас Телосложение даёт <b>${Math.floor(v * perPt)} HP</b>.`);
     rows.push(`Физическая защита: <b>+0,3</b> за единицу — сейчас <b>+${Math.floor(v * 0.3)}</b>. Против монстров срабатывает 30% защиты.`);
   } else if (key === 'INT') {
     rows.push(`Магическая атака: <b>+0,8</b> за единицу. Сейчас Интеллект даёт <b>+${Math.floor(v * 0.8)}</b> (до посоха и навыков).`);
@@ -57,13 +55,13 @@ function statInfoHtml(key) {
   } else if (key === 'WIT') {
     if (mage) {
       const now = statAtbFrom(v), next = statAtbFrom(v + 1);
-      rows.push(`Скорость шкалы боя (скорость каста): <b>${f2(now)}</b> от Мудрости (у монстров 0,70). +1 Мудрости сейчас даёт <b>+${f1((next / now - 1) * 100)}%</b> скорости.`);
+      rows.push(`Скорость шкалы боя (скорость каста): <b>${formatStatNum(now)}</b> от Мудрости (у монстров 0,70). +1 Мудрости сейчас даёт <b>+${formatStatNum((next / now - 1) * 100)}%</b> скорости.`);
     } else {
       rows.push('Скорость шкалы мага (скорость каста). Воину ничего не даёт: его скорость — от Ловкости.');
     }
   } else if (key === 'MEN') {
     const mpPt = mage ? (0.905 + 0.256 * lvl + 0.0185 * lvl * lvl) : (0.722 + 0.194 * lvl + 0.0042 * lvl * lvl);
-    rows.push(`Мана: <b>+${f1(mpPt)} MP</b> за единицу на вашем ${lvl} уровне (с уровнем растёт). Сейчас Дух даёт <b>${Math.floor(v * mpPt)} MP</b>; чем больше запас, тем быстрее восстанавливается мана.`);
+    rows.push(`Мана: <b>+${formatStatNum(mpPt)} MP</b> за единицу на вашем ${lvl} уровне (с уровнем растёт). Сейчас Дух даёт <b>${Math.floor(v * mpPt)} MP</b>; чем больше запас, тем быстрее восстанавливается мана.`);
     rows.push(`Магическая защита: <b>+0,3</b> за единицу — сейчас <b>+${Math.floor(v * 0.3)}</b>. Против магии монстров срабатывает 50%.`);
     if (!mage) rows.push('Воину мана нужна на навыки (10–15 MP за удар).');
   }

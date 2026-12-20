@@ -121,7 +121,7 @@ function buildElementRow(elementId) {
 let __profTipRow = null;
 function attachProfTooltip(row, show) {
   row.onmouseenter = (e) => { if (!profTouchLike()) { __profTipRow = row; show(e); } };
-  row.onmouseleave = () => { if (!profTouchLike()) { __profTipRow = null; hideTooltip(); } };
+  row.onmouseleave = () => { if (!profTouchLike()) { __profTipRow = null; leaveTooltip(); } };
   row.onclick = (e) => {
     e.stopPropagation();   // общий click по документу прячет тултип — тут он не нужен
     const tt = document.getElementById('item-tooltip');
@@ -152,14 +152,7 @@ function showProfTooltip(e, data, lvl, progress, bonus, kind) {
   }
   lines += `<div class="tt-line effect">Бонус к урону: +${formatBonusPercent(bonus)}%</div>`;
   tt.innerHTML = lines;
-  tt.style.display = 'block';
-  // v0.29: держим тултип в пределах экрана (на телефоне 340 px — почти вся ширина)
-  const w = tt.offsetWidth || 320, h = tt.offsetHeight || 200;
-  tt.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, e.clientX + 15)) + 'px';
-  tt.style.top = Math.max(8, Math.min(window.innerHeight - h - 8, e.clientY + 15)) + 'px';
-
-  // Авто-скрытие через 7 секунд (общий таймер из tooltips.js).
-  if (typeof resetTooltipTimer === 'function') resetTooltipTimer();
+  presentTooltip(e, tt);
 }
 
 // Главная функция: рисует всю вкладку.

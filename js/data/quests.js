@@ -42,8 +42,8 @@ const QUESTS = {
     offered: () => ownerTopicAsked('smith', 'beard'),
     rapport: { smith: 10, refiner: 3 },   // сестра всё равно узнает
     needs: [
-      { name: 'Жабья шкура',   qty: 5, where: 'с Жаб на Зелёной поляне' },
-      { name: 'Пещерный гриб', qty: 5, where: 'в Копях' },
+      { name: 'Жабья шкура',   qty: 5, loc: 'field', where: 'с Жаб на Зелёной поляне' },
+      { name: 'Пещерный гриб', qty: 5, loc: 'mine', where: 'в Копях' },
     ],
     steps: [
       { stage: 'need_items', text: () => questNeedText('smithBeard', 0), done: () => questNeedMet('smithBeard', 0) },
@@ -106,8 +106,8 @@ const QUESTS = {
     offered: () => ownerTopicAsked('refiner', 'gift'),
     rapport: { refiner: 10, smith: 3 },   // брат тоже узнает — и сделает вид, что нет
     needs: [
-      { name: 'Медь',        qty: 5, where: 'с Гоблинов в Копях' },
-      { name: 'Сырой гранат', qty: 1, where: 'с Гоблинов в Копях, редко' },   // v0.33: был рубин — он теперь камень души
+      { name: 'Медь',        qty: 5, loc: 'mine', where: 'с Гоблинов в Копях' },
+      { name: 'Сырой гранат', qty: 1, loc: 'mine', where: 'с Гоблинов в Копях, редко' },   // v0.33: был рубин — он теперь камень души
     ],
     steps: [
       { stage: 'need_items', text: () => questNeedText('refinerGift', 0), done: () => questNeedMet('refinerGift', 0) },
@@ -130,7 +130,7 @@ const QUESTS = {
     offered: () => ownerTopicAsked('mentor', 'stone'),
     rapport: { mentor: 10 },
     needs: [
-      { name: 'Сырой сапфир', qty: 2, where: 'из монстров с душой сапфира в Копях' },   // v0.33: был дроп Кобольдов
+      { name: 'Сырой сапфир', qty: 2, loc: 'mine', where: 'из монстров с душой сапфира в Копях' },   // v0.33: был дроп Кобольдов
     ],
     steps: [
       { stage: 'to_liel',    text: 'Показать камень эльфийке в Гильдии магов' },

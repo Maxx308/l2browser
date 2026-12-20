@@ -7,10 +7,12 @@ const HUNT_REWARD_STATS = {
 const HUNT_REWARD_PORTRAITS = new Set([
   'silkworm', 'ent', 'bandit', 'frog', 'wolf',
   'goblin', 'kobold', 'arachnid', 'caveBat', 'golem',
+  'undeadMilitia', 'boneHound', 'ghoul', 'weeper', 'boneColossus',
 ]);
 const HUNT_REWARD_LOCATIONS = {
   field: 'Живая Зелёная поляна',
   mine: 'Живые Копи',
+  outskirts: 'Живые Окраины Ильграда',
 };
 
 function huntRewardVariantDone(id, variant, player = state.player) {

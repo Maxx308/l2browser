@@ -617,7 +617,7 @@ async function cloudFetchAllSlots() {
   try {
     const { data, error } = await supabaseClient
       .from(SUPABASE_TABLE)
-      .select('slot, data, updated_at')
+      .select('slot, data, updated_at, revision')
       .eq('user_id', cloudUser.id);
 
     if (error) {
@@ -629,7 +629,7 @@ async function cloudFetchAllSlots() {
     (data || []).forEach(row => {
       slots[row.slot] = {
         data: imgPathsToWebp(row.data),   // v0.36.2: старые пути картинок → .webp
-        updatedAt: row.updated_at,
+        updatedAt: row.updated_at, revision: row.revision,
       };
     });
 
@@ -648,7 +648,7 @@ async function cloudFetchSlot(slotIndex) {
   try {
     const { data, error } = await supabaseClient
       .from(SUPABASE_TABLE)
-      .select('data, updated_at')
+      .select('data, updated_at, revision')
       .eq('user_id', cloudUser.id)
       .eq('slot', slotIndex)
       .maybeSingle();
@@ -662,69 +662,197 @@ async function cloudFetchSlot(slotIndex) {
       return { ok: true, data: null };
     }
 
-    return { ok: true, data: imgPathsToWebp(data.data), updatedAt: data.updated_at };   // v0.36.2: старые пути картинок → .webp
+    return { ok: true, data: imgPathsToWebp(data.data), updatedAt: data.updated_at, revision: data.revision };   // v0.36.2: старые пути картинок → .webp
   } catch (e) {
     console.warn('[cloud] fetchSlot exception:', e);
     return { ok: false, error: String(e) };
   }
 }
 
-async function cloudSaveSlot(slotIndex, payload) {
-  if (!cloudIsReady()) {
-    return { ok: false, error: 'not authorized' };
-  }
-
+// Очередь принадлежит одному аккаунту. Первый запрос может уже быть принят
+// сервером, поэтому его id, версии и снимки данных никогда не меняются.
+function saveQueueKey(uid) { return 'uw_saves_v2_' + uid; }
+function readSaveQueue(uid) {
+  const raw = localStorage.getItem(saveQueueKey(uid));
+  if (raw === null) return { versions: {}, jobs: [] };
+  const q = JSON.parse(raw);
+  if (!q?.versions || !Array.isArray(q.jobs)
+      || !q.jobs.every(j => j?.id && Array.isArray(j.changes) && j.changes.length)) throw Error('Ошибка чтения очереди сохранений');
+  return q;
+}
+function storeSaveQueue(uid, q) {
+  localStorage.setItem(saveQueueKey(uid), JSON.stringify(q));
+}
+function cloudPending(slot) {
+  if (!cloudIsReady()) return false;
   try {
-    const { data, error } = await supabaseClient
-      .from(SUPABASE_TABLE)
-      .upsert(
-        {
-          user_id: cloudUser.id,
-          slot: slotIndex,
-          data: payload,
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: 'user_id,slot' }
-      )
-      .select('updated_at')
-      .maybeSingle();
+    return readSaveQueue(cloudUser.id).jobs.some(j => j.changes.some(c => c.slot === slot));
+  } catch { return true; }
+}
+function rememberRevision(slot, revision) {
+  if (!cloudIsReady() || cloudPending(slot)) return;
+  const uid = cloudUser.id;
+  const q = readSaveQueue(uid);
+  if (q.versions[slot] === revision) return;
+  q.versions[slot] = revision;
+  storeSaveQueue(uid, q);
+}
 
-    if (error) {
-      console.warn('[cloud] saveSlot error:', error.message);
+function queueSave(uid, id, changes) {
+  const q = readSaveQueue(uid);
+  const last = q.jobs[q.jobs.length - 1];
+  // Соседние автосохранения вне отправки достаточно заменить последним.
+  if (changes.length === 1 && q.jobs.length > 1 && last.changes.length === 1
+      && last.changes[0].slot === changes[0].slot) q.jobs.pop();
+  for (const change of changes) {
+    const slot = change.slot;
+    change.base = q.versions[slot] ?? null;
+    for (const job of q.jobs) {
+      if (job.changes.some(c => c.slot === slot)) change.base = job.id;
+    }
+  }
+  q.jobs.push({ id, changes });
+  storeSaveQueue(uid, q);
+}
 
-      const isNetwork = /fetch|network|timeout/i.test(error.message);
-      if (isNetwork) {
-        cloudToastThrottled('offline', '⚠', 'Нет связи — играем локально', 'offline');
-      } else {
-        cloudToastThrottled('error', '❌', 'Не удалось сохранить в облако', 'error');
+// При откате локального переноса он ещё не мог уйти в сеть.
+function cancelQueuedTransfer(uid, id) {
+  const q = readSaveQueue(uid);
+  if (q.jobs.at(-1)?.id !== id) return;
+  q.jobs.pop();
+  storeSaveQueue(uid, q);
+}
+
+// Никогда не разрешаем конфликт переноса только для героя или по часам устройства.
+async function resolveSaveQueue() {
+  const uid = cloudUser.id;
+  const remote = await cloudFetchAllSlots();
+  if (cloudUser?.id !== uid) return false;
+  if (!remote.ok) {
+    showToast('⚠', 'Для сравнения сохранений нужна связь с сервером.');
+    return false;
+  }
+  const q = readSaveQueue(uid);
+  if (!q.conflict) return true;
+  const local = new Map();
+  for (const job of q.jobs) for (const c of job.changes) local.set(c.slot, c.data);
+  const describe = (slot, data) => !data ? 'нет записи' : slot === STORAGE_CLOUD_SLOT
+    ? (data.items?.length ?? 0) + ' яч.' : (data.player?.name || 'Герой') + ' ур. ' + (data.player?.level ?? '?');
+  const lines = [...local].map(([slot, data]) =>
+    (slot === STORAGE_CLOUD_SLOT ? 'Склад' : 'Герой ' + (slot + 1)) + ' — ' +
+    describe(slot, data) + ' / ' + describe(slot, remote.slots[slot]?.data));
+  const choice = prompt(['Сохранения различаются. На устройстве / в облаке', ...lines,
+    '1 — оставить данные устройства и заменить облачные для всех указанных записей.',
+    '2 — загрузить все указанные записи из облака вместо местных.',
+    'Отмена — сохранить обе версии и отложить выбор.'].join('\n'));
+  if (choice !== '1' && choice !== '2') return false;
+  if (choice === '2' && [...local.keys()].some(s => !remote.slots[s]?.data)) {
+    showToast('⚠', 'В облаке неполный набор записей. Обе версии сохранены.');
+    return false;
+  }
+  // Перед выбором сохраняем обе стороны отдельно от рабочей очереди.
+  localStorage.setItem(saveQueueKey(uid) + '_conflict_' + q.jobs[0].id,
+    JSON.stringify({ queue: q, remote: remote.slots }));
+  for (const slot of local.keys()) {
+    const row = remote.slots[slot];
+    q.versions[slot] = row?.revision ?? null;
+    if (choice === '2') {
+      if (slot === STORAGE_CLOUD_SLOT) {
+        if (!writeStorageLocal(row.data.items, row.data.updatedAt, null, uid)) return false;
+        localStorage.setItem(STORAGE_SYNCED_KEY, uid);
+      } else if (!writeSlot(slot, row.data)) return false;
+    }
+  }
+  if (choice === '2') q.jobs = [];
+  else {
+    const bases = { ...q.versions };
+    for (const job of q.jobs) {
+      job.id = crypto.randomUUID();
+      for (const c of job.changes) {
+        c.base = bases[c.slot];
+        bases[c.slot] = job.id;
       }
-
-      return { ok: false, error: error.message };
     }
+  }
+  delete q.conflict;
+  storeSaveQueue(uid, q);
+  cloudSlotsCache = remote.slots;
+  if (q.jobs.length) await flushSaveQueue();
+  renderSlots();
+  return false;
+}
 
+let cloudSending = null;
+let cloudRetryTimer = null;
+let cloudRetryDelay = 3000;
+
+async function sendSaveQueue(uid) {
+  while (cloudUser?.id === uid) {
+    const q = readSaveQueue(uid);
+    if (!q.jobs.length) return { ok: true };
+    if (q.conflict) {
+      cloudToastThrottled('conflict', '⚠', 'Версии сохранений различаются. Синхронизация приостановлена. Откройте выбор героя.', 'error');
+      return { ok: false, error: 'uw_conflict' };
+    }
+    const job = q.jobs[0];
+    const { data: stamp, error } = await supabaseClient.rpc('uw_save', {
+      p_owner: uid, p_id: job.id, p_changes: job.changes,
+    }).abortSignal(AbortSignal.timeout(20000));
+    if (cloudUser?.id !== uid) break;
+    const latest = readSaveQueue(uid);
+    if (latest.jobs[0]?.id !== job.id) continue;
+    if (error?.message === 'uw_conflict') {
+      latest.conflict = true;
+      storeSaveQueue(uid, latest);
+      continue;
+    }
+    if (error || !stamp) throw Error(error?.message || 'Нет подтверждения записи');
+    latest.jobs.shift();
+    for (const c of job.changes) latest.versions[c.slot] = job.id;
+    storeSaveQueue(uid, latest);
+    for (const c of job.changes) {
+      cloudSlotsCache[c.slot] = { data: c.data, updatedAt: stamp, revision: job.id };
+      if (c.slot === STORAGE_CLOUD_SLOT) {
+        localStorage.setItem(STORAGE_SYNCED_KEY, uid);
+      } else {
+        SLOT_CLOUD_SEEN[c.slot] = true;
+      }
+    }
+    cloudRetryDelay = 3000;
     cloudResetOfflineFlag();
-    cloudToastThrottled('saved', '☁️', 'Сохранено в облако', 'saved');
+    if (!latest.jobs.length) cloudToastThrottled('saved', '☁️', 'Сохранено в облако', 'saved');
+  }
+  return { ok: false, error: 'account changed' };
+}
 
-    // v0.36.4: запомненная копия облака — тоже свежая. Раньше она обновлялась только при входе,
-    // и после игры локальный сейв выглядел «новее облака» — отсюда вечный вопрос «какой брать».
-    const updatedAt = (data && data.updated_at) || new Date().toISOString();
-    if (slotIndex >= 0 && slotIndex < (typeof SLOT_COUNT === 'number' ? SLOT_COUNT : 5)) {
-      cloudSlotsCache[slotIndex] = { data: payload, updatedAt };
-    }
+function flushSaveQueue() {
+  if (!cloudIsReady()) return Promise.resolve({ ok: false, error: 'not authorized' });
+  if (cloudSending) return cloudSending;
+  clearTimeout(cloudRetryTimer);
+  const uid = cloudUser.id;
+  cloudSending = Promise.resolve().then(() => sendSaveQueue(uid)).catch(e => {
+    cloudToastThrottled('retry', '⚠', 'Нет подтверждения из облака. Повторим отправку автоматически.', 'error');
+    cloudRetryTimer = setTimeout(flushSaveQueue, cloudRetryDelay);
+    cloudRetryDelay = Math.min(60000, cloudRetryDelay * 2);
+    return { ok: false, error: 'retry: ' + e.message };
+  }).finally(() => {
+    cloudSending = null;
+    if (cloudUser && cloudUser.id !== uid) flushSaveQueue();
+  });
+  return cloudSending;
+}
+window.addEventListener('online', flushSaveQueue);
 
-    return { ok: true, updatedAt };
+async function cloudSaveSlot(slotIndex, payload) {
+  if (!cloudIsReady()) return { ok: false, error: 'not authorized' };
+  try {
+    if (payload.uid && payload.uid !== cloudUser.id) return { ok: false, error: 'account changed' };
+    queueSave(cloudUser.id, crypto.randomUUID(), [{ slot: slotIndex, data: payload }]);
   } catch (e) {
-    console.warn('[cloud] saveSlot exception:', e);
-
-    const isNetwork = /fetch|network|timeout/i.test(String(e));
-    if (isNetwork) {
-      cloudToastThrottled('offline', '⚠', 'Нет связи — играем локально', 'offline');
-    } else {
-      cloudToastThrottled('error', '❌', 'Не удалось сохранить в облако', 'error');
-    }
-
+    cloudToastThrottled('queue', '⚠', 'Не удалось добавить сохранение в очередь. Проверьте место в браузере.', 'error');
     return { ok: false, error: String(e) };
   }
+  return flushSaveQueue();
 }
 
 async function cloudDeleteSlot(slotIndex) {
@@ -744,6 +872,7 @@ async function cloudDeleteSlot(slotIndex) {
       return { ok: false, error: error.message };
     }
 
+    rememberRevision(slotIndex, null);
     return { ok: true };
   } catch (e) {
     console.warn('[cloud] deleteSlot exception:', e);
@@ -777,8 +906,24 @@ async function cloudPrefetchSlots() {
   if (typeof slotsClaimForAccount === 'function') slotsClaimForAccount();   // v0.36.4: свои герои — свои
 
   const run = (async () => {
+    const uid = cloudUser.id;
+    const before = readSaveQueue(uid);
+    if (before.jobs.length) void flushSaveQueue();
     const res = await cloudFetchAllSlots();
+    if (cloudUser?.id !== uid) return { ok: false };
     if (res.ok) {
+      const q = readSaveQueue(uid);
+      for (let i = 0; i < SLOT_COUNT; i++) {
+        if (before.versions[i] !== q.versions[i]) {
+          if (cloudSlotsCache[i]) res.slots[i] = cloudSlotsCache[i];
+          else delete res.slots[i];
+          continue;
+        }
+        if (cloudPending(i) || state.activeSlotIndex === i) continue;
+        // Фоновое чтение не делает местную копию актуальной.
+        if (q.versions[i] === undefined || !readSlot(i)) q.versions[i] = res.slots[i]?.revision ?? null;
+      }
+      storeSaveQueue(uid, q);
       cloudSlotsCache = res.slots || {};
       __cloudPrefetchOk = true;
       cloudResetOfflineFlag();
@@ -807,7 +952,7 @@ async function cloudAutoSyncLocalSlots() {
   let uploaded = 0, removed = 0;
   for (let i = 0; i < SLOT_COUNT; i++) {
     const local = readSlot(i);
-    if (!local || cloudGetCachedSlot(i)) continue;
+    if (!local || cloudGetCachedSlot(i) || cloudPending(i)) continue;
     if (local.uid && local.uid !== cloudUser.id) continue;
     if (local.cloudSeen) {
       if (typeof slotPark === 'function' && slotPark(cloudUser.id, i, 'deleted')) removed++;
@@ -883,6 +1028,8 @@ function cloudCompareSlots(slotIndex) {
     cloudUpdatedAt = cached.updatedAt || null;
   }
 
+  const known = cloudIsReady() ? readSaveQueue(cloudUser.id).versions[slotIndex] : undefined;
+  const changed = cached?.revision && known !== undefined && cached.revision !== known;
   const hasLocal = !!localPayload;
   const hasCloud = !!cloudPayload;
 
@@ -890,7 +1037,7 @@ function cloudCompareSlots(slotIndex) {
   if (hasLocal && !hasCloud) status = 'only-local';
   else if (!hasLocal && hasCloud) status = 'only-cloud';
   else if (hasLocal && hasCloud) {
-    status = cloudIsProbablySameTime(localUpdatedAt, cloudUpdatedAt)
+    status = !changed && cloudIsProbablySameTime(localUpdatedAt, cloudUpdatedAt)
       ? 'both-same'
       : 'both-diff';
   }
@@ -910,6 +1057,7 @@ function cloudCompareSlots(slotIndex) {
     }
   }
 
+  if (changed && status === 'both-diff') newer = 'cloud';
   return {
     status,
     local: hasLocal

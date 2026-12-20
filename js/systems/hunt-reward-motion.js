@@ -3,10 +3,12 @@ const huntMotionPreference = window.matchMedia('(prefers-reduced-motion: reduce)
 const HUNT_MOTION_PORTRAITS = {
   silkworm: huntSilkwormArt, ent: huntEntArt, bandit: huntBanditArt, frog: huntFrogArt, wolf: huntWolfArt,
   goblin: huntGoblinArt, kobold: huntKoboldArt, arachnid: huntArachnidArt, caveBat: huntCaveBatArt, golem: huntGolemArt,
+  ...huntOutskirtsPortraits,
 };
 const HUNT_MOTION_LOCATIONS = {
   field: huntFieldArt,
   mine: huntMineArt,
+  outskirts: huntOutskirtsArt,
 };
 const huntMotionLayers = new Map();
 const huntMotionObserver = new IntersectionObserver(entries => {
@@ -123,7 +125,11 @@ function requestHuntMotionFrame() {
 
 function drawHuntMotionFrame(now) {
   huntMotionFrame = 0;
-  if (document.hidden || !huntCanAnimate()) return;
+  if (!huntCanAnimate()) {
+    syncHuntRewardMotion();
+    return;
+  }
+  if (document.hidden) return;
   const interval = 1000 / 24;
   const elapsed = now - huntMotionLast;
   if (elapsed >= interval) {

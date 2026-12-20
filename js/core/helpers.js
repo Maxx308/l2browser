@@ -21,6 +21,14 @@
 //  + createMonsterGroup() — создать массив из N мобов.
 // ========================================================
 
+// Формат чисел на экране. В расчёты округлённые значения не возвращаются.
+const STAT_NUMBER_FORMAT = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1, useGrouping: false });
+
+function formatStatNum(value) {
+  if (!Number.isFinite(value)) return '—';
+  return STAT_NUMBER_FORMAT.format(Math.abs(value) < 0.05 ? 0 : value);
+}
+
 // Форматирование времени для таймеров баффов/эффектов.
 // Больше 1 минуты → «14м», меньше минуты → «45с».
 function formatTime(sec) {
@@ -116,13 +124,14 @@ function spawnFloatDamage(elementId, dmg, type) {
   const rect = el.getBoundingClientRect();
   const float = document.createElement('div');
   float.className = 'float-dmg ' + type;
-  if (type === 'heal') float.textContent = `+${dmg}`;
-  else if (type === 'food' || type === 'mana') float.textContent = `+${dmg}`;
-  else if (type === 'crit') float.textContent = `КРИТ ${dmg}!`;
+  const amount = formatStatNum(dmg);
+  if (type === 'heal') float.textContent = `+${amount}`;
+  else if (type === 'food' || type === 'mana') float.textContent = `+${amount}`;
+  else if (type === 'crit') float.textContent = `КРИТ ${amount}!`;
   else if (type === 'block') float.textContent = `БЛОК`;
   else if (type === 'miss') float.textContent = `ПРОМАХ`;
   else if (type === 'dodge') float.textContent = `УВОРОТ`;
-  else float.textContent = `-${dmg}`;
+  else float.textContent = `-${amount}`;
   float.style.left = (rect.left + rect.width / 2 - 20) + 'px';
   float.style.top = (rect.top + 20) + 'px';
   document.body.appendChild(float);

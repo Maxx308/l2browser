@@ -110,7 +110,7 @@ function takeSavedBattle(resume) {
   if (resume && !keepWaiting && !isTownLoc(state.player.currentLocation)) {
     const m = (b.monsters || [])[0];
     const last = b.lastTarget || (m ? { id: m.templateId || m.id, variantId: m.variantId } : null);
-    if (last && (b.active || wasRepeat)) {
+    if (last && (b.active || wasRepeat) && !(b.monsters || []).some(monster => monster.bagQuestEncounter)) {
       target = { id: last.id, variantId: last.variantId, repeat: wasRepeat };
     }
   }

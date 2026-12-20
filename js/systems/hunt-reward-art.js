@@ -431,10 +431,6 @@ const huntEntArt = (() => {
 })();
 
 const huntPortraitArt = (() => {
-  const width = 450;
-  const height = 562;
-  const tau = 2 * Math.PI;
-
   function createCanvas(w, h) {
     const canvas = document.createElement('canvas');
     canvas.width = w;
@@ -443,7 +439,7 @@ const huntPortraitArt = (() => {
     return canvas;
   }
 
-  function createPatch({x, y, rx, ry, direction, motion}) {
+  function createPatch({x, y, rx, ry, direction, motion}, width, height) {
     const left = Math.max(0, Math.floor((x - rx) * width));
     const top = Math.max(0, Math.floor((y - ry) * height));
     const w = Math.min(width, Math.ceil((x + rx) * width)) - left;
@@ -464,7 +460,7 @@ const huntPortraitArt = (() => {
 
   function clamp(value, max) { return Math.min(Math.max(0, value), max); }
 
-  function drawPatch(ctx, image, patch, seconds) {
+  function drawPatch(ctx, image, patch, seconds, width, height) {
     const {layer, layerCtx, mask, left, top, w, h, direction, motion} = patch;
     const scaleX = image.naturalWidth / width;
     const scaleY = image.naturalHeight / height;
@@ -499,18 +495,18 @@ const huntPortraitArt = (() => {
     ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
   }
 
-  function make(scene, image, drawEffects) {
+  function make(scene, image, drawEffects, width = 450, height = 562) {
     const canvas = createCanvas(width, height);
     const ctx = canvas.getContext('2d');
-    const patches = scene.patches.map(createPatch);
+    const patches = scene.patches.map(patch => createPatch(patch, width, height));
     return {canvas, frame(seconds) {
       ctx.globalCompositeOperation = 'source-over';
       ctx.clearRect(0, 0, width, height);
-      for (const patch of patches) drawPatch(ctx, image, patch, seconds);
+      for (const patch of patches) drawPatch(ctx, image, patch, seconds, width, height);
       drawEffects(ctx, scene, seconds);
     }};
   }
-  return {make, glow};
+  return {make, glow, createCanvas};
 })();
 
 const huntBanditArt = (() => {

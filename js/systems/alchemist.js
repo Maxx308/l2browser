@@ -337,7 +337,7 @@ function buildAlchemistDisenchantCard(item) {
     if (typeof showItemTooltip === 'function') showItemTooltip(e, item);
   };
   card.onmouseleave = () => {
-    if (typeof hideTooltip === 'function') hideTooltip();
+    if (typeof leaveTooltip === 'function') leaveTooltip();
   };
 
   card.onclick = () => {
@@ -490,7 +490,7 @@ function buildAlchemistRerollCard(item) {
     if (typeof showItemTooltip === 'function') showItemTooltip(e, item);
   };
   card.onmouseleave = () => {
-    if (typeof hideTooltip === 'function') hideTooltip();
+    if (typeof leaveTooltip === 'function') leaveTooltip();
   };
 
   if (enough) {
@@ -687,7 +687,7 @@ function buildAlchemistAscendCard(item, equipped) {
   `;
 
   card.onmouseenter = (e) => { if (typeof showItemTooltip === 'function') showItemTooltip(e, item); };
-  card.onmouseleave = () => { if (typeof hideTooltip === 'function') hideTooltip(); };
+  card.onmouseleave = () => { if (typeof leaveTooltip === 'function') leaveTooltip(); };
   card.onclick = () => {
     if (typeof hideTooltip === 'function') hideTooltip();
     if (enough) ascendItem(item);

@@ -352,7 +352,7 @@ function attachInvSlotGestures(slot, item) {
       holdTimer = null;
       held = true;
       slot.classList.add('inv-held');
-      showItemTooltip({ clientX: sx, clientY: sy }, item);
+      showItemTooltip({ clientX: sx, clientY: sy, currentTarget: slot }, item);
       if (navigator.vibrate) navigator.vibrate(15);
     }, INV_HOLD_MS);
   }, { passive: true });
@@ -498,8 +498,8 @@ function renderInventoryHero() {
   attack.parentElement.title = p.classId === 'mage' ? 'Магическая атака' : 'Физическая атака';
   attack.previousElementSibling.alt = attack.parentElement.title;
   setText(attack, Math.floor(p.classId === 'mage' ? p.mAtk : p.pAtk));
-  setText(document.getElementById('inv-stat-pdef'), Math.floor(p.pDef));
-  setText(document.getElementById('inv-stat-mdef'), Math.floor(p.mDef));
+  setText(document.getElementById('inv-stat-pdef'), formatStatNum(p.pDef));
+  setText(document.getElementById('inv-stat-mdef'), formatStatNum(p.mDef));
   setText(document.getElementById('inv-stat-eva'), getPlayerEvasion(null, p));
 }
 
@@ -616,7 +616,7 @@ function renderInventory() {
       attachInvSlotGestures(slot, item);
 
       slot.onmouseenter = (e) => showItemTooltip(e, item);
-      slot.onmouseleave = () => hideTooltip();
+      slot.onmouseleave = () => leaveTooltip();
     } else {
       slot.className = 'inv-slot empty';
     }

@@ -46,14 +46,13 @@ function storageUpdatedKey() { return storageGuestOn() ? STORAGE_GUEST_UPDATED_K
 // аккаунта — pullStorageFromCloud сочтёт это первой синхронизацией и объединит с облачным.
 function storageAdoptGuest() {
   try {
-    const raw = localStorage.getItem(STORAGE_GUEST_KEY);
-    let items = [];
-    try { items = raw ? JSON.parse(raw) : []; } catch (e) { items = []; }
-    if (Array.isArray(items) && items.length) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
-      localStorage.setItem(STORAGE_UPDATED_KEY, localStorage.getItem(STORAGE_GUEST_UPDATED_KEY) || new Date().toISOString());
+    const items = readStorageItems(true);
+    if (items.length) {
+      const at = localStorage.getItem(STORAGE_GUEST_UPDATED_KEY) || new Date().toISOString();
+      if (!writeStorageLocal(items, at, null, cloudUser.id)) return;
       localStorage.removeItem(STORAGE_SYNCED_KEY);
     }
+    localStorage.removeItem(STORAGE_GUEST_KEY + '_bak');
     localStorage.removeItem(STORAGE_GUEST_KEY);
     localStorage.removeItem(STORAGE_GUEST_UPDATED_KEY);
   } catch (e) {
@@ -70,83 +69,222 @@ let storageDustRescaled = false;
 // --------------------------------------------------------
 //  ЧТЕНИЕ / ЗАПИСЬ
 // --------------------------------------------------------
+// Основной ключ остаётся массивом для совместимости со старыми сохранениями.
+// Копия хранит последнее подтверждённое состояние, а не содержимое до переноса:
+// иначе при восстановлении можно второй раз забрать уже выданную вещь.
+function validStorage(items) {
+  return Array.isArray(items) && items.every(i => i && typeof i.name === 'string'
+    && typeof i.type === 'string' && (i.qty == null || (Number.isSafeInteger(i.qty) && i.qty > 0)));
+}
+
+function storageOwner(guest = storageGuestOn()) {
+  if (guest) return 'guest';
+  return localStorage.getItem(STORAGE_SYNCED_KEY) || (typeof cloudUser !== 'undefined' && cloudUser?.id) || null;
+}
+
+function restoreStorageKey(key, value) {
+  if (value == null) localStorage.removeItem(key);
+  else if (localStorage.getItem(key) !== value) localStorage.setItem(key, value);
+}
+
+// При прерывании между записями только метка в слоте подтверждает перенос.
+function recoverStorageWrite(guest = storageGuestOn()) {
+  const key = guest ? STORAGE_GUEST_KEY : STORAGE_KEY;
+  const raw = localStorage.getItem(key + '_pending');
+  if (!raw) return;
+  const tx = JSON.parse(raw);
+  const owner = storageOwner(guest);
+  if (!tx || (owner && tx.owner !== owner) || typeof tx.id !== 'string' || !Number.isInteger(tx.slot)
+      || !validStorage(JSON.parse(tx.before ?? '[]'))) throw Error('Повреждён журнал склада');
+  const slot = JSON.parse(localStorage.getItem(SLOT_KEY_PREFIX + tx.slot) || 'null');
+  if (slot?.storageTransferId !== tx.id) {
+    if (tx.queueOwner) cancelQueuedTransfer(tx.queueOwner, tx.id);
+    restoreStorageKey(key, tx.before);
+    restoreStorageKey(guest ? STORAGE_GUEST_UPDATED_KEY : STORAGE_UPDATED_KEY, tx.at);
+    restoreStorageKey(key + '_bak', tx.backup);
+  }
+  localStorage.removeItem(key + '_pending');
+}
+
+// До авторизации и перемещения героев между слотами.
+for (const guest of [true, false]) {
+  try { recoverStorageWrite(guest); }
+  catch (e) { console.error('Склад: не завершено восстановление', e); }
+}
+
+let storageReadFailed = false;
+function readStorageItems(guest = storageGuestOn()) {
+  recoverStorageWrite(guest);
+  const key = guest ? STORAGE_GUEST_KEY : STORAGE_KEY;
+  const timeKey = guest ? STORAGE_GUEST_UPDATED_KEY : STORAGE_UPDATED_KEY;
+  const raw = localStorage.getItem(key);
+  let items;
+  try { items = JSON.parse(raw); } catch (e) { /* проверим копию */ }
+  const backup = localStorage.getItem(key + '_bak');
+  if (validStorage(items)) {
+    // Старое сохранение без копии: защитить его уже при первом чтении.
+    if (!backup) {
+      try {
+        const at = localStorage.getItem(timeKey);
+        localStorage.setItem(key + '_bak', JSON.stringify({ items, at, owner: storageOwner(guest) }));
+      } catch (e) { console.warn('Склад: не удалось создать копию', e); }
+    }
+    return items;
+  }
+  if (raw === null && !backup && !localStorage.getItem(timeKey)) return [];
+  const copy = JSON.parse(backup);
+  if (!copy || copy.owner !== storageOwner(guest) || !validStorage(copy.items)
+      || (copy.at != null && typeof copy.at !== 'string')) {
+    throw Error('Нет исправной копии склада');
+  }
+  restoreStorageKey(timeKey, copy.at);
+  localStorage.setItem(key, JSON.stringify(copy.items));
+  showToast('🏦', 'Склад восстановлен из резервной копии');
+  return copy.items;
+}
+
 function loadStorage() {
   try {
-    const raw = localStorage.getItem(storageKey());
-    if (!raw) return [];
-    const arr = imgPathsToWebp(JSON.parse(raw));   // v0.36.2: старые пути картинок → .webp
-    if (!Array.isArray(arr)) return [];
+    const arr = imgPathsToWebp(readStorageItems());
     // v0.36.3: пыль ÷10 — стопки без метки делятся при чтении (повторно не делятся).
     // Поделённое сразу сохраняем с прежней меткой времени, чтобы не спорить с облаком.
     if (typeof migrateDustScale === 'function' && migrateDustScale(arr) > 0) {
       storageDustRescaled = true;
-      try { localStorage.setItem(storageKey(), JSON.stringify(arr)); } catch (e) {}
+      writeStorageLocal(arr, getStorageLocalUpdatedAt() || undefined);
     }
     arr.forEach(syncArmorDefense);
     arr.forEach(refreshT5MaterialIcon);
     // v0.33: старые рубины и сапфиры (обычный дроп) изъяты — со склада тоже
-    return typeof isRetiredGem === 'function' ? arr.filter(i => !isRetiredGem(i)) : arr;
+    const items = typeof isRetiredGem === 'function' ? arr.filter(i => !isRetiredGem(i)) : arr;
+    storageReadFailed = false;
+    return items;
   } catch (e) {
-    console.error('Склад: не удалось прочитать', e);
+    if (!storageReadFailed) {
+      console.error('Склад: не удалось прочитать', e);
+      showToast('⚠', 'Склад не удалось прочитать. Операции со складом заблокированы.');
+    }
+    storageReadFailed = true;
     return [];
   }
 }
 
-// Записать склад в браузер. updatedAt — метка изменения (по умолчанию «сейчас»).
-function writeStorageLocal(arr, updatedAt) {
+// Запись героя идёт последней. До неё облако и интерфейс не видят успеха.
+function writeStorageLocal(arr, updatedAt, payload, owner) {
+  let previous;
   try {
-    localStorage.setItem(storageKey(), JSON.stringify(arr));
-    localStorage.setItem(storageUpdatedKey(), updatedAt || new Date().toISOString());
+    if (!validStorage(arr)) throw Error('Неверные данные склада');
+    readStorageItems();
+    const key = storageKey();
+    const at = updatedAt || new Date().toISOString();
+    previous = {
+      before: localStorage.getItem(key), at: localStorage.getItem(storageUpdatedKey()),
+      backup: localStorage.getItem(key + '_bak'), owner: storageOwner(),
+    };
+    if (payload) {
+      if (state.activeSlotIndex == null) throw Error('Нет активного героя');
+      if (cloudIsReady()) {
+        if (previous.owner && previous.owner !== cloudUser.id) throw Error('Склад другого аккаунта');
+        previous.queueOwner = cloudUser.id;
+      }
+      previous.id = previous.queueOwner ? crypto.randomUUID() : Date.now() + '-' + Math.random();
+      previous.slot = state.activeSlotIndex;
+      localStorage.setItem(key + '_pending', JSON.stringify(previous));
+    }
+    const copy = { items: arr, at, owner: owner === undefined ? previous.owner : owner };
+    localStorage.setItem(key + '_bak', JSON.stringify(copy));
+    localStorage.setItem(storageUpdatedKey(), at);
+    localStorage.setItem(key, JSON.stringify(arr));
+    if (previous.queueOwner) {
+      queueSave(previous.queueOwner, previous.id, [
+        { slot: previous.slot, data: payload },
+        { slot: STORAGE_CLOUD_SLOT, data: { items: arr, updatedAt: at } },
+      ]);
+    }
+    if (payload && !writeSlot(previous.slot, payload, previous.id)) throw Error('Не записан герой');
+    if (payload) {
+      // После записи слота перенос уже состоялся. Очистку можно повторить при чтении.
+      try { localStorage.removeItem(key + '_pending'); }
+      catch (e) { console.warn('Склад: не удалось очистить журнал', e); }
+    }
+    return true;
   } catch (e) {
     console.error('Склад: не удалось сохранить', e);
+    try {
+      if (payload && previous?.id) recoverStorageWrite();
+      else if (previous) {
+        restoreStorageKey(storageKey(), previous.before);
+        restoreStorageKey(storageUpdatedKey(), previous.at);
+        restoreStorageKey(storageKey() + '_bak', previous.backup);
+      }
+    } catch (err) {
+      console.error('Склад: не удалось вернуть данные', err);
+    }
+    showToast('⚠', 'Не удалось сохранить склад. Операция отменена.');
+    return false;
   }
 }
 
-// Изменение склада игроком (положил / забрал / кузница) — в браузер и в облако.
 function saveStorage(arr) {
-  writeStorageLocal(arr);
-  scheduleStorageCloudPush();
+  if (!writeStorageLocal(arr)) return false;
+  void pushStorageToCloud();
+  return true;
+}
+
+// При отказе возвращаем те же объекты, которые используются кнопками в окнах.
+function beginStorageTransfer() {
+  if (__storagePulling) {
+    showToast('🏦', 'Склад обновляется из облака…');
+    return null;
+  }
+  const items = loadStorage();
+  if (storageReadFailed) return null;
+  const p = state.player;
+  const before = { gold: p.gold };
+  const inventory = p.inventory.slice();
+  const quantities = inventory.map(i => i.qty);
+  return {
+    items,
+    replace(field, value) {
+      before[field] = p[field];
+      p[field] = value;
+    },
+    cancel() {
+      Object.assign(p, before);
+      inventory.forEach((item, i) => { item.qty = quantities[i]; });
+      p.inventory.splice(0, p.inventory.length, ...inventory);
+    },
+    commit() {
+      const payload = currentSlotPayload();
+      if (!writeStorageLocal(this.items, undefined, payload)) {
+        this.cancel();
+        return false;
+      }
+      publishCurrentSlot(payload, false, true);
+      return true;
+    },
+  };
 }
 
 // --------------------------------------------------------
 //  ОБЛАКО (v0.25)
 // --------------------------------------------------------
-let __storagePushTimer = null;
-let __storageCloudBroken = false;   // облако не принимает строку склада — дальше только локально
 let __storagePulling = null;
 
 function storageCloudOn() {
-  return !__storageCloudBroken && typeof cloudIsReady === 'function' && cloudIsReady();
+  return typeof cloudIsReady === 'function' && cloudIsReady();
 }
 
 function getStorageLocalUpdatedAt() {
   try { return localStorage.getItem(storageUpdatedKey()) || null; } catch (e) { return null; }
 }
 
-function scheduleStorageCloudPush() {
-  if (!storageCloudOn()) return;
-  clearTimeout(__storagePushTimer);
-  __storagePushTimer = setTimeout(pushStorageToCloud, 800);
-}
-
 async function pushStorageToCloud() {
-  __storagePushTimer = null;
   if (!storageCloudOn()) return;
+  const uid = cloudUser.id;
   const payload = { items: loadStorage(), updatedAt: getStorageLocalUpdatedAt() || new Date().toISOString() };
+  if (storageReadFailed) return;
   const res = await cloudSaveSlot(STORAGE_CLOUD_SLOT, payload);
-  if (res && res.ok) {
-    try { localStorage.setItem(STORAGE_SYNCED_KEY, cloudUser.id); } catch (e) {}
-    updateStorageCounters();
-    return;
-  }
-  // Не сеть, а отказ базы — больше не пытаемся в эту сессию.
-  const err = String((res && res.error) || '');
-  if (err && !/fetch|network|timeout/i.test(err)) {
-    __storageCloudBroken = true;
-    console.warn('[storage] облако не принимает склад:', err);
-    showToast('🏦', 'Склад: облако недоступно, храним в браузере');
-    updateStorageCounters();
-  }
+  if (uid === cloudUser?.id && res?.ok) updateStorageCounters();
 }
 
 // Сложить два склада: одинаковые стакающиеся предметы — в одну стопку (до 1000).
@@ -179,23 +317,38 @@ function pullStorageFromCloud() {
   if (!storageCloudOn()) return Promise.resolve(false);
   if (__storagePulling) return __storagePulling;
   __storagePulling = (async () => {
+    const uid = cloudUser.id;
+    if (cloudPending(STORAGE_CLOUD_SLOT)) { void flushSaveQueue(); return false; }
     const res = await cloudFetchSlot(STORAGE_CLOUD_SLOT);
-    if (!res || !res.ok) return false;
+    if (!res?.ok || uid !== cloudUser?.id || cloudPending(STORAGE_CLOUD_SLOT)) return false;
+    const oldRevision = readSaveQueue(uid).versions[STORAGE_CLOUD_SLOT];
 
     const cloud = res.data && Array.isArray(res.data.items) ? res.data : null;
     // v0.36.3: облачный склад тоже в новом масштабе пыли — до слияния с локальным
     if (cloud) cloud.items.forEach(syncArmorDefense);
     if (cloud && typeof migrateDustScale === 'function') migrateDustScale(cloud.items);
     const local = loadStorage();
+    if (storageReadFailed) return false;
     const localAt = getStorageLocalUpdatedAt();
     let synced = null;
     try { synced = localStorage.getItem(STORAGE_SYNCED_KEY); } catch (e) {}
 
+    if (synced === uid && oldRevision && !cloud && local.length) {
+      // Не стирать местный склад при исчезновении серверной строки.
+      await pushStorageToCloud();
+      return false;
+    }
+    if (synced === uid && cloud && oldRevision !== undefined && oldRevision !== res.revision) {
+      // Даже при рассинхроне часов не затереть новую серверную версию старой местной.
+      if (!writeStorageLocal(cloud.items, cloud.updatedAt)) return false;
+      rememberRevision(STORAGE_CLOUD_SLOT, res.revision ?? null);
+      return true;
+    }
+    rememberRevision(STORAGE_CLOUD_SLOT, res.revision ?? null);
     if (synced === cloudUser.id) {
       // Обычный случай: тот же аккаунт. Берём что новее.
       if (cloud && (!localAt || cloud.updatedAt > localAt)) {
-        writeStorageLocal(cloud.items, cloud.updatedAt);
-        return true;
+        return writeStorageLocal(cloud.items, cloud.updatedAt);
       }
       if (!cloud || (localAt && localAt > cloud.updatedAt)) pushStorageToCloud();   // изменения без связи
       return false;
@@ -205,7 +358,7 @@ function pullStorageFromCloud() {
       // Первая синхронизация на этом устройстве: ничего не теряем — объединяем.
       if (cloud && cloud.items.length) {
         const merged = local.length ? mergeStorageArrays(cloud.items, local) : cloud.items;
-        writeStorageLocal(merged);
+        if (!writeStorageLocal(merged, undefined, null, cloudUser.id)) return false;
         if (local.length) {
           logLoot('🏦 Склад этого устройства объединён со складом в облаке.', 'log-info');
           showToast('🏦', 'Склад объединён с облачным');
@@ -218,7 +371,7 @@ function pullStorageFromCloud() {
     }
 
     // На этом устройстве раньше играли другим аккаунтом — его склад сюда не смешиваем.
-    writeStorageLocal(cloud ? cloud.items : [], cloud ? cloud.updatedAt : undefined);
+    if (!writeStorageLocal(cloud ? cloud.items : [], cloud ? cloud.updatedAt : undefined, null, cloudUser.id)) return false;
     try { localStorage.setItem(STORAGE_SYNCED_KEY, cloudUser.id); } catch (e) {}
     return true;
   })().catch(e => {
@@ -332,6 +485,11 @@ function updateStorageCounters() {
   if (storeEl) {
     const arr = loadStorage();
     const cloudOn = storageCloudOn();
+    if (storageReadFailed) {
+      storeEl.textContent = 'Склад недоступен';
+      storeEl.title = 'Не удалось прочитать сохранение';
+      return;
+    }
     storeEl.textContent = arr.length + ' / ' + STORAGE_MAX_SLOTS + (cloudOn ? ' ☁' : ' 💾');
     storeEl.title = cloudOn ? 'Склад в облаке — общий для всех героев аккаунта на любом устройстве'
                             : 'Склад только в этом браузере (нет входа в аккаунт или облако недоступно)';
@@ -350,6 +508,7 @@ function sortStorageInventory() {
 function sortStorage() {
   if (__storagePulling) { showToast('🏦', 'Склад обновляется из облака…'); return; }
   const items = loadStorage();
+  if (storageReadFailed) return;
   if (sortInventoryItems(items)) saveStorage(items);
   hideTooltip();
   renderStorageStoragePanel();
@@ -390,7 +549,7 @@ function renderStorageInventoryPanel() {
       slot.innerHTML = `${item.icon}<div class="item-name">${item.name}</div>${item.qty > 1 ? `<div class="qty">${item.qty}</div>` : ''}`;
       slot.onclick = () => storageDepositItem(item);
       slot.onmouseenter = (e) => showItemTooltip(e, item);
-      slot.onmouseleave = () => hideTooltip();
+      slot.onmouseleave = () => leaveTooltip();
     } else {
       slot.className = 'inv-slot empty';
     }
@@ -444,7 +603,7 @@ function renderStorageStoragePanel() {
       slot.innerHTML = `${item.icon}<div class="item-name">${item.name}</div>${item.qty > 1 ? `<div class="qty">${item.qty}</div>` : ''}`;
       slot.onclick = () => storageWithdrawItem(i, renderedAt);
       slot.onmouseenter = (e) => showItemTooltip(e, item);
-      slot.onmouseleave = () => hideTooltip();
+      slot.onmouseleave = () => leaveTooltip();
     } else {
       slot.className = 'inv-slot empty';
     }
@@ -460,10 +619,11 @@ function renderStorageStoragePanel() {
 //  + Если новой ячейки нет и склад полон — тост.
 // --------------------------------------------------------
 function storageDepositItem(item) {
-  if (__storagePulling) { showToast('🏦', 'Склад обновляется из облака…'); return; }
   const p = state.player;
-  const arr = loadStorage();
-
+  if (!p.inventory.includes(item)) return;
+  const transfer = beginStorageTransfer();
+  if (!transfer) return;
+  const arr = transfer.items;
   const isStackable = STORAGE_STACKABLE_TYPES.includes(item.type);
 
   // Если стакается — ищем такую же группу на складе.
@@ -509,8 +669,7 @@ function storageDepositItem(item) {
     }
   }
 
-  saveStorage(arr);
-  saveCurrentSlot();   // иначе после обновления страницы вещь будет и в сумке, и на складе
+  if (!transfer.commit()) return;
   renderStorageWindow();
   renderInventory();
   updateInventoryFooter();
@@ -529,9 +688,10 @@ function storageDepositItem(item) {
 //  + Иначе занимает новую ячейку инвентаря.
 // --------------------------------------------------------
 function storageWithdrawItem(storageIdx, renderedAt) {
-  if (__storagePulling) { showToast('🏦', 'Склад обновляется из облака…'); return; }
   const p = state.player;
-  const arr = loadStorage();
+  const transfer = beginStorageTransfer();
+  if (!transfer) return;
+  const arr = transfer.items;
   if (renderedAt !== getStorageLocalUpdatedAt()) {
     renderStorageWindow();
     showToast('🏦', 'Склад изменился. Выберите предмет ещё раз');
@@ -546,8 +706,7 @@ function storageWithdrawItem(storageIdx, renderedAt) {
     const gold = n * TELEPORT_SCROLL_REFUND;
     arr.splice(storageIdx, 1);
     p.gold += gold;
-    saveStorage(arr);
-    saveCurrentSlot();
+    if (!transfer.commit()) return;
     renderStorageWindow();
     updateTopStatus();
     updateInventoryFooter();
@@ -579,8 +738,7 @@ function storageWithdrawItem(storageIdx, renderedAt) {
       } else {
         item.qty -= qtyToMove;
       }
-      saveStorage(arr);
-      saveCurrentSlot();
+      if (!transfer.commit()) return;
       renderStorageWindow();
       renderInventory();
       updateInventoryFooter();
@@ -607,8 +765,7 @@ function storageWithdrawItem(storageIdx, renderedAt) {
     item.qty -= qtyToMove;
   }
 
-  saveStorage(arr);
-  saveCurrentSlot();   // иначе после обновления страницы вещь пропадёт
+  if (!transfer.commit()) return;
   renderStorageWindow();
   renderInventory();
   updateInventoryFooter();

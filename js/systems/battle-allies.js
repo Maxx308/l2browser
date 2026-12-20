@@ -86,7 +86,7 @@ function alliesAct() {
         bxShowAllySupport(a.uid);
         if (mp > 0) spawnFloatDamage('fighter-player', mp, 'mana', { ...source, fx: 'mana-restore' });
       }
-      logCombat(`✚ ${a.name}: ${hp > 0 ? `+${hp} HP` : ''}${hp > 0 && mp > 0 ? ', ' : ''}${mp > 0 ? `+${mp} MP` : ''}`, 'log-entry potion');
+      logCombat(`✚ ${a.name}: ${hp > 0 ? `+${formatStatNum(hp)} HP` : ''}${hp > 0 && mp > 0 ? ', ' : ''}${mp > 0 ? `+${formatStatNum(mp)} MP` : ''}`, 'log-entry potion');
     }
   });
   list.forEach(a => {
@@ -152,7 +152,7 @@ function allyTakeHit(a, m, skill) {
   }   // v0.38: Каменная кровь — элементали держат поглощение героя
   allyLoseHp(a, dmg);
   bxNoteAllyHit(a.uid, m, dmg);
-  logCombat(`🩸 ${m.name} бьёт ${a.name}: ${dmg}`, 'log-entry monster', a.hp > 0 ? `осталось ${Math.max(0, Math.floor(a.hp))}/${a.maxHp}` : '');
+  logCombat(`🩸 ${m.name} бьёт ${a.name}: ${dmg}`, 'log-entry monster', a.hp > 0 ? `осталось ${Math.max(0, Math.floor(a.hp))}/${formatStatNum(a.maxHp)}` : '');
   alliesReap();
   alliesRender();
 }
@@ -186,7 +186,7 @@ function alliesRender(force) {
     hero.appendChild(box);
     force = true;
   }
-  const sig = list.map(a => `${a.uid}:${Math.max(0, Math.floor(a.hp))}/${a.maxHp}`).join('|');
+  const sig = list.map(a => `${a.uid}:${Math.max(0, Math.floor(a.hp))}/${formatStatNum(a.maxHp)}`).join('|');
   if (!force && sig === ALLY_SIG) return;
   ALLY_SIG = sig;
   const cards = new Map(Array.from(box.children, card => [Number(card.dataset.allyUid), card]));
@@ -203,7 +203,7 @@ function alliesRender(force) {
     }
     const pct = Math.max(0, Math.min(100, a.hp / a.maxHp * 100));
     const role = a.atk ? ` · удар ${a.atk}` : (a.healHp ? ' · лечит' : (a.taunt ? ' · принимает удары' : ''));
-    card.title = `${a.name} · ${Math.max(0, Math.floor(a.hp))}/${a.maxHp} HP${role}${a.slow ? ' · медленный' : ''}${a.dodge ? ` · уворот ${a.dodge}%` : ''}`;
+    card.title = `${a.name} · ${Math.max(0, Math.floor(a.hp))}/${formatStatNum(a.maxHp)} HP${role}${a.slow ? ' · медленный' : ''}${a.dodge ? ` · уворот ${formatStatNum(a.dodge)}%` : ''}`;
     card.querySelector('.bx-ally-hp i').style.width = `${pct.toFixed(1)}%`;
   });
   cards.forEach(card => card.remove());

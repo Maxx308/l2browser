@@ -3,10 +3,10 @@
 //  Тултипы для предметов инвентаря, экипировки и навыков.
 //
 //  НАДЁЖНОЕ СКРЫТИЕ:
-//  - клик в любом месте страницы,
-//  - прокрутка страницы,
+//  - клик вне подсказки,
+//  - прокрутка вне подсказки,
 //  - переключение вкладки (см. tabs.js),
-//  - авто-скрытие через 7 секунд.
+//  - авто-скрытие коротких подсказок через 7 секунд.
 //
 //  ВАЖНО: тултип владения остался в proficiency-ui.js.
 //
@@ -22,12 +22,64 @@
 
 // Таймер авто-скрытия тултипа.
 let __tooltipTimer = null;
+let __tooltipAnchor = null;
 const TOOLTIP_LIFE_MS = 7000;
 
 // Сброс таймера и запуск нового.
 function resetTooltipTimer() {
   clearTimeout(__tooltipTimer);
   __tooltipTimer = setTimeout(() => hideTooltip(), TOOLTIP_LIFE_MS);
+}
+
+// Размещаем подсказку по её фактическому размеру и видимой области экрана.
+function presentTooltip(e, tt, preserveScroll = false) {
+  clearTimeout(__tooltipTimer);
+  const scrollTop = preserveScroll ? tt.scrollTop : 0;
+  __tooltipAnchor = { clientX: e.clientX, clientY: e.clientY, currentTarget: e.currentTarget };
+  const viewport = window.visualViewport;
+  const left = (viewport?.offsetLeft || 0) + 8;
+  const top = (viewport?.offsetTop || 0) + 8;
+  const right = left + (viewport?.width || window.innerWidth) - 16;
+  const bottom = top + (viewport?.height || window.innerHeight) - 16;
+  tt.style.setProperty('--tooltip-width-limit', Math.max(1, right - left) + 'px');
+  tt.style.maxHeight = Math.max(1, bottom - top) + 'px';
+  tt.classList.remove('tooltip-scrollable');
+  tt.style.left = left + 'px';
+  tt.style.top = top + 'px';
+  tt.style.display = 'block';
+  tt.scrollTop = scrollTop;
+  const scrollable = tt.scrollHeight > tt.clientHeight + 1;
+  tt.classList.toggle('tooltip-scrollable', scrollable);
+  const { width, height } = tt.getBoundingClientRect();
+  const anchor = e.currentTarget?.getBoundingClientRect?.();
+  const gap = 8;
+  const x = e.clientX;
+  const y = e.clientY;
+  const preferredRight = (anchor?.right ?? x) + gap;
+  const preferredLeft = (anchor?.left ?? x) - gap - width;
+  const preferredBelow = y + 15;
+  const preferredAbove = y - 15 - height;
+  const horizontal = preferredRight + width <= right ? preferredRight : preferredLeft;
+  const vertical = preferredBelow + height <= bottom ? preferredBelow : preferredAbove;
+  tt.style.left = Math.max(left, Math.min(right - width, horizontal)) + 'px';
+  tt.style.top = Math.max(top, Math.min(bottom - height, vertical)) + 'px';
+
+  if (!scrollable) resetTooltipTimer();
+}
+
+// Дать время перевести мышь с предмета на прокручиваемую подсказку.
+function leaveTooltip() {
+  const tt = document.getElementById('item-tooltip');
+  if (!tt.classList.contains('tooltip-scrollable')) {
+    hideTooltip();
+    return;
+  }
+  clearTimeout(__tooltipTimer);
+  if (!window.matchMedia('(hover: none)').matches) {
+    __tooltipTimer = setTimeout(() => {
+      if (!tt.matches(':hover')) hideTooltip();
+    }, 350);
+  }
 }
 
 // Цвета редкости для тултипа (совпадают с CSS).
@@ -53,10 +105,7 @@ function showEquipTooltip(e, slotKey) {
   if (slotKey === 'shield' && hasTwoHandedWeapon()) {
     const tt = document.getElementById('item-tooltip');
     tt.innerHTML = `<div class="tt-name">Слот щита</div><div class="tt-line stat">Недоступно: двуручное оружие</div>`;
-    tt.style.display = 'block';
-    tt.style.left = Math.min(window.innerWidth - 280, e.clientX + 15) + 'px';
-    tt.style.top = Math.min(window.innerHeight - 140, e.clientY + 15) + 'px';
-    resetTooltipTimer();
+    presentTooltip(e, tt);
     return;
   }
   const item = p.equipment[slotKey];
@@ -66,10 +115,7 @@ function showEquipTooltip(e, slotKey) {
     const dual = isMage() ? '' : ' или второе одноручное оружие (меч, топор, кинжал, дубина)';
     const free = hasFreeHandStyle() ? `<div class="tt-line" style="color:#a0e080;">Сейчас «Свободная рука»: +${FREE_HAND_EVASION_BONUS} к увороту</div>` : '';
     tt.innerHTML = `<div class="tt-name">Левая рука</div><div class="tt-line stat">Нажмите, чтобы взять щит${dual}.</div>${free}`;
-    tt.style.display = 'block';
-    tt.style.left = Math.min(window.innerWidth - 280, e.clientX + 15) + 'px';
-    tt.style.top = Math.min(window.innerHeight - 140, e.clientY + 15) + 'px';
-    resetTooltipTimer();
+    presentTooltip(e, tt);
     return;
   }
   if (!item) return;
@@ -159,7 +205,7 @@ function buildItemTooltip(item, showMilestones = true) {
     // v0.26: итог с надбавкой редкости, в скобках — сколько дала редкость
     const rs = (stat) => {
       const add = getRarityStatBonus(item, stat);
-      return `+${getItemStat(item, stat)}` + (add ? ` <span style="color:${nameColor};">(+${add} редкость)</span>` : '');
+      return `+${formatStatNum(getItemStat(item, stat))}` + (add ? ` <span style="color:${nameColor};">(+${formatStatNum(add)} редкость)</span>` : '');
     };
     pushStat('pAtk', 'stat', 'Атака', rs('pAtk'));
     pushStat('mAtk', 'magic', 'Маг. атака', rs('mAtk'));
@@ -168,11 +214,11 @@ function buildItemTooltip(item, showMilestones = true) {
 
     if (item.stats.hpBonus) lines.push(`<div class="tt-line" style="color: #a0e080;">HP: ${rs('hpBonus')}</div>`);
     if (item.stats.mpBonus) lines.push(`<div class="tt-line mana">Мана: ${rs('mpBonus')}</div>`);
-    if (item.stats.mpRegenIn) lines.push(`<div class="tt-line mana">Реген маны в бою: +${item.stats.mpRegenIn}/сек</div>`);
+    if (item.stats.mpRegenIn) lines.push(`<div class="tt-line mana">Реген маны в бою: +${formatStatNum(item.stats.mpRegenIn)}/сек</div>`);
 
-    if (item.stats.flatDamageReduce) lines.push(`<div class="tt-line block">Поглощение урона: -${item.stats.flatDamageReduce}</div>`);
-    pushStat('blockChance', 'block', 'Шанс блока', `${getItemStat(item, 'blockChance')}%`);
-    if (item.stats.critChance) lines.push(`<div class="tt-line crit">Шанс крита: +${item.stats.critChance}%</div>`);
+    if (item.stats.flatDamageReduce) lines.push(`<div class="tt-line block">Поглощение урона: -${formatStatNum(item.stats.flatDamageReduce)}</div>`);
+    pushStat('blockChance', 'block', 'Шанс блока', `${formatStatNum(getItemStat(item, 'blockChance'))}%`);
+    if (item.stats.critChance) lines.push(`<div class="tt-line crit">Шанс крита: +${formatStatNum(item.stats.critChance)}%</div>`);
     if (item.stats.atbSpeedMod) {
       const pct = Math.round(item.stats.atbSpeedMod * 100);
       lines.push(`<div class="tt-line speed">Скорость атаки: ${pct >= 0 ? '+' : ''}${pct}%</div>`);
@@ -199,8 +245,8 @@ function buildItemTooltip(item, showMilestones = true) {
     // Вехи (гарантированные бонусы).
     if (rb.pAtkFlat)         lines.push(`<div class="tt-line stat">Атака: +${rb.pAtkFlat} (вехи)</div>`);
     if (rb.mAtkFlat)         lines.push(`<div class="tt-line magic">Маг. атака: +${rb.mAtkFlat} (вехи)</div>`);
-    if (rb.pDefFlat)         lines.push(`<div class="tt-line stat">Защита: +${rb.pDefFlat} (вехи)</div>`);
-    if (rb.mDefFlat)         lines.push(`<div class="tt-line magic">Маг. защита: +${rb.mDefFlat} (вехи)</div>`);
+    if (rb.pDefFlat)         lines.push(`<div class="tt-line stat">Защита: +${formatStatNum(rb.pDefFlat)} (вехи)</div>`);
+    if (rb.mDefFlat)         lines.push(`<div class="tt-line magic">Маг. защита: +${formatStatNum(rb.mDefFlat)} (вехи)</div>`);
     if (rb.xpMsPercent)      lines.push(`<div class="tt-line" style="color:#e0c070;">Опыт: +${rb.xpMsPercent}% (вехи)</div>`);
     if (rb.profMsPercent)    lines.push(`<div class="tt-line" style="color:#e0c070;">Мастерство: +${rb.profMsPercent}% (вехи)</div>`);
 
@@ -209,10 +255,10 @@ function buildItemTooltip(item, showMilestones = true) {
     if (rb.mpBonus)          lines.push(`<div class="tt-line mana">Мана: +${rb.mpBonus}</div>`);
     if (rb.hpRegenOutBonus)  lines.push(`<div class="tt-line" style="color: #a0e080;">HP/сек: +${Math.round(rb.hpRegenOutBonus * 100) / 100}</div>`);
     if (rb.mpRegenOutBonus)  lines.push(`<div class="tt-line mana">MP/сек: +${Math.round(rb.mpRegenOutBonus * 100) / 100}</div>`);
-    if (rb.accuracyBonus)    lines.push(`<div class="tt-line stat">Точность: +${rb.accuracyBonus}</div>`);
-    if (rb.evasionBonus)     lines.push(`<div class="tt-line stat">Уворот: +${rb.evasionBonus}</div>`);
-    if (rb.critBonus)        lines.push(`<div class="tt-line crit">Крит: +${rb.critBonus}%</div>`);
-    if (rb.blockBonus)       lines.push(`<div class="tt-line block">Блок: +${rb.blockBonus}%</div>`);
+    if (rb.accuracyBonus)    lines.push(`<div class="tt-line stat">Точность: +${formatStatNum(rb.accuracyBonus)}</div>`);
+    if (rb.evasionBonus)     lines.push(`<div class="tt-line stat">Уворот: +${formatStatNum(rb.evasionBonus)}</div>`);
+    if (rb.critBonus)        lines.push(`<div class="tt-line crit">Крит: +${formatStatNum(rb.critBonus)}%</div>`);
+    if (rb.blockBonus)       lines.push(`<div class="tt-line block">Блок: +${formatStatNum(rb.blockBonus)}%</div>`);
     if (rb.xpBonusPercent)   lines.push(`<div class="tt-line" style="color: #a0e080;">Опыт: +${rb.xpBonusPercent}%</div>`);
     if (rb.profBonusPercent) lines.push(`<div class="tt-line" style="color: #a0e080;">Владение: +${rb.profBonusPercent}%</div>`);
     if (rb.goldBonusPercent) lines.push(`<div class="tt-line" style="color: #d4b060;">Оболы: +${rb.goldBonusPercent}%</div>`);
@@ -312,10 +358,7 @@ function buildItemTooltip(item, showMilestones = true) {
 function showItemTooltip(e, item) {
   const tt = document.getElementById('item-tooltip');
   tt.innerHTML = buildItemTooltip(item);
-  tt.style.display = 'block';
-  tt.style.left = Math.min(window.innerWidth - 320, e.clientX + 15) + 'px';
-  tt.style.top = Math.min(window.innerHeight - 220, e.clientY + 15) + 'px';
-  resetTooltipTimer();
+  presentTooltip(e, tt);
 }
 
 // ---------- ТУЛТИП НАВЫКА ----------
@@ -328,20 +371,64 @@ function showSkillTooltip(e, skill) {
   lines += `<div class="tt-line stat">${getSkillTypeLabel(skill)} · Ур. ${rank}</div>`;
   lines += `<div class="tt-line effect">${getSkillBrief(skill, lvl)}</div>`;
   tt.innerHTML = lines;
-  tt.style.display = 'block';
-  tt.style.left = Math.min(window.innerWidth - 340, e.clientX + 15) + 'px';
-  tt.style.top = Math.min(window.innerHeight - 200, e.clientY + 15) + 'px';
-  resetTooltipTimer();
+  presentTooltip(e, tt);
 }
 
 // ---------- СКРЫТЬ ТУЛТИП ----------
 function hideTooltip() {
   const tt = document.getElementById('item-tooltip');
-  if (tt) tt.style.display = 'none';
+  if (tt) {
+    tt.style.display = 'none';
+    tt.classList.remove('tooltip-scrollable');
+  }
   clearTimeout(__tooltipTimer);
   __tooltipTimer = null;
+  __tooltipAnchor = null;
 }
 
 // ---------- ГЛОБАЛЬНЫЕ ОБРАБОТЧИКИ ----------
-document.addEventListener('click', hideTooltip);
-document.addEventListener('scroll', hideTooltip, true);
+const tooltipElement = document.getElementById('item-tooltip');
+tooltipElement.addEventListener('mouseenter', () => clearTimeout(__tooltipTimer));
+tooltipElement.addEventListener('mouseleave', leaveTooltip);
+
+function hideTooltipOutside(e) {
+  if (!tooltipElement.contains(e.target)) hideTooltip();
+}
+document.addEventListener('click', hideTooltipOutside);
+document.addEventListener('scroll', hideTooltipOutside, true);
+function refitTooltip() {
+  if (__tooltipAnchor && tooltipElement.style.display === 'block') {
+    presentTooltip(__tooltipAnchor, tooltipElement, true);
+  }
+}
+window.addEventListener('resize', refitTooltip);
+window.visualViewport?.addEventListener('resize', refitTooltip);
+
+// Удержание слота надетой вещи на телефоне открывает её описание.
+document.querySelectorAll('.equip-slot[onmouseenter*="showEquipTooltip"]').forEach(slot => {
+  let timer = null;
+  let held = false;
+  let x = 0, y = 0;
+  const cancel = () => { clearTimeout(timer); timer = null; };
+  slot.addEventListener('touchstart', e => {
+    cancel();
+    held = false;
+    if (e.touches.length !== 1 || !state.player.equipment[slot.dataset.slot]) return;
+    x = e.touches[0].clientX;
+    y = e.touches[0].clientY;
+    timer = setTimeout(() => {
+      held = true;
+      showEquipTooltip({ clientX: x, clientY: y, currentTarget: slot }, slot.dataset.slot);
+    }, 500);
+  }, { passive: true });
+  slot.addEventListener('touchmove', e => {
+    const touch = e.touches[0];
+    if (touch && Math.hypot(touch.clientX - x, touch.clientY - y) > 10) cancel();
+  }, { passive: true });
+  slot.addEventListener('touchend', e => {
+    cancel();
+    if (held) e.preventDefault();
+    held = false;
+  }, { passive: false });
+  slot.addEventListener('touchcancel', () => { cancel(); held = false; });
+});

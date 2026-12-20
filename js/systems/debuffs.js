@@ -455,7 +455,7 @@ function renderDebuffBar(target) {
       count = d.turnsLeft || 0;
     }
 
-    return `<div class="debuff-chip ${def.cssClass}" onmouseenter="showDebuffTooltip(event, '${target}', '${id}')" onmouseleave="hideTooltip()">
+    return `<div class="debuff-chip ${def.cssClass}" onmouseenter="showDebuffTooltip(event, '${target}', '${id}')" onmouseleave="leaveTooltip()">
       <span class="dc-icon">${def.icon}</span>
       <span class="dc-count">${count}</span>
     </div>`;
@@ -480,9 +480,5 @@ function showDebuffTooltip(e, target, id) {
   const lines = `<div class="tt-name">${def.icon} ${def.name}</div><div class="tt-line stat">${text}</div>`;
 
   tt.innerHTML = lines;
-  tt.style.display = 'block';
-  tt.style.left = Math.min(window.innerWidth - 300, e.clientX + 15) + 'px';
-  tt.style.top = Math.min(window.innerHeight - 100, e.clientY + 15) + 'px';
-
-  if (typeof resetTooltipTimer === 'function') resetTooltipTimer();
+  presentTooltip(e, tt);
 }

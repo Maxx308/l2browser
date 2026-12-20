@@ -327,7 +327,10 @@ function onMonsterDeath(deadMonster) {
   //  ВСЕ МЕРТВЫ — КОНЕЦ БОЯ
   // ========================================================
   if (state.battle.breakthrough && breakthroughOnClear()) return;   // v0.36: волны прорыва
+  const bagEncounter = state.battle.monsters.some(monster => monster.bagQuestEncounter);
+  if (bagEncounter) state.battle.repeatBattle = false;
   const ordinaryMonsters = getPackMonsters();
+  if (typeof bagChapterOnVictory === 'function') bagChapterOnVictory(ordinaryMonsters);
   if (!m.fled) vipPlayVictoryEffect();
   fallOmenOnClear();   // приметы 18–19: дрожь земли
 
@@ -344,7 +347,7 @@ function onMonsterDeath(deadMonster) {
   clearAllDebuffs();
 
   // ---- АВТО-СТОП МЕЖДУ БОЯМИ ----
-  if (shouldWaitForRecovery()) {
+  if (!bagEncounter && shouldWaitForRecovery()) {
     const hpPct = Math.floor((p.hp / p.maxHp) * 100);
     const mpPct = Math.floor((p.mp / p.maxMp) * 100);
     let reason = 'порог';
@@ -532,9 +535,7 @@ function onPlayerDeath() {
     renderMonsters();
     saveCurrentSlot();
 
-    if (typeof tryAutoStartElderDialogue === 'function') {
-      tryAutoStartElderDialogue();
-    }
+    updateQuestGuide();
   }, 2000);
 }
 

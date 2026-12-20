@@ -101,7 +101,6 @@ function equipItem(item, toOffhand = false, chosenSlot) {
   return true;
 }
 
-const EQUIP_COMPARE_NUMBER = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
 const EQUIP_COMPARE_STATS = [
   ['Физ. атака', p => p.pAtk],
   ['Маг. атака', p => p.mAtk],
@@ -187,15 +186,15 @@ function renderEquipmentComparison() {
     ? `<p class="equip-compare-note">В сумку уйдёт ${removal.item.type === 'shield' ? 'щит' : 'оружие из второй руки'} <strong>«${equipComparisonItemName(removal.item)}»</strong>.</p>` : '';
 
   const stats = EQUIP_COMPARE_STATS.map(([label, read, unit = '']) => {
-    const before = Number((read(player) || 0).toFixed(2));
-    const after = Number((read(preview) || 0).toFixed(2));
-    const difference = Number((after - before).toFixed(2));
+    const before = Number((read(player) || 0).toFixed(1));
+    const after = Number((read(preview) || 0).toFixed(1));
+    const difference = Number((after - before).toFixed(1));
     if (!difference) return '';
-    const amount = EQUIP_COMPARE_NUMBER.format(Math.abs(difference));
+    const amount = formatStatNum(Math.abs(difference));
     const change = difference > 0 ? '+' + amount : '−' + amount;
     return `<tr><th scope="row">${label}</th>
-      <td>${EQUIP_COMPARE_NUMBER.format(before)}${unit}</td>
-      <td>${EQUIP_COMPARE_NUMBER.format(after)}${unit}</td>
+      <td>${formatStatNum(before)}${unit}</td>
+      <td>${formatStatNum(after)}${unit}</td>
       <td class="${difference > 0 ? 'gain' : 'loss'}">${change}${unit}</td></tr>`;
   }).join('');
 

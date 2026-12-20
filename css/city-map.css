@@ -190,10 +190,11 @@
     transparent 56%, rgba(185,192,200,0.8) 57%, rgba(185,192,200,0.8) 70%, transparent) center / 100% 1px no-repeat;
 }
 
-/* Вход в Кузницу Ильграда: одно изображение и два рабочих места. */
+/* Фоны карточек Ильграда с изображением в span. */
 #city-card-ilgrad-leaderboard .city-icon-img,
 [aria-controls="ilgrad-forge-dialog"] .city-icon-img { display: block; }
 
+/* Вход в Кузницу Ильграда: одно изображение и два рабочих места. */
 .ilgrad-forge {
   width: min(calc(940 * var(--u)), calc(100% - 24px));
   max-width: none;
@@ -317,6 +318,72 @@
   background: rgba(0,0,0,0.4);
 }
 
+.bag-chapter-actions:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: calc(8 * var(--u));
+  margin: calc(6 * var(--u)) 0 calc(10 * var(--u));
+}
+.bag-chapter-actions::before {
+  content: "Квестовое действие";
+  flex-basis: 100%;
+  text-align: center;
+  text-transform: uppercase;
+  font: 600 var(--fs-large)/1.3 Georgia, serif;
+  letter-spacing: .2em;
+  color: #c6a567;
+  background: linear-gradient(90deg, transparent, #99723d 16%, transparent 16%, transparent 84%, #99723d 84%, transparent)
+    center / min(95%, 26em) 1px no-repeat;
+}
+.bag-chapter-button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .55em;
+  width: min(100%, 16em);
+  min-height: 2.1em;
+  padding: .2em .8em;
+  border: 2px solid #aa7735;
+  border-radius: .33em;
+  outline: 1px solid #91612c;
+  outline-offset: -6px;
+  background: linear-gradient(#51391f, #291809 65%, #38210c);
+  box-shadow: inset 0 2px 3px #ffd08955, 0 0 14px #d6811938;
+  color: #ebc477;
+  font: bold clamp(18px, min(2.4vw, 36 * var(--u)), 44px)/1.15 Georgia, serif;
+  text-shadow: 0 2px 3px #140b04;
+  text-wrap: balance;
+  cursor: pointer;
+}
+.bag-chapter-button::before {
+  content: "";
+  flex: 0 0 1.8em;
+  height: 1.6em;
+  background: url("../img/bags/bag07_crimson.webp") center / contain no-repeat;
+}
+.bag-chapter-button:hover { border-color: #d3a354; color: #ffe1a0; }
+.bag-chapter-button:focus-visible { outline: 2px solid #ffdc92; outline-offset: 2px; }
+@media (max-width: 650px) {
+  .bag-chapter-actions::before { font-size: 12px; letter-spacing: .12em; background: none; }
+  .bag-chapter-button { min-height: 48px; }
+}
+.bag-interior-view:not([hidden]) {
+  min-height: calc(290 * var(--u));
+  padding: clamp(24px, 7vw, 72px) 20px;
+  border: 1px solid var(--border);
+  text-align: center;
+  background: radial-gradient(ellipse at top, #302a25, #141519 72%);
+}
+.bag-interior-view p {
+  max-width: 32em;
+  margin: 0 auto calc(24 * var(--u));
+  color: var(--text);
+}
+.bag-interior-view details { margin-bottom: calc(20 * var(--u)); }
+.bag-interior-view summary { color: var(--gold-bright); cursor: pointer; }
+.bag-interior-view details p { margin: calc(12 * var(--u)) auto 0; }
 .city-header { text-align: center; margin-bottom: calc(24 * var(--u)); }
 .city-title {
   font-family: 'Cinzel', serif;

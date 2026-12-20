@@ -1176,9 +1176,10 @@ function expTakeToBag(silent) {
 
 // На склад: по правилам склада (стопки до лимита, 30 ячеек). Что не влезло — остаётся.
 function expTakeToStorage() {
-  const p = state.player;
-  const pool = p.expeditionLoot || [];
-  const arr = loadStorage();
+  const transfer = beginStorageTransfer();
+  if (!transfer) return;
+  const pool = (state.player.expeditionLoot || []).map(e => ({ ...e }));
+  const arr = transfer.items;
   let moved = 0;
   for (let i = pool.length - 1; i >= 0; i--) {
     const e = pool[i];
@@ -1199,9 +1200,9 @@ function expTakeToStorage() {
     }
     if (e.qty <= 0) pool.splice(i, 1);
   }
-  saveStorage(arr);
+  transfer.replace('expeditionLoot', pool);
+  if (!transfer.commit()) return;
   if (typeof updateStorageCounters === 'function') updateStorageCounters();
-  saveCurrentSlot();
   const left = expPoolCount(pool);
   showToast('🏦', left ? `На склад: ${moved}, не влезло: ${left}` : `На склад: ${moved}`);
   if (pool.length) expShowReport(__expLastReport); else expCloseReport();

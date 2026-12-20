@@ -55,6 +55,7 @@ function switchTab(tab) {
   if (tab === 'map') updateMapUI();
   if (tab === 'hunt') updateHuntView();
   if (tab === 'chronicle') openChroniclePanel();
+  updateQuestGuide();
   syncHuntRewardMotion();
 }
 
@@ -64,6 +65,7 @@ function switchTab(tab) {
 //   - копи (mine)   → hunt-view (своя сетка внутри renderMonsters)
 function updateHuntView() {
   const loc = state.player.currentLocation;
+  const insideBag = typeof renderBagInterior === 'function' && renderBagInterior();
   const scene = document.getElementById('worm-place');
   const wormArea = loc === 'belly' && getMonstersByLocation(loc).length === 0;
   scene.hidden = !wormArea;
@@ -74,12 +76,13 @@ function updateHuntView() {
   const isTown = isTownLoc(loc);   // v0.36: Андервуд или Ильград
 
   document.getElementById('city-view').style.display = isTown ? 'block' : 'none';
-  document.getElementById('hunt-view').style.display = isTown || wormArea ? 'none' : 'block';
+  document.getElementById('hunt-view').style.display = isTown || insideBag || wormArea ? 'none' : 'block';
   if (typeof renderCityView === 'function') renderCityView();   // v0.36: какой город — шапка, карточки, окна
 
-  document.getElementById('tab-hunt-label').textContent = isTown ? 'ГОРОД' : 'ОХОТА';
+  document.getElementById('tab-hunt-label').textContent = insideBag ? 'ВНУТРИ' : isTown ? 'ГОРОД' : 'ОХОТА';
+  if (typeof renderBagChapterAction === 'function') renderBagChapterAction();
 
-  if (!isTown && !wormArea) {
+  if (!isTown && !insideBag && !wormArea) {
     renderMonsters();
   }
 }

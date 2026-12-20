@@ -84,6 +84,8 @@ const state = {
     // ---- КВЕСТЫ ----
     // id → { stage: 'string' }
     quests: {},
+    questGuideEnabled: true,
+    trackedQuest: null,
   },
   battle: {
     active: false,

@@ -108,7 +108,7 @@ function renderSkillSlots() {
 
     // Тултип скилла — как раньше.
     slot.onmouseenter = (e) => showSkillTooltip(e, skill);
-    slot.onmouseleave = () => hideTooltip();
+    slot.onmouseleave = () => leaveTooltip();
 
     // Drag & drop: слот — источник.
     setupDragSource(slot, i);
@@ -209,7 +209,7 @@ function renderSkillLoadout() {
         <div class="skill-level-badge">${lvl}</div>
       `;
       el.onmouseenter = (e) => showSkillTooltip(e, skill);
-      el.onmouseleave = () => hideTooltip();
+      el.onmouseleave = () => leaveTooltip();
     }
 
     // Клик по ячейке — выбрать слот + открыть модалку.

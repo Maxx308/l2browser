@@ -190,11 +190,12 @@ function slotsClaimForAccount() {
 // Записать сохранение в слот (локально).
 // Сохраняем и сам объект state, и метку времени updatedAt,
 // чтобы можно было сравнить с облаком.
-function writeSlot(slotIndex, stateObj) {
+function writeSlot(slotIndex, stateObj, transferId) {
   try {
     const uid = slotOwnerId();
     const payload = Object.assign({}, stateObj, {
       updatedAt: new Date().toISOString(),
+      storageTransferId: transferId,
       // v0.36.3: версия формата — чтобы будущие правки полей знали, откуда мигрировать
       v: (typeof SAVE_VERSION === 'number') ? SAVE_VERSION : undefined,
       // v0.36.4: чей это герой (аккаунт) и бывал ли сейв в облаке — см. slotsClaimForAccount
@@ -252,6 +253,10 @@ function warnSlotSaveFailed(e) {
 //   7. После успеха — удаляем строку из рейтинга.
 // ========================================================
 function deleteSlot(slotIndex) {
+  if (cloudPending(slotIndex)) {
+    showToast('⚠', 'Перед удалением дождитесь синхронизации героя.');
+    return;
+  }
   // ---- 1. Запоминаем, что было в кеше облака (на случай отката) ----
   let cachedBefore = null;
   if (typeof cloudGetCachedSlot === 'function') {
@@ -357,29 +362,32 @@ function flushPendingSlotSave(force) {
 document.addEventListener('visibilitychange', () => { if (document.hidden) flushPendingSlotSave(true); });
 window.addEventListener('pagehide', () => flushPendingSlotSave(true));
 
-function saveCurrentSlot(forceLeaderboard = false) {
-  slotSavePending = false;
-  if (state.activeSlotIndex === null || state.activeSlotIndex === undefined) return;
-  slotSaveLast = performance.now();
-
-  // ---- Формируем тот же payload, что и раньше ----
-  const payload = {
-    player: state.player,
-    battle: state.battle,
-    cheat: state.cheat,
-    // v0.36.3: версия едет и в облако — иначе облачный сейв всегда выглядел бы как «нулевая версия»
+function currentSlotPayload() {
+  return {
+    player: state.player, battle: state.battle, cheat: state.cheat,
     v: (typeof SAVE_VERSION === 'number') ? SAVE_VERSION : undefined,
   };
+}
 
-  // ---- Локально (как было) ----
-  writeSlot(state.activeSlotIndex, payload);
+function saveCurrentSlot(forceLeaderboard = false) {
+  if (state.activeSlotIndex == null) return false;
+  const payload = currentSlotPayload();
+  const saved = writeSlot(state.activeSlotIndex, payload);
+  publishCurrentSlot(payload, forceLeaderboard);
+  return saved;
+}
+
+function publishCurrentSlot(payload, forceLeaderboard = false, paired = false) {
+  slotSavePending = false;
+  slotSaveLast = performance.now();
 
   // ---- Облако (новое, тихо) ----
   // Только если игрок вошёл. Ошибки сети не ломают игру.
   if (typeof cloudIsReady === 'function' && cloudIsReady()) {
     if (typeof cloudSaveSlot === 'function') {
       const savedSlot = state.activeSlotIndex;
-      cloudSaveSlot(savedSlot, payload).then(res => {
+      const pending = paired ? flushSaveQueue() : cloudSaveSlot(savedSlot, payload);
+      pending.then(res => {
         if (res && res.ok) SLOT_CLOUD_SEEN[savedSlot] = true;   // v0.36.4: облако знает этого героя
         if (!res || !res.ok) {
           console.warn('[cloud] не удалось сохранить слот в облако:', res && res.error);

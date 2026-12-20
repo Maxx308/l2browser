@@ -2,8 +2,6 @@
 //  СИСТЕМЫ: КАРТА И ПЕРЕМЕЩЕНИЯ
 //  + При попытке перехода / телепорта — отменяем
 //    ожидание автостарта боя.
-//  + ШАГ 6: при прибытии в город — пробуем автозапуск
-//    диалога Старшины.
 //
 //  НОВОЕ (v0.12):
 //  + updateMapMeta() — рисует на каждой карточке карты
@@ -82,9 +80,7 @@ function useMagicPath(destination) {
   saveCurrentSlot();
 
   // В город по тропе — как пешком: пробуем автозапуск диалога Старшины.
-  if (destination === 'town' && typeof tryAutoStartElderDialogue === 'function') {
-    tryAutoStartElderDialogue();
-  }
+  updateQuestGuide();
 }
 
 function tryTravel(loc) {
@@ -144,9 +140,7 @@ function finishTravel() {
   saveCurrentSlot();
 
   // ---- ШАГ 6: если прибыли в город — пробуем автозапуск диалога Старшины ----
-  if (state.player.currentLocation === 'town' && typeof tryAutoStartElderDialogue === 'function') {
-    tryAutoStartElderDialogue();
-  }
+  updateQuestGuide();
 }
 
 // ========================================================

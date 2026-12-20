@@ -327,7 +327,17 @@
   z-index: 1000;
   display: none;
   box-shadow: 0 0 calc(20 * var(--u)) rgba(0,0,0,0.9);
-  max-width: calc(340 * var(--u));
+  box-sizing: border-box;
+  max-width: min(calc(340 * var(--u)), var(--tooltip-width-limit, 100vw));
+  overflow-wrap: anywhere;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.item-tooltip.tooltip-scrollable {
+  pointer-events: auto;
+  touch-action: pan-y;
+  scrollbar-width: thin;
+  scrollbar-color: var(--gold) transparent;
 }
 .item-tooltip .tt-name {
   font-family: 'Cinzel', serif;
@@ -580,7 +590,7 @@
   }
 
   .item-tooltip {
-    max-width: 88vw;
+    max-width: min(88vw, var(--tooltip-width-limit, 100vw));
     padding: calc(8 * var(--u)) calc(10 * var(--u));
     font-size: calc(11.5 * var(--u));
   }

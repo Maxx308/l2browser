@@ -47,6 +47,7 @@ function openSettings() {
   renderContrastButtons();
   syncFilterSliders();
   syncAutoStopSettingsUI();
+  syncQuestGuideSetting();
   syncStackCapSlider();
   if (typeof renderChatFilterSettings === 'function') renderChatFilterSettings();   // v0.32: вкладка «Чат»
   if (typeof renderTodButtons === 'function') renderTodButtons();   // v0.32: время суток
@@ -339,11 +340,6 @@ function syncAutoStopUIIfPresent() {
 
 // v0.25: лист персонажа (3 колонки / 2 / 1 на телефоне — вёрстка в inventory-equip.css)
 
-// 27 → «27», 27.4 → «27.4»
-function formatStatNum(x) {
-  return Number.isInteger(x) ? String(x) : x.toFixed(1);
-}
-
 function escCs(s) {
   return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
@@ -408,12 +404,12 @@ function updateCharacterPanel() {
 
   // ---- Шкалы ----
   const pct = (a, b) => (b > 0 ? Math.max(0, Math.min(100, a / b * 100)) : 0) + '%';
-  setCsText('cs-hp', has ? `${Math.floor(p.hp)} / ${p.maxHp}` : '—');
-  setCsText('cs-mp', has ? `${Math.floor(p.mp)} / ${p.maxMp}` : '—');
+  setCsText('cs-hp', has ? `${Math.floor(p.hp)} / ${formatStatNum(p.maxHp)}` : '—');
+  setCsText('cs-mp', has ? `${Math.floor(p.mp)} / ${formatStatNum(p.maxMp)}` : '—');
   document.getElementById('cs-hp-fill').style.width = has ? pct(p.hp, p.maxHp) : '0%';
   document.getElementById('cs-mp-fill').style.width = has ? pct(p.mp, p.maxMp) : '0%';
   const maxLevel = p.level >= getMaxPlayerLevel() || !isFinite(p.xpNext);
-  setCsText('cs-xp', maxLevel ? 'максимальный уровень' : `${p.xp} / ${p.xpNext}`);
+  setCsText('cs-xp', maxLevel ? 'максимальный уровень' : `${formatStatNum(p.xp)} / ${formatStatNum(p.xpNext)}`);
   document.getElementById('cs-xp-fill').style.width = maxLevel ? '100%' : pct(p.xp, p.xpNext);
 
   // ---- Характеристики (итог + бонус от вещей) ----
@@ -430,38 +426,37 @@ function updateCharacterPanel() {
   const wCat = weapon && typeof getWeaponCategory === 'function' ? getWeaponCategory(weapon.name) : null;
   setCsText('cs-patk', has ? Math.floor(p.pAtk) : '—');
   setCsText('cs-matk', has ? Math.floor(p.mAtk) : '—');
-  setCsText('cs-skillflat', p.skillFlatDamage ? `+${p.skillFlatDamage}` : '0', !p.skillFlatDamage);
+  setCsText('cs-skillflat', p.skillFlatDamage ? `+${formatStatNum(p.skillFlatDamage)}` : '0', !p.skillFlatDamage);
   const crit = has ? (typeof getCritChance === 'function' ? getCritChance(wCat) : (p.critChance || 10)) : 0;
-  setCsText('cs-crit', has ? `${Math.round(crit * 10) / 10}%` : '—');
-  setCsText('cs-critmult', has && typeof getCritMultiplier === 'function' ? `×${getCritMultiplier(wCat)}` : '—');
-  setCsText('cs-accuracy', has ? getPlayerAccuracy() : '—');
-  setCsText('cs-atb', has ? p.atbSpeed.toFixed(2) : '—');
+  setCsText('cs-crit', has ? `${formatStatNum(crit)}%` : '—');
+  setCsText('cs-critmult', has && typeof getCritMultiplier === 'function' ? `×${formatStatNum(getCritMultiplier(wCat))}` : '—');
+  setCsText('cs-accuracy', has ? formatStatNum(getPlayerAccuracy()) : '—');
+  setCsText('cs-atb', has ? formatStatNum(p.atbSpeed) : '—');
 
   // ---- Защита ----
   if (has) {
     const basePDef = p.basePDefForUI || Math.floor(5 + (p.effCON || p.CON) * 0.3);
-    const bonusPDef = Math.floor(p.pDef) - basePDef;
-    setCsText('cs-pdef', `${Math.floor(p.pDef)}${bonusPDef > 0 ? ` <small>+${bonusPDef}</small>` : ''}`);
+    const bonusPDef = Number((p.pDef - basePDef).toFixed(1));
+    setCsText('cs-pdef', `${formatStatNum(p.pDef)}${bonusPDef > 0 ? ` <small>+${formatStatNum(bonusPDef)}</small>` : ''}`);
   } else setCsText('cs-pdef', '—');
-  setCsText('cs-mdef', has ? Math.floor(p.mDef) : '—');
-  setCsText('cs-evasion', has ? getPlayerEvasion() : '—');
-  setCsText('cs-flatdr', p.flatDamageReduce || 0, !p.flatDamageReduce);
-  setCsText('cs-block', `${p.blockChance || 0}%`, !p.blockChance);
-  setCsText('cs-manashield', `${p.manaShield || 0}%`, !p.manaShield);
+  setCsText('cs-mdef', has ? formatStatNum(p.mDef) : '—');
+  setCsText('cs-evasion', has ? formatStatNum(getPlayerEvasion()) : '—');
+  setCsText('cs-flatdr', formatStatNum(p.flatDamageReduce || 0), !p.flatDamageReduce);
+  setCsText('cs-block', `${formatStatNum(p.blockChance || 0)}%`, !p.blockChance);
+  setCsText('cs-manashield', `${formatStatNum(p.manaShield || 0)}%`, !p.manaShield);
 
   // ---- Восстановление (те же формулы, что в battle-loop / battle-rest) ----
-  const r2 = (x) => { const v = Math.round(x * 100) / 100; return Number.isInteger(v) ? v.toFixed(1) : String(v); };   // 1 → 1.0, 1.94 → 1.94
   const hpOut = 1 + (p.hpRegenOutBonus || 0);
   const mpOut = (p.mpRegenOut || 1) + (p.mpRegenOutBonus || 0);
   const hpIn = p.hpRegenIn || 0;
   const mpIn = p.hasManaRegenPassive ? (p.mpRegenIn || 0.5) : 0;
-  setCsText('cs-hpregen-out', has ? `${r2(hpOut)} / сек` : '—');
-  setCsText('cs-mpregen', has ? `${r2(mpOut)} / сек` : '—');
-  setCsText('cs-hpregen-in', has ? (hpIn > 0 ? `${r2(hpIn)} / сек` : 'нет') : '—', has && hpIn <= 0);
-  setCsText('cs-mpregen-in', has ? (mpIn > 0 ? `${r2(mpIn)} / сек` : 'нет') : '—', has && mpIn <= 0);
+  setCsText('cs-hpregen-out', has ? `${formatStatNum(hpOut)} / сек` : '—');
+  setCsText('cs-mpregen', has ? `${formatStatNum(mpOut)} / сек` : '—');
+  setCsText('cs-hpregen-in', has ? (hpIn > 0 ? `${formatStatNum(hpIn)} / сек` : 'нет') : '—', has && hpIn <= 0);
+  setCsText('cs-mpregen-in', has ? (mpIn > 0 ? `${formatStatNum(mpIn)} / сек` : 'нет') : '—', has && mpIn <= 0);
 
   // ---- Добыча и рост (постоянное + активные таверна и микстура) ----
-  const pctTxt = (x) => { const v = Math.round(x * 10) / 10; return v > 0 ? `+${v}%` : '0%'; };
+  const pctTxt = x => x >= 0.05 ? `+${formatStatNum(x)}%` : '0%';
   const tavernXp = typeof getXpMultiplierFromTavern === 'function' ? (getXpMultiplierFromTavern() - 1) * 100 : 0;
   const xpTotal = (p.xpBonus || 0) + (p.xpBonusFromRefine || 0) + tavernXp;
   const profTotal = (p.profBonusFromRefine || 0) + (p.profBonusFromSkill || 0) + (typeof hasRelaxBuff === 'function' && hasRelaxBuff() ? TAVERN_PROF_BONUS_PERCENT : 0);

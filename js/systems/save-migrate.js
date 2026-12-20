@@ -73,6 +73,8 @@ const SAVE_PLAYER_DEFAULTS = {
   huntVariant: {},
 
   quests: {},
+  questGuideEnabled: true,
+  trackedQuest: null,
 
   // Поля, которых нет в state.js (появились в разное время),
   // но которые обязаны быть «своими» у каждого героя.
@@ -150,6 +152,8 @@ function saveNormalizePlayer(p) {
 
   // булевы
   p.shareAttackMixture = p.shareAttackMixture === true;
+  p.questGuideEnabled = p.questGuideEnabled !== false;
+  if (typeof p.trackedQuest !== 'string' || !Object.hasOwn(QUESTS, p.trackedQuest)) p.trackedQuest = null;
   ['usedCheat', 'ilgradOpen', 'underwoodFallen', 'hideProfile', 'repeatPref'].forEach(k => {
     p[k] = !!p[k];
   });

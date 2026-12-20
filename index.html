@@ -109,40 +109,40 @@ applyTextFont(getSavedTextFont());
 <!-- v0.36.2: библиотека облака (Supabase, 213 КБ) переехала вниз, к остальным скриптам:
      в шапке она задерживала показ страницы, пока не скачается целиком. -->
 
-<link rel="stylesheet" href="css/base.css?v=0.50">
-<link rel="stylesheet" href="css/effects.css?v=0.50">
-<link rel="stylesheet" href="css/monsters.css?v=0.50">
-<link rel="stylesheet" href="css/city-map.css?v=0.50">
-<link rel="stylesheet" href="css/battle.css?v=0.50">
-<link rel="stylesheet" href="css/debuffs.css?v=0.50">
-<link rel="stylesheet" href="css/battle-autostop.css?v=0.50">
-<link rel="stylesheet" href="css/battle-arena.css?v=0.50">
-<link rel="stylesheet" href="css/underwood-fall.css?v=0.50">
-<link rel="stylesheet" href="css/battle-session.css?v=0.50">
-<link rel="stylesheet" href="css/battle-rest.css?v=0.50">
-<link rel="stylesheet" href="css/battle-layout.css?v=0.50">
-<link rel="stylesheet" href="css/inventory.css?v=0.50">
-<link rel="stylesheet" href="css/inventory-equip.css?v=0.50">
-<link rel="stylesheet" href="css/inventory-slots.css?v=0.50">
-<link rel="stylesheet" href="css/windows.css?v=0.50">
-<link rel="stylesheet" href="css/screens.css?v=0.50">
-<link rel="stylesheet" href="css/patches.css?v=0.50">
-<link rel="stylesheet" href="css/settings.css?v=0.50">
-<link rel="stylesheet" href="css/hunt-rewards.css?v=0.50">
-<link rel="stylesheet" href="css/cheat.css?v=0.50">
-<link rel="stylesheet" href="css/overlays.css?v=0.50">
-<link rel="stylesheet" href="css/dialogue.css?v=0.50">
-<link rel="stylesheet" href="css/storage.css?v=0.50">
-<link rel="stylesheet" href="css/refine.css?v=0.50">
-<link rel="stylesheet" href="css/alchemist.css?v=0.50">
-<link rel="stylesheet" href="css/leaderboard.css?v=0.50">
-<link rel="stylesheet" href="css/hero-inspect.css?v=0.50">
-<link rel="stylesheet" href="css/chronicle.css?v=0.50">
-<link rel="stylesheet" href="css/daynight.css?v=0.50">
-<link rel="stylesheet" href="css/expeditions.css?v=0.50">
-<link rel="stylesheet" href="css/subclass.css?v=0.50">
-<link rel="stylesheet" href="css/vip.css?v=0.50">
-<link rel="stylesheet" href="css/tutorial.css?v=0.50">
+<link rel="stylesheet" href="css/base.css?v=0.51">
+<link rel="stylesheet" href="css/effects.css?v=0.51">
+<link rel="stylesheet" href="css/monsters.css?v=0.51">
+<link rel="stylesheet" href="css/city-map.css?v=0.51">
+<link rel="stylesheet" href="css/battle.css?v=0.51">
+<link rel="stylesheet" href="css/debuffs.css?v=0.51">
+<link rel="stylesheet" href="css/battle-autostop.css?v=0.51">
+<link rel="stylesheet" href="css/battle-arena.css?v=0.51">
+<link rel="stylesheet" href="css/underwood-fall.css?v=0.51">
+<link rel="stylesheet" href="css/battle-session.css?v=0.51">
+<link rel="stylesheet" href="css/battle-rest.css?v=0.51">
+<link rel="stylesheet" href="css/battle-layout.css?v=0.51">
+<link rel="stylesheet" href="css/inventory.css?v=0.51">
+<link rel="stylesheet" href="css/inventory-equip.css?v=0.51">
+<link rel="stylesheet" href="css/inventory-slots.css?v=0.51">
+<link rel="stylesheet" href="css/windows.css?v=0.51">
+<link rel="stylesheet" href="css/screens.css?v=0.51">
+<link rel="stylesheet" href="css/patches.css?v=0.51">
+<link rel="stylesheet" href="css/settings.css?v=0.51">
+<link rel="stylesheet" href="css/hunt-rewards.css?v=0.51">
+<link rel="stylesheet" href="css/cheat.css?v=0.51">
+<link rel="stylesheet" href="css/overlays.css?v=0.51">
+<link rel="stylesheet" href="css/dialogue.css?v=0.51">
+<link rel="stylesheet" href="css/storage.css?v=0.51">
+<link rel="stylesheet" href="css/refine.css?v=0.51">
+<link rel="stylesheet" href="css/alchemist.css?v=0.51">
+<link rel="stylesheet" href="css/leaderboard.css?v=0.51">
+<link rel="stylesheet" href="css/hero-inspect.css?v=0.51">
+<link rel="stylesheet" href="css/chronicle.css?v=0.51">
+<link rel="stylesheet" href="css/daynight.css?v=0.51">
+<link rel="stylesheet" href="css/expeditions.css?v=0.51">
+<link rel="stylesheet" href="css/subclass.css?v=0.51">
+<link rel="stylesheet" href="css/vip.css?v=0.51">
+<link rel="stylesheet" href="css/tutorial.css?v=0.51">
 </head>
 <body>
 
@@ -323,6 +323,19 @@ applyTextFont(getSavedTextFont());
 
   <div class="effects-panel" id="effects-panel"></div>
 
+  <aside class="quest-guide" id="quest-guide" aria-label="Отслеживаемое поручение" hidden>
+    <div class="quest-guide-head">
+      <button id="quest-guide-name" type="button" onclick="openQuestGuideJournal()"></button>
+      <span id="quest-guide-count"></span>
+    </div>
+    <div class="quest-guide-body">
+      <div><p id="quest-guide-goal"></p><small id="quest-guide-place"></small></div>
+      <button class="btn small" type="button" onclick="goToQuestGuideTarget()">Куда идти</button>
+    </div>
+    <progress id="quest-guide-progress" max="1" value="0" aria-label="Прогресс текущей цели"></progress>
+    <details id="quest-guide-requirements" hidden><summary></summary><ul></ul></details>
+  </aside>
+
   <div class="panel active" id="panel-hunt">
     <section id="worm-place" hidden><h2></h2></section>
     <div id="hunt-view">
@@ -358,32 +371,32 @@ applyTextFont(getSavedTextFont());
 
         <!-- v0.31: картинки Андервуда без текста (img/city/underwood), подпись — кодом.
              Старые карточки с текстом (img/city/*.webp) — запас для Ильграда. -->
-        <div class="city-card city-card-wood" onclick="openElder()">
+        <div class="city-card city-card-wood" data-guide-npc="elder" onclick="openElder()">
           <div class="city-icon-img" style="background-image:url('img/city/underwood/elder.webp')"></div>
           <div class="city-card-label">Старейшина</div>
         </div>
 
-        <div class="city-card city-card-wood" onclick="openTrader()">
+        <div class="city-card city-card-wood" data-guide-npc="trader" onclick="openTrader()">
           <div class="city-icon-img" style="background-image:url('img/city/underwood/trader.webp')"></div>
           <div class="city-card-label">Торговец</div>
         </div>
 
-        <div class="city-card city-card-wood" onclick="openForge()">
+        <div class="city-card city-card-wood" data-guide-npc="smith" onclick="openForge()">
           <div class="city-icon-img" style="background-image:url('img/city/underwood/forge.webp')"></div>
           <div class="city-card-label">Кузница</div>
         </div>
 
-        <div class="city-card city-card-wood" onclick="openMentor()">
+        <div class="city-card city-card-wood" data-guide-npc="mentor" onclick="openMentor()">
           <div class="city-icon-img" style="background-image:url('img/city/underwood/mentor.webp')"></div>
           <div class="city-card-label">Наставник</div>
         </div>
 
-        <div class="city-card city-card-wood" onclick="openTavern()">
+        <div class="city-card city-card-wood" data-guide-npc="hostess" onclick="openTavern()">
           <div class="city-icon-img" style="background-image:url('img/city/underwood/tavern.webp')"></div>
           <div class="city-card-label">Таверна</div>
         </div>
 
-        <div class="city-card city-card-wood" onclick="openGuild()">
+        <div class="city-card city-card-wood" data-guide-npc="guildmage" onclick="openGuild()">
           <div class="city-icon-img" style="background-image:url('img/city/underwood/guild.webp')"></div>
           <div class="city-card-label">Гильдия магов</div>
         </div>
@@ -393,7 +406,7 @@ applyTextFont(getSavedTextFont());
           <div class="city-card-label">Склад</div>
         </div>
 
-        <div class="city-card city-card-wood" onclick="openRefine()">
+        <div class="city-card city-card-wood" data-guide-npc="refiner" onclick="openRefine()">
           <div class="city-icon-img" style="background-image:url('img/city/underwood/refine.webp')"></div>
           <div class="city-card-label">Мастерская</div>
         </div>
@@ -413,7 +426,7 @@ applyTextFont(getSavedTextFont());
       <!-- v0.36: ИЛЬГРАД — город в осаде (js/systems/ilgrad.js). Каменная рамка, подпись — сталь, не золото.
            Картинки — img/city/ilgrad/*.webp (404×404). Места подключены к тем же лавкам, что в Андервуде. -->
       <div class="city-grid" id="city-grid-ilgrad" style="display:none;">
-        <div class="city-card city-card-wood city-card-stone" onclick="openIlgradCommand()">
+        <div class="city-card city-card-wood city-card-stone" data-guide-npc="commander" onclick="openIlgradCommand()">
           <div class="city-icon-img" style="background-image:url('img/city/ilgrad/command.webp')"></div>
           <div class="city-card-label">Комендатура</div>
         </div>
@@ -421,23 +434,23 @@ applyTextFont(getSavedTextFont());
           <span class="city-icon-img" style="background-image:url('img/city/ilgrad/leaderboard.webp')"></span>
           <span class="city-card-label">Зал славы</span>
         </button>
-        <div class="city-card city-card-wood city-card-stone" onclick="openTrader()">
+        <div class="city-card city-card-wood city-card-stone" data-guide-npc="garsha" onclick="openTrader()">
           <div class="city-icon-img" style="background-image:url('img/city/ilgrad/arsenal.webp')"></div>
           <div class="city-card-label">Арсенал</div>
         </div>
-        <button type="button" class="city-card city-card-wood city-card-stone" onclick="openIlgradForge()" aria-label="Кузница" aria-haspopup="dialog" aria-controls="ilgrad-forge-dialog">
+        <button type="button" class="city-card city-card-wood city-card-stone" data-guide-npc="refiner" onclick="openIlgradForge()" aria-label="Кузница" aria-haspopup="dialog" aria-controls="ilgrad-forge-dialog">
           <span class="city-icon-img" style="background-image:url('img/city/ilgrad/forge.webp')"></span>
           <span class="city-card-label">Кузница</span>
         </button>
-        <div class="city-card city-card-wood city-card-stone" onclick="openIlgradBarracks()">
+        <div class="city-card city-card-wood city-card-stone" data-guide-npc="taelin" onclick="openIlgradBarracks()">
           <div class="city-icon-img" style="background-image:url('img/city/ilgrad/barracks.webp')"></div>
           <div class="city-card-label">Казармы</div>
         </div>
-        <div class="city-card city-card-wood city-card-stone" onclick="openIlgradTemple()">
+        <div class="city-card city-card-wood city-card-stone" data-guide-npc="ismera" onclick="openIlgradTemple()">
           <div class="city-icon-img" style="background-image:url('img/city/ilgrad/temple.webp')"></div>
           <div class="city-card-label">Храм</div>
         </div>
-        <div class="city-card city-card-wood city-card-stone" onclick="openGuild()">
+        <div class="city-card city-card-wood city-card-stone" data-guide-npc="guildmage" onclick="openGuild()">
           <div class="city-icon-img" style="background-image:url('img/city/ilgrad/magetower.webp')"></div>
           <div class="city-card-label">Башня магов</div>
         </div>
@@ -445,7 +458,7 @@ applyTextFont(getSavedTextFont());
           <div class="city-icon-img" style="background-image:url('img/city/ilgrad/supply.webp')"></div>
           <div class="city-card-label">Снабжение</div>
         </div>
-        <div class="city-card city-card-wood city-card-stone" onclick="openAlchemist()">
+        <div class="city-card city-card-wood city-card-stone" data-guide-npc="averyan" onclick="openAlchemist()">
           <div class="city-icon-img" style="background-image:url('img/city/ilgrad/alchemy.webp')"></div>
           <div class="city-card-label">Алхимия</div>
         </div>
@@ -483,27 +496,27 @@ applyTextFont(getSavedTextFont());
         <div class="inv-portrait">
           <img id="inv-portrait-img" alt="">
           <div class="inv-column" aria-label="Броня">
-            <button type="button" class="equip-slot" data-slot="helmet" aria-label="Шлем" data-empty="Шлем" onmouseenter="showEquipTooltip(event, 'helmet')" onmouseleave="hideTooltip()"></button>
-            <button type="button" class="equip-slot" data-slot="armorTop" aria-label="Доспех" data-empty="Доспех" onmouseenter="showEquipTooltip(event, 'armorTop')" onmouseleave="hideTooltip()"></button>
-            <button type="button" class="equip-slot" data-slot="gloves" aria-label="Перчатки" data-empty="Перч." onmouseenter="showEquipTooltip(event, 'gloves')" onmouseleave="hideTooltip()"></button>
-            <button type="button" class="equip-slot" data-slot="armorBottom" aria-label="Поножи" data-empty="Низ" onmouseenter="showEquipTooltip(event, 'armorBottom')" onmouseleave="hideTooltip()"></button>
-            <button type="button" class="equip-slot" data-slot="boots" aria-label="Сапоги" data-empty="Сапоги" onmouseenter="showEquipTooltip(event, 'boots')" onmouseleave="hideTooltip()"></button>
+            <button type="button" class="equip-slot" data-slot="helmet" aria-label="Шлем" data-empty="Шлем" onmouseenter="showEquipTooltip(event, 'helmet')" onmouseleave="leaveTooltip()"></button>
+            <button type="button" class="equip-slot" data-slot="armorTop" aria-label="Доспех" data-empty="Доспех" onmouseenter="showEquipTooltip(event, 'armorTop')" onmouseleave="leaveTooltip()"></button>
+            <button type="button" class="equip-slot" data-slot="gloves" aria-label="Перчатки" data-empty="Перч." onmouseenter="showEquipTooltip(event, 'gloves')" onmouseleave="leaveTooltip()"></button>
+            <button type="button" class="equip-slot" data-slot="armorBottom" aria-label="Поножи" data-empty="Низ" onmouseenter="showEquipTooltip(event, 'armorBottom')" onmouseleave="leaveTooltip()"></button>
+            <button type="button" class="equip-slot" data-slot="boots" aria-label="Сапоги" data-empty="Сапоги" onmouseenter="showEquipTooltip(event, 'boots')" onmouseleave="leaveTooltip()"></button>
           </div>
           <div class="inv-center">
             <div id="inv-hero-name"></div>
             <div id="inv-hero-class"></div>
             <div class="inv-hands">
-              <button type="button" class="equip-slot" data-slot="weapon" aria-label="Оружие" data-empty="Оружие" onmouseenter="showEquipTooltip(event, 'weapon')" onmouseleave="hideTooltip()"></button>
+              <button type="button" class="equip-slot" data-slot="weapon" aria-label="Оружие" data-empty="Оружие" onmouseenter="showEquipTooltip(event, 'weapon')" onmouseleave="leaveTooltip()"></button>
               <button type="button" class="equip-slot" data-slot="bag" aria-label="Сумка" data-empty="Сумка" onmouseenter="onBagSlotEnter(event)" onmouseleave="onBagSlotLeave()"></button>
-              <button type="button" class="equip-slot" data-slot="shield" aria-label="Левая рука" data-empty="Лев. рука" onmouseenter="showEquipTooltip(event, 'shield')" onmouseleave="hideTooltip()"></button>
+              <button type="button" class="equip-slot" data-slot="shield" aria-label="Левая рука" data-empty="Лев. рука" onmouseenter="showEquipTooltip(event, 'shield')" onmouseleave="leaveTooltip()"></button>
             </div>
           </div>
           <div class="inv-column" aria-label="Украшения">
-            <button type="button" class="equip-slot" data-slot="earring1" aria-label="Серьга 1" data-empty="Сер. 1" onmouseenter="showEquipTooltip(event, 'earring1')" onmouseleave="hideTooltip()"></button>
-            <button type="button" class="equip-slot" data-slot="earring2" aria-label="Серьга 2" data-empty="Сер. 2" onmouseenter="showEquipTooltip(event, 'earring2')" onmouseleave="hideTooltip()"></button>
-            <button type="button" class="equip-slot" data-slot="necklace" aria-label="Ожерелье" data-empty="Шея" onmouseenter="showEquipTooltip(event, 'necklace')" onmouseleave="hideTooltip()"></button>
-            <button type="button" class="equip-slot" data-slot="ring1" aria-label="Кольцо 1" data-empty="Кол. 1" onmouseenter="showEquipTooltip(event, 'ring1')" onmouseleave="hideTooltip()"></button>
-            <button type="button" class="equip-slot" data-slot="ring2" aria-label="Кольцо 2" data-empty="Кол. 2" onmouseenter="showEquipTooltip(event, 'ring2')" onmouseleave="hideTooltip()"></button>
+            <button type="button" class="equip-slot" data-slot="earring1" aria-label="Серьга 1" data-empty="Сер. 1" onmouseenter="showEquipTooltip(event, 'earring1')" onmouseleave="leaveTooltip()"></button>
+            <button type="button" class="equip-slot" data-slot="earring2" aria-label="Серьга 2" data-empty="Сер. 2" onmouseenter="showEquipTooltip(event, 'earring2')" onmouseleave="leaveTooltip()"></button>
+            <button type="button" class="equip-slot" data-slot="necklace" aria-label="Ожерелье" data-empty="Шея" onmouseenter="showEquipTooltip(event, 'necklace')" onmouseleave="leaveTooltip()"></button>
+            <button type="button" class="equip-slot" data-slot="ring1" aria-label="Кольцо 1" data-empty="Кол. 1" onmouseenter="showEquipTooltip(event, 'ring1')" onmouseleave="leaveTooltip()"></button>
+            <button type="button" class="equip-slot" data-slot="ring2" aria-label="Кольцо 2" data-empty="Кол. 2" onmouseenter="showEquipTooltip(event, 'ring2')" onmouseleave="leaveTooltip()"></button>
           </div>
         </div>
         <div class="inv-stats">
@@ -1334,6 +1347,10 @@ applyTextFont(getSavedTextFont());
     </div>
 
     <div class="settings-pane" data-spane="game">
+    <div class="settings-section-title">ПОРУЧЕНИЯ</div>
+    <label class="hunt-motion-setting"><input type="checkbox" id="quest-guide-setting" onchange="setQuestGuideEnabled(this.checked)"> Подсказки по поручениям</label>
+    <div class="settings-hint">Показывает цель выбранного поручения и подсвечивает, куда идти.</div>
+    <div class="settings-divider"></div>
     <div class="settings-section-title">ФИЛЬТРЫ</div>
 
     <div class="settings-label">ФИЛЬТР ДОБЫЧИ</div>
@@ -1620,7 +1637,7 @@ applyTextFont(getSavedTextFont());
      v0.36.2: подключается здесь, а не в шапке (должна стоять раньше js/systems/cloud.js). -->
 <script src="js/vendor/supabase-2.118.0.js" defer></script>
 
-<script src="js/app.bundle.js?v=0.50" defer></script>
+<script src="js/app.bundle.js?v=0.51" defer></script>
 
 </body>
 </html>

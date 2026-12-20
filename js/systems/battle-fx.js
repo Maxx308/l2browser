@@ -191,7 +191,7 @@ function bxShowAllyHit(hit, index) {
   const { x, y } = card ? bxCenter(card) : hit.position;
   bxRetrig(card, 'bx-ally-hit');
   bxAdd('bx-ally-impact', x, y, '', '', 450);
-  bxAdd('bx-num mob bx-ally-damage', x + index * 12, y - 10, `-${hit.dmg}`, '', 1200);
+  bxAdd('bx-num mob bx-ally-damage', x + index * 12, y - 10, `-${formatStatNum(hit.dmg)}`, '', 1200);
 }
 // --------------------------------------------------------
 //  v0.30: КАРТИНКИ ЭФФЕКТОВ (img/fx, опись — img/fx/ОПИСЬ.txt)
@@ -696,7 +696,7 @@ function bxImpact(cardEl, look, isFirst, fromEl) {
 
 // Цифра по событию spawnFloatDamage.
 function bxEventNumber(cardEl, ev, isHeroSide) {
-  const t = ev.type, n = ev.dmg;
+  const t = ev.type, n = formatStatNum(ev.dmg);
   if (ev.text) return bxNum(cardEl, ev.text, (t === 'poison' ? 'poison' : t === 'block' ? 'block' : 'magic') + ' label');
   if (ev.sourceAlly && (t === 'heal' || t === 'mana')) {
     const { x, y } = bxCenter(cardEl);
