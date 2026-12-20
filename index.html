@@ -143,6 +143,7 @@ applyTextFont(getSavedTextFont());
 <link rel="stylesheet" href="css/subclass.css?v=0.51">
 <link rel="stylesheet" href="css/vip.css?v=0.51">
 <link rel="stylesheet" href="css/tutorial.css?v=0.51">
+<link rel="stylesheet" href="audio/music.css?v=1">
 </head>
 <body>
 
@@ -1312,6 +1313,7 @@ applyTextFont(getSavedTextFont());
     <div class="settings-tabs">
       <button class="settings-tab active" data-stab="screen" onclick="switchSettingsTab('screen')">Экран</button>
       <button class="settings-tab" data-stab="game" onclick="switchSettingsTab('game')">Игра</button>
+      <button class="settings-tab" data-stab="sound" onclick="switchSettingsTab('sound')">Звук</button>
       <button class="settings-tab" data-stab="chat" onclick="switchSettingsTab('chat')">Чат</button>
       <button class="settings-tab" data-stab="account" onclick="switchSettingsTab('account')">Аккаунт</button>
     </div>
@@ -1417,6 +1419,17 @@ applyTextFont(getSavedTextFont());
     <div class="settings-label" style="margin-top: 12px;">ПОДСКАЗКИ У НОВЫХ ОКОН</div>
     <div class="settings-buttons" id="tutorial-tips-buttons"></div>
     <div class="settings-hint" id="tutorial-tips-hint"></div>
+    </div>
+
+    <div class="settings-pane" data-spane="sound">
+    <div class="settings-section-title">МУЗЫКА</div>
+    <label class="music-toggle"><input type="checkbox" id="music-enabled" checked> Фоновая музыка</label>
+    <label class="settings-label" for="music-volume" style="display:block">ГРОМКОСТЬ МУЗЫКИ</label>
+    <div class="settings-filter-row">
+      <input type="range" id="music-volume" class="settings-slider" min="0" max="100" step="1" value="30" aria-valuetext="30%">
+      <span class="settings-slider-value" id="music-volume-value">30%</span>
+    </div>
+    <div class="settings-hint music-track" id="music-status" role="status">Музыка звучит в городах.</div>
     </div>
 
     <div class="settings-pane" data-spane="chat">
@@ -1638,6 +1651,7 @@ applyTextFont(getSavedTextFont());
 <script src="js/vendor/supabase-2.118.0.js" defer></script>
 
 <script src="js/app.bundle.js?v=0.51" defer></script>
+<script src="audio/music.js?v=1" defer></script>
 
 </body>
 </html>
