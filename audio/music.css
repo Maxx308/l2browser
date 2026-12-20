@@ -1,0 +1,13 @@
+/* Вкладка звука использует стандартные цвета и элементы настроек. */
+.settings-tabs { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+#music-volume { min-width: 0; background: linear-gradient(90deg, var(--gold) 0%, var(--gold) var(--music-level, 30%), #34312c var(--music-level, 30%), #34312c 100%); }
+#music-volume:disabled { opacity: .45; cursor: default; }
+#music-volume-value { min-width: 3.5ch; font-variant-numeric: tabular-nums; }
+#music-volume:focus-visible, #music-enabled:focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 3px; }
+#music-enabled { accent-color: var(--gold); }
+.music-toggle { display: flex; align-items: center; justify-content: center; gap: calc(8 * var(--u)); color: var(--text); margin-bottom: calc(18 * var(--u)); cursor: pointer; }
+.music-track { margin-top: calc(16 * var(--u)); }
+@media (max-width: 430px) {
+  .settings-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .settings-tab { min-width: 0; letter-spacing: 0; }
+}
