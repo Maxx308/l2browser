@@ -219,6 +219,7 @@ function migrateSavePayload(payload) {
 
   // 3) типы
   saveNormalizePlayer(payload.player);
+  bagSyncSavedKillQuests(payload.player);
   normalizeMealSlots(payload.player);
   payload.player.inventory.forEach(syncArmorDefense);
   Object.values(payload.player.equipment).forEach(syncArmorDefense);

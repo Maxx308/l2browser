@@ -64,7 +64,29 @@ for (const [loc, id, keys, thresholds] of [
   run(`state.player.monsterKills.${id}_normal++`);
   assert.equal(run(part+'.when()'),true);
 }
-// Особые сюжетные ограничения и задания не меняются.
-assert.equal(run("QUESTS.bag21.kill.n"),1000);
-assert.equal(run("QUESTS.bag30.kill.n"),6000);
+// Отдельный баланс поручений Заплечника; пороги охоты не меняют его уровни.
+assert.equal(run("BAG_QUESTS.length"),30);
+assert.equal(run("QUESTS.bag21.kill.n"),200);
+assert.equal(run("QUESTS.bag30.kill.n"),1000);
+assert.deepEqual(json("BAG_QUESTS.slice(20).map(q=>q.kill.n)"),[200,300,400,450,500,550,600,700,800,1000]);
+assert.equal(run("BAG_QUESTS.slice(20).reduce((sum,q)=>sum+q.kill.n,0)"),5500);
+assert.deepEqual(json("[QUESTS.bag4.kill.n,QUESTS.bag5.kill.n,QUESTS.bag7.kill.n,QUESTS.bag10.kill.n,QUESTS.bag15.scenes.find(s=>s.id==='trials').kill.n]"),[50,5,15,5,100]);
+assert.deepEqual(json("BAG_QUESTS.map(q=>q.minLevel)"),[2,3,4,5,6,7,9,11,14,17,20,21,22,23,24,25,26,27,29,30,30,30,31,32,33,34,36,37,39,40]);
+assert.deepEqual(json("BAG_QUESTS.slice(20).map(q=>bagKillTargets(q.kill).map(t=>t.n))"),[[],[30],[50,50,50],[50],[75,75],[30],[100,20],[75,75,40],[15,15,15,15,15],[100,10,10]]);
+assert.equal(run("QUESTS.bag30.turnInInside"),true);
+// Новые пороги применяются к сохранениям без выдачи наград и сброса накопленных убийств.
+run("state.player.bag={level:21}; state.player.quests={bag21:{stage:'done',n:1000},bag22:{stage:'work',n:1234,eliteKills:29}}");
+run("bagSyncSavedKillQuests(state.player)");
+assert.deepEqual(json("state.player.quests.bag22"),{stage:'work',n:1234,eliteKills:29});
+run("state.player.quests.bag22.eliteKills++; bagSyncSavedKillQuests(state.player)");
+assert.deepEqual(json("state.player.quests.bag22"),{stage:'ready',n:1234,eliteKills:30});
+assert.deepEqual(json("state.player.quests.bag21"),{stage:'done',n:1000});
+assert.equal(run("state.player.bag.level"),21);
+run("state.player.quests={bag15:{stage:'trials',n:120}}; bagSyncSavedKillQuests(state.player)");
+assert.deepEqual(json("state.player.quests.bag15"),{stage:'fastening'});
+run("state.player.quests={bag30:{stage:'work',n:2000,eliteKills:200,killTargets:{bloodyKnight:12,bloodyLich:9}}}; bagSyncSavedKillQuests(state.player)");
+assert.equal(run("state.player.quests.bag30.stage"),'work');
+run("state.player.quests.bag30.killTargets.bloodyLich++; bagSyncSavedKillQuests(state.player); bagSyncSavedKillQuests(state.player)");
+assert.deepEqual(json("state.player.quests.bag30"),{stage:'ready',n:2000,eliteKills:200,killTargets:{bloodyKnight:12,bloodyLich:10}});
+console.log('Поручения Заплечника: новые пороги и совместимость сохранений — OK');
 console.log('Пороги охоты: карточки, титулы, награды, энциклопедия — OK');

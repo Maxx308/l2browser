@@ -68,6 +68,27 @@ function bagKillProgress(kill, progress) {
   };
 }
 
+// При загрузке старого сейва проверяем новые пороги без сброса счётчиков
+// и без автоматической сдачи (награду герой получает в обычном диалоге).
+function bagSyncSavedKillQuests(player) {
+  for (const q of BAG_QUESTS) {
+    const pr = player.quests?.[q.id];
+    if (!pr || pr.stage === 'done' || pr.stage === 'ready') continue;
+    const scene = q.scenes?.find(s => s.id === pr.stage);
+    const kill = scene?.kill || (pr.stage === 'work' ? q.kill : null);
+    if (!kill || !bagKillComplete(kill, pr)) continue;
+    if (scene) {
+      pr.stage = q.scenes[q.scenes.indexOf(scene) + 1]?.id || 'ready';
+      delete pr.n; // как при обычном переходе на следующий сюжетный шаг
+    } else pr.stage = 'ready';
+  }
+}
+
+function bagKillComplete(kill, progress) {
+  const tally = bagKillProgress(kill, progress);
+  return tally.count >= tally.total && tally.targets.every(target => target.count >= target.n);
+}
+
 function bagKillTargetText(target) {
   return target.label + ': ' + target.count + ' из ' + target.n;
 }
@@ -100,17 +121,16 @@ function bagOnKill(m) {
   const scene = q.scenes?.find(s => s.id === pr?.stage);
   const kill = scene?.kill || (pr?.stage === 'work' ? q.kill : null);
   if (!kill || !bagKillFits(kill, m)) return;
-  pr.n = Math.min(kill.n, (pr.n || 0) + 1);
+  pr.n = Math.max(Number(pr.n) || 0, Math.min(kill.n, (Number(pr.n) || 0) + 1));
   for (const target of bagKillTargets(kill)) {
     if (target.monsters && !target.monsters.includes(m.id)) continue;
     if (target.variants && !target.variants.includes(m.variantId || 'normal')) continue;
     const count = Math.min(target.n, bagKillTargetCount(target, pr) + 1);
     // В раннем задании общий счёт сильных врагов уже лежит в eliteKills.
-    if (target.id) (pr.killTargets ||= {})[target.id] = count;
-    else pr.eliteKills = count;
+    if (target.id) (pr.killTargets ||= {})[target.id] = Math.max(Number(pr.killTargets[target.id]) || 0, count);
+    else pr.eliteKills = Math.max(Number(pr.eliteKills) || 0, count);
   }
-  const progress = bagKillProgress(kill, pr);
-  if (progress.count >= progress.total && progress.targets.every(target => target.count >= target.n)) {
+  if (bagKillComplete(kill, pr)) {
     if (scene) bagAdvanceScene(q, scene);
     else setQuestStage(q.id, 'ready');
     showToast('🎒', scene ? 'Заплечник: «Пора показать застёжку»' : 'Заплечник: «Готово. Поговорим?»');
