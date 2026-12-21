@@ -9,6 +9,21 @@
 //  + Пассивка Дроу «Цепной разум» (chainMind) — шанс снизить КД.
 // ========================================================
 
+function applyChainMind(skillId, notes) {
+  const data = getSkillData('chainMind');
+  if (!data) return;
+  const bonus = typeof subclassChainMindBonus === 'function' ? subclassChainMindBonus() : 0;
+  // После гарантированного сокращения КД остаток усиливает шанс на второй ход.
+  const chance = data.chance + (data.extraChance || 0) + bonus;
+  const roll = Math.random() * 100;
+  if (roll >= chance) return;
+  const cut = roll < chance - 100 ? 2 : 1;
+  const cooldowns = state.battle.skillCooldowns;
+  cooldowns[skillId] = Math.max(0, (cooldowns[skillId] || 0) - cut);
+  notes.push(`🧠 Цепной разум: КД −${cut}`);
+  if (typeof subclassOnChainMind === 'function') subclassOnChainMind();
+}
+
 function getLifeXpMultiplier() {
   return 1 + (getSkillData('forestBlessing')?.lifeXpBonusPercent || 0) / 100;
 }
@@ -281,12 +296,7 @@ function performPlayerAttack() {
       const notes = [`ATB −${data.atbReduction}%`];
 
       // ---- Цепной разум (шанс снизить КД) ----
-      const chainData = getSkillData('chainMind');
-      if (chainData?.chance && Math.random() * 100 < chainData.chance + (typeof subclassChainMindBonus === 'function' ? subclassChainMindBonus() : 0)) {
-        state.battle.skillCooldowns[skill.id] = Math.max(0, (state.battle.skillCooldowns[skill.id] || 0) - 1);
-        notes.push('🧠 Цепной разум: КД −1');
-        if (typeof subclassOnChainMind === 'function') subclassOnChainMind();   // v0.38: Искрение
-      }
+      applyChainMind(skill.id, notes);
       if (typeof subclassAfterDischarge === 'function') notes.push(subclassAfterDischarge(m, dmg));   // v0.38: Искра в клинке, Заряженный клинок
       logCombat(`⚡ ${skill.name}: ${dmg}`, 'log-entry player-magic', notes.filter(Boolean).join(' · '));
     }

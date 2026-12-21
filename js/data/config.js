@@ -218,7 +218,8 @@ const POISON_BASE_DAMAGE = 4;
 const POISON_MAX_LEVEL   = 10;
 
 // ==== НАВЫКИ ====
-const MAX_SKILL_LEVEL = 5;
+const MAX_SKILL_LEVEL = 5; // базовый предел активных навыков
+const MAX_PASSIVE_SKILL_LEVEL = 10;
 
 // ==== ВСЕ РЕСУРСЫ ====
 // Используется в чит-меню (кнопка «+ресурсы»).

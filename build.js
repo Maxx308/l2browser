@@ -90,6 +90,33 @@ function validate(manifest) {
   }
 }
 
+// Защита от регрессии v0.51: все утверждённые пассивки имеют 10 обучаемых рангов.
+function validatePassiveRanks() {
+  const vm = require('vm');
+  const crypto = require('crypto');
+  const baseline = JSON.parse(read(path.join(ROOT, 'tests/passive-ranks-v0.50.json')));
+  const context = vm.createContext({ console, state: { player: {} } });
+  for (const name of ['config', 'skills', 'skills-aoe', 'subclasses', 'jewelrySkills']) {
+    const file = 'js/data/' + name + '.js';
+    vm.runInContext(read(path.join(ROOT, file)), context, { filename: file });
+  }
+  const skills = JSON.parse(vm.runInContext('JSON.stringify(SKILLS)', context));
+  const cap = vm.runInContext('MAX_PASSIVE_SKILL_LEVEL', context);
+  if (cap !== 10) throw new Error('Предел пассивок должен быть 10.');
+  for (const [id, skill] of Object.entries(skills)) {
+    if (skill.type !== 'passive') continue;
+    if (skill.maxLevel !== cap || skill.levels.length !== cap)
+      throw new Error('Пассивка ' + id + ': требуется 10 полных рангов.');
+  }
+  for (const [id, hash] of Object.entries(baseline.ranks)) {
+    const skill = skills[id];
+    if (!skill || skill.type !== 'passive' ||
+        crypto.createHash('sha256').update(JSON.stringify(skill.levels)).digest('hex') !== hash)
+      throw new Error('Пассивка ' + id + ': изменилась утверждённая таблица рангов. Сначала согласовать баланс.');
+  }
+  console.log('пассивки: ' + Object.keys(baseline.ranks).length + ' утверждённых таблиц по 10 рангов — OK');
+}
+
 // ========================================================
 //  v0.36.4: СЖАТИЕ — убрать комментарии, отступы и пустые строки.
 //  По замеру код по сети легчает на ~35% (gzip 518 → 381 КБ): сайт упирается в объём, а не
@@ -283,6 +310,7 @@ function main() {
   const version = getVersion();
   const manifest = loadManifest();
   validate(manifest);
+  validatePassiveRanks();
 
   if (mode === 'check') return check(manifest, version);
 

@@ -1,4 +1,4 @@
-// L2 BROWSER — СБОРКА v0.52.1 (build.js; правки — в js/**, а не сюда). Файлов: 117
+// L2 BROWSER — СБОРКА v0.52.2 (build.js; правки — в js/**, а не сюда). Файлов: 117
 // ==== ФАЙЛ js/data/config.js ====
 const CHEAT_MULTIPLIER = 10;
 const PROFICIENCY_MAX_LEVEL = 100;
@@ -146,6 +146,7 @@ const POISON_DURATION    = 3;
 const POISON_BASE_DAMAGE = 4;
 const POISON_MAX_LEVEL   = 10;
 const MAX_SKILL_LEVEL = 5;
+const MAX_PASSIVE_SKILL_LEVEL = 10;
 const ALL_RESOURCES = [
 'Нить', 'Ткань', 'Клей', 'Ветвь', 'Руда железа', 'Кости',
 'Жабья шкура', 'Шкура волка', 'Мясо', 'Клык',
@@ -1764,7 +1765,7 @@ small: [
 ;
 
 // ==== ФАЙЛ js/data/skills.js ====
-const SKILL_REGEN_FORMAT = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 });
+const SKILL_REGEN_FORMAT = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
 function getScaledBattleRegen(baseRate, maxResource, scaleStart, maxMultiplier) {
 const multiplier = Math.min(maxMultiplier, Math.max(1, maxResource / scaleStart));
 return baseRate * multiplier;
@@ -1788,27 +1789,33 @@ resilience: {
 id: 'resilience', classId: 'warrior', name: 'Стойкость', type: 'passive',
 iconKey: 'skillResilience',
 iconPng: 'img/skills/warrior/resilience.webp',
-maxLevel: 5,
+maxLevel: 10,
 levels: [
 { pDefPercent: 5, maxHpPercent: 5 }, { pDefPercent: 6, maxHpPercent: 6 },
 { pDefPercent: 7, maxHpPercent: 7 }, { pDefPercent: 8, maxHpPercent: 8 },
 { pDefPercent: 9, maxHpPercent: 9 },
+{ pDefPercent: 10, maxHpPercent: 10 }, { pDefPercent: 11, maxHpPercent: 11 },
+{ pDefPercent: 12, maxHpPercent: 12 }, { pDefPercent: 13, maxHpPercent: 13 },
+{ pDefPercent: 14, maxHpPercent: 14 },
 ],
 getDesc: (lvl) => { const d = SKILLS.resilience.levels[lvl-1]; return `Пассивно: <span class="val">+${d.pDefPercent}%</span> физ. защиты и <span class="val">+${d.maxHpPercent}%</span> макс. HP.`; },
-getNextDesc: (lvl) => { if (lvl >= 5) return ''; const n = SKILLS.resilience.levels[lvl]; return `Следующий уровень: +${n.pDefPercent}% защиты, +${n.maxHpPercent}% HP`; }
+getNextDesc: (lvl) => { if (lvl >= SKILLS.resilience.maxLevel) return ''; const n = SKILLS.resilience.levels[lvl]; return `Следующий уровень: +${n.pDefPercent}% защиты, +${n.maxHpPercent}% HP`; }
 },
 weaponMasterW: {
 id: 'weaponMasterW', classId: 'warrior', name: 'Мастер оружия', type: 'passive',
 iconKey: 'skillWeaponMasterW',
 iconPng: 'img/skills/warrior/weaponMasterW.webp',
-maxLevel: 5,
+maxLevel: 10,
 levels: [
 { pAtkPercent: 5, pAtkFlat: 1 }, { pAtkPercent: 6, pAtkFlat: 2 },
 { pAtkPercent: 7, pAtkFlat: 3 }, { pAtkPercent: 8, pAtkFlat: 4 },
 { pAtkPercent: 9, pAtkFlat: 5 },
+{ pAtkPercent: 10, pAtkFlat: 6 }, { pAtkPercent: 11, pAtkFlat: 7 },
+{ pAtkPercent: 12, pAtkFlat: 8 }, { pAtkPercent: 13, pAtkFlat: 9 },
+{ pAtkPercent: 14, pAtkFlat: 10 },
 ],
 getDesc: (lvl) => { const d = SKILLS.weaponMasterW.levels[lvl-1]; return `Пассивно: <span class="val">+${d.pAtkPercent}%</span> всего физического урона и <span class="val">+${d.pAtkFlat}</span> плоского урона.`; },
-getNextDesc: (lvl) => { if (lvl >= 5) return ''; const n = SKILLS.weaponMasterW.levels[lvl]; return `Следующий уровень: +${n.pAtkPercent}% и +${n.pAtkFlat}`; }
+getNextDesc: (lvl) => { if (lvl >= SKILLS.weaponMasterW.maxLevel) return ''; const n = SKILLS.weaponMasterW.levels[lvl]; return `Следующий уровень: +${n.pAtkPercent}% и +${n.pAtkFlat}`; }
 },
 fireball: {
 id: 'fireball', classId: 'mage', name: 'Огненный шар', type: 'active',
@@ -1830,10 +1837,13 @@ manaRegen: {
 id: 'manaRegen', classId: 'mage', name: 'Регенерация маны', type: 'passive',
 iconKey: 'skillManaRegen',
 iconPng: 'img/skills/mage/manaRegen.webp',
-maxLevel: 5,
+maxLevel: 10,
 levels: [
 { mpRegenInBattle: 0.5 }, { mpRegenInBattle: 0.6 }, { mpRegenInBattle: 0.7 },
 { mpRegenInBattle: 0.8 }, { mpRegenInBattle: 1.0 },
+{ mpRegenInBattle: 1.13 }, { mpRegenInBattle: 1.25 },
+{ mpRegenInBattle: 1.38 }, { mpRegenInBattle: 1.5 },
+{ mpRegenInBattle: 1.63 },
 ],
 getRegen: (lvl, maxMp) => getScaledBattleRegen(getSkillRankData(SKILLS.manaRegen, lvl).mpRegenInBattle, maxMp, 850, 2.5),
 getDesc: (lvl) => {
@@ -1851,25 +1861,31 @@ weaponMasterM: {
 id: 'weaponMasterM', classId: 'mage', name: 'Мастер оружия', type: 'passive',
 iconKey: 'skillWeaponMasterM',
 iconPng: 'img/skills/mage/weaponMasterM.webp',
-maxLevel: 5,
+maxLevel: 10,
 levels: [
 { mAtkPercent: 1, mAtkFlat: 3 }, { mAtkPercent: 2, mAtkFlat: 4 }, { mAtkPercent: 3, mAtkFlat: 5 },
 { mAtkPercent: 4, mAtkFlat: 6 }, { mAtkPercent: 5, mAtkFlat: 8 },
+{ mAtkPercent: 6, mAtkFlat: 9 }, { mAtkPercent: 7, mAtkFlat: 11 },
+{ mAtkPercent: 8, mAtkFlat: 12 }, { mAtkPercent: 9, mAtkFlat: 13 },
+{ mAtkPercent: 10, mAtkFlat: 14 },
 ],
 getDesc: (lvl) => { const d = SKILLS.weaponMasterM.levels[lvl-1]; return `Пассивно: <span class="val">+${d.mAtkPercent}%</span> магической атаки и <span class="val">+${d.mAtkFlat}</span> сверху.`; },
-getNextDesc: (lvl) => { if (lvl >= 5) return ''; const n = SKILLS.weaponMasterM.levels[lvl]; return `Следующий уровень: +${n.mAtkPercent}% и +${n.mAtkFlat} маг. атаки`; }
+getNextDesc: (lvl) => { if (lvl >= SKILLS.weaponMasterM.maxLevel) return ''; const n = SKILLS.weaponMasterM.levels[lvl]; return `Следующий уровень: +${n.mAtkPercent}% и +${n.mAtkFlat} маг. атаки`; }
 },
 forestBlessing: {
 id: 'forestBlessing', raceId: 'elf', name: 'Благословение Леса', type: 'passive',
 iconKey: 'skillForestBlessing',
 iconPng: 'img/skills/elf/forest_blessing.webp',
-maxLevel: 5,
+maxLevel: 10,
 levels: [
 { lifeXpBonusPercent: 20 }, { lifeXpBonusPercent: 40 }, { lifeXpBonusPercent: 60 },
 { lifeXpBonusPercent: 80 }, { lifeXpBonusPercent: 100 },
+{ lifeXpBonusPercent: 120 }, { lifeXpBonusPercent: 140 },
+{ lifeXpBonusPercent: 160 }, { lifeXpBonusPercent: 180 },
+{ lifeXpBonusPercent: 200 },
 ],
 getDesc: (lvl) => { const d = SKILLS.forestBlessing.levels[lvl-1]; return `Пассивно: <span class="val">+${d.lifeXpBonusPercent}%</span> к опыту магии Жизни (лечение, Терновый вихрь, Похищение жизни).`; },
-getNextDesc: (lvl) => { if (lvl >= 5) return ''; const n = SKILLS.forestBlessing.levels[lvl]; return `Следующий уровень: +${n.lifeXpBonusPercent}% опыта Жизни`; }
+getNextDesc: (lvl) => { if (lvl >= SKILLS.forestBlessing.maxLevel) return ''; const n = SKILLS.forestBlessing.levels[lvl]; return `Следующий уровень: +${n.lifeXpBonusPercent}% опыта Жизни`; }
 },
 heal: {
 id: 'heal', classId: 'mage', raceId: 'elf', name: 'Исцеление', type: 'active',
@@ -1889,13 +1905,16 @@ fastPrayer: {
 id: 'fastPrayer', classId: 'mage', raceId: 'elf', name: 'Быстрая молитва', type: 'passive',
 iconKey: 'skillFastPrayer',
 iconPng: 'img/skills/elf/fast_prayer.webp',
-maxLevel: 5,
+maxLevel: 10,
 levels: [
 { atbPercent: 2 }, { atbPercent: 4 }, { atbPercent: 6 },
 { atbPercent: 8 }, { atbPercent: 10 },
+{ atbPercent: 12 }, { atbPercent: 14 },
+{ atbPercent: 16 }, { atbPercent: 18 },
+{ atbPercent: 20 },
 ],
 getDesc: (lvl) => { const d = SKILLS.fastPrayer.levels[lvl-1]; return `Пассивно: <span class="val">+${d.atbPercent}%</span> к скорости ATB.`; },
-getNextDesc: (lvl) => { if (lvl >= 5) return ''; const n = SKILLS.fastPrayer.levels[lvl]; return `Следующий уровень: +${n.atbPercent}% скорости ATB`; }
+getNextDesc: (lvl) => { if (lvl >= SKILLS.fastPrayer.maxLevel) return ''; const n = SKILLS.fastPrayer.levels[lvl]; return `Следующий уровень: +${n.atbPercent}% скорости ATB`; }
 },
 natureHeal: {
 id: 'natureHeal', classId: 'warrior', raceId: 'elf', name: 'Дыхание природы', type: 'active',
@@ -1915,13 +1934,16 @@ grace: {
 id: 'grace', classId: 'warrior', raceId: 'elf', name: 'Грация', type: 'passive',
 iconKey: 'skillGrace',
 iconPng: 'img/skills/elf/grace.webp',
-maxLevel: 5,
+maxLevel: 10,
 levels: [
 { evasionBonus: 1 }, { evasionBonus: 2 }, { evasionBonus: 3 },
 { evasionBonus: 4 }, { evasionBonus: 5 },
+{ evasionBonus: 6 }, { evasionBonus: 7 },
+{ evasionBonus: 8 }, { evasionBonus: 9 },
+{ evasionBonus: 10 },
 ],
 getDesc: (lvl) => { const d = SKILLS.grace.levels[lvl-1]; return `Пассивно: <span class="val">+${d.evasionBonus}%</span> к увороту.`; },
-getNextDesc: (lvl) => { if (lvl >= 5) return ''; const n = SKILLS.grace.levels[lvl]; return `Следующий уровень: +${n.evasionBonus}% уворота`; }
+getNextDesc: (lvl) => { if (lvl >= SKILLS.grace.maxLevel) return ''; const n = SKILLS.grace.levels[lvl]; return `Следующий уровень: +${n.evasionBonus}% уворота`; }
 },
 discharge: {
 id: 'discharge', raceId: 'drow', name: 'Разряд', type: 'active',
@@ -1940,34 +1962,45 @@ getNextDesc: (lvl) => { if (lvl >= 5) return ''; const n = SKILLS.discharge.leve
 },
 stormLegacy: {
 id: 'stormLegacy', raceId: 'drow', name: 'Наследие Грозы', type: 'passive',
-iconKey: 'skillStormLegacy', maxLevel: 5,
+iconKey: 'skillStormLegacy', maxLevel: 10,
 iconPng: 'img/skills/drow/storm_legacy.webp',
 levels: [
 { frequency: 5 }, { frequency: 4 }, { frequency: 3 },
 { frequency: 2 }, { frequency: 1 },
+{ frequency: 1, bonusDamage: 1 }, { frequency: 1, bonusDamage: 2 },
+{ frequency: 1, bonusDamage: 3 }, { frequency: 1, bonusDamage: 4 },
+{ frequency: 1, bonusDamage: 5 },
 ],
-getDesc: (lvl) => { const d = SKILLS.stormLegacy.levels[lvl-1]; return `Пассивно: каждый <span class="val">${d.frequency}-й</span> удар монстра по вам вызывает ответный удар Молнией (урон = 5 + ур. Молнии). У мага ответка ещё и лечит <span class="val">3%</span> макс. HP и заряжает следующий Разряд — он гарантированно парализует.`; },
-getNextDesc: (lvl) => { if (lvl >= 5) return ''; const n = SKILLS.stormLegacy.levels[lvl]; return `Следующий уровень: каждый ${n.frequency}-й удар`; }
+getDesc: (lvl) => { const d = SKILLS.stormLegacy.levels[lvl-1]; return `Пассивно: каждый <span class="val">${d.frequency}-й</span> удар монстра по вам вызывает ответный удар Молнией (урон = ${5 + (d.bonusDamage || 0)} + ур. Молнии). У мага ответка ещё и лечит <span class="val">3%</span> макс. HP и заряжает следующий Разряд — он гарантированно парализует.`; },
+getNextDesc: (lvl) => { if (lvl >= SKILLS.stormLegacy.maxLevel) return ''; const n = SKILLS.stormLegacy.levels[lvl]; return n.bonusDamage ? `Следующий уровень: +${n.bonusDamage} к урону ответной молнии` : `Следующий уровень: каждый ${n.frequency}-й удар`; }
 },
 lightningSpeed: {
 id: 'lightningSpeed', classId: 'warrior', raceId: 'drow', name: 'Скорость молнии', type: 'passive',
-iconKey: 'skillLightningSpeed', maxLevel: 5,
+iconKey: 'skillLightningSpeed', maxLevel: 10,
 iconPng: 'img/skills/drow/lightning_speed.webp',
-levels: [ { value: 10 }, { value: 20 }, { value: 30 }, { value: 40 }, { value: 50 } ],
+levels: [
+{ value: 10 }, { value: 20 }, { value: 30 }, { value: 40 }, { value: 50 },
+{ value: 60 }, { value: 70 },
+{ value: 80 }, { value: 90 },
+{ value: 100 },
+],
 cooldown: 2,
 getDesc: (lvl) => { const d = SKILLS.lightningSpeed.levels[lvl-1]; return `Пассивно: при увороте шкала ATB мгновенно заполняется на <span class="val">+${d.value}%</span>. Если шкала переполнится — вы ходите сразу, а лишнее остаётся на следующий ход. Следующий Разряд гарантированно <b>парализует</b> цель. Перезарядка: <span class="val">2</span> хода.`; },
-getNextDesc: (lvl) => { if (lvl >= 5) return ''; const n = SKILLS.lightningSpeed.levels[lvl]; return `Следующий уровень: +${n.value}% ATB`; }
+getNextDesc: (lvl) => { if (lvl >= SKILLS.lightningSpeed.maxLevel) return ''; const n = SKILLS.lightningSpeed.levels[lvl]; return `Следующий уровень: +${n.value}% ATB`; }
 },
 chainMind: {
 id: 'chainMind', classId: 'mage', raceId: 'drow', name: 'Цепной разум', type: 'passive',
-iconKey: 'skillChainMind', maxLevel: 5,
+iconKey: 'skillChainMind', maxLevel: 10,
 iconPng: 'img/skills/drow/chain_mind.webp',
 levels: [
 { chance: 20 }, { chance: 30 }, { chance: 40 },
 { chance: 50 }, { chance: 60 },
+{ chance: 70 }, { chance: 80 },
+{ chance: 90 }, { chance: 100 },
+{ chance: 100, extraChance: 10 },
 ],
-getDesc: (lvl) => { const d = SKILLS.chainMind.levels[lvl-1]; return `Пассивно: <span class="val">${d.chance}%</span> шанс уменьшить КД активного скилла на 1 ход при атаке.`; },
-getNextDesc: (lvl) => { if (lvl >= 5) return ''; const n = SKILLS.chainMind.levels[lvl]; return `Следующий уровень: ${n.chance}% шанс`; }
+getDesc: (lvl) => { const d = SKILLS.chainMind.levels[lvl-1]; return `Пассивно: <span class="val">${d.chance}%</span> шанс уменьшить КД Разряда или Цепной молнии на 1 ход.${d.extraChance ? ` С шансом <span class="val">${d.extraChance}%</span> снимает ещё 1 ход.` : ''}`; },
+getNextDesc: (lvl) => { if (lvl >= SKILLS.chainMind.maxLevel) return ''; const n = SKILLS.chainMind.levels[lvl]; return `Следующий уровень: ${n.chance}% шанс${n.extraChance ? `, ${n.extraChance}% на ещё 1 ход` : ''}`; }
 },
 orcRage: {
 id: 'orcRage', classId: 'warrior', raceId: 'orc',
@@ -2005,10 +2038,13 @@ orcBlood: {
 id: 'orcBlood', raceId: 'orc', name: 'Кровь орка', type: 'passive',
 iconKey: 'skillOrcBlood',
 iconPng: 'img/skills/orc/orcBlood.webp',
-maxLevel: 5,
+maxLevel: 10,
 levels: [
 { hpRegenInBattle: 0.3 }, { hpRegenInBattle: 0.45 }, { hpRegenInBattle: 0.6 },
 { hpRegenInBattle: 0.8 }, { hpRegenInBattle: 1.0 },
+{ hpRegenInBattle: 1.18 }, { hpRegenInBattle: 1.35 },
+{ hpRegenInBattle: 1.52 }, { hpRegenInBattle: 1.7 },
+{ hpRegenInBattle: 1.88 },
 ],
 getRegen: (lvl, maxHp) => getScaledBattleRegen(getSkillRankData(SKILLS.orcBlood, lvl).hpRegenInBattle, maxHp, 500, 4),
 getDesc: (lvl) => {
@@ -2026,26 +2062,32 @@ ironSkin: {
 id: 'ironSkin', classId: 'warrior', raceId: 'orc', name: 'Железная шкура', type: 'passive',
 iconKey: 'skillIronSkin',
 iconPng: 'img/skills/orc/ironSkin.webp',
-maxLevel: 5,
+maxLevel: 10,
 levels: [
 { flatDamageReduce: 1 }, { flatDamageReduce: 1.5 }, { flatDamageReduce: 2 },
 { flatDamageReduce: 2.5 }, { flatDamageReduce: 3 },
+{ flatDamageReduce: 3.5 }, { flatDamageReduce: 4 },
+{ flatDamageReduce: 4.5 }, { flatDamageReduce: 5 },
+{ flatDamageReduce: 5.5 },
 ],
 getDesc: (lvl) => { const d = SKILLS.ironSkin.levels[lvl-1]; return `Пассивно: поглощение урона <span class="val">+${d.flatDamageReduce}</span> (округляется вверх в бою).`; },
-getNextDesc: (lvl) => { if (lvl >= 5) return ''; const n = SKILLS.ironSkin.levels[lvl]; return `Следующий уровень: +${n.flatDamageReduce} поглощения`; }
+getNextDesc: (lvl) => { if (lvl >= SKILLS.ironSkin.maxLevel) return ''; const n = SKILLS.ironSkin.levels[lvl]; return `Следующий уровень: +${n.flatDamageReduce} поглощения`; }
 },
 shamanWisdom: {
 id: 'shamanWisdom', classId: 'mage', raceId: 'orc', name: 'Шаманская мудрость', type: 'passive',
 iconKey: 'skillShamanWisdom',
 iconPng: 'img/skills/orc/shamanWisdom.webp',
-maxLevel: 5,
+maxLevel: 10,
 levels: [
 { maxMpPercent: 3, mAtkFlat: 2 }, { maxMpPercent: 6, mAtkFlat: 4 },
 { maxMpPercent: 9, mAtkFlat: 6 }, { maxMpPercent: 12, mAtkFlat: 8 },
 { maxMpPercent: 15, mAtkFlat: 10 },
+{ maxMpPercent: 18, mAtkFlat: 12 }, { maxMpPercent: 21, mAtkFlat: 14 },
+{ maxMpPercent: 24, mAtkFlat: 16 }, { maxMpPercent: 27, mAtkFlat: 18 },
+{ maxMpPercent: 30, mAtkFlat: 20 },
 ],
 getDesc: (lvl) => { const d = SKILLS.shamanWisdom.levels[lvl-1]; return `Пассивно: <span class="val">+${d.maxMpPercent}%</span> к максимуму маны и <span class="val">+${d.mAtkFlat}</span> маг. атаки.`; },
-getNextDesc: (lvl) => { if (lvl >= 5) return ''; const n = SKILLS.shamanWisdom.levels[lvl]; return `Следующий уровень: +${n.maxMpPercent}% макс. MP, +${n.mAtkFlat} маг. атаки`; }
+getNextDesc: (lvl) => { if (lvl >= SKILLS.shamanWisdom.maxLevel) return ''; const n = SKILLS.shamanWisdom.levels[lvl]; return `Следующий уровень: +${n.maxMpPercent}% макс. MP, +${n.mAtkFlat} маг. атаки`; }
 },
 dwarfGreed: {
 id: 'dwarfGreed', classId: 'warrior', raceId: 'dwarf',
@@ -2097,62 +2139,77 @@ return `Следующий уровень: ×${n.multiplier.toFixed(2)}, мет�
 },
 stoneSkin: {
 id: 'stoneSkin', raceId: 'dwarf', name: 'Каменная кожа', type: 'passive',
-iconKey: 'skillStoneSkin', maxLevel: 5,
+iconKey: 'skillStoneSkin', maxLevel: 10,
 iconPng: 'img/skills/dwarf/stoneSkin.webp',
 levels: [
 { flatDamageReduce: 1 }, { flatDamageReduce: 1.5 }, { flatDamageReduce: 2 },
 { flatDamageReduce: 2.5 }, { flatDamageReduce: 3 },
+{ flatDamageReduce: 3.5 }, { flatDamageReduce: 4 },
+{ flatDamageReduce: 4.5 }, { flatDamageReduce: 5 },
+{ flatDamageReduce: 5.5 },
 ],
 getDesc: (lvl) => { const d = SKILLS.stoneSkin.levels[lvl-1]; return `Пассивно: поглощение урона <span class="val">+${d.flatDamageReduce}</span> (округляется вверх в бою).`; },
-getNextDesc: (lvl) => { if (lvl >= 5) return ''; const n = SKILLS.stoneSkin.levels[lvl]; return `Следующий уровень: +${n.flatDamageReduce} поглощения`; }
+getNextDesc: (lvl) => { if (lvl >= SKILLS.stoneSkin.maxLevel) return ''; const n = SKILLS.stoneSkin.levels[lvl]; return `Следующий уровень: +${n.flatDamageReduce} поглощения`; }
 },
 dwarfFortitude: {
 id: 'dwarfFortitude', classId: 'warrior', raceId: 'dwarf', name: 'Крепкая стойка', type: 'passive',
-iconKey: 'skillDwarfFortitude', maxLevel: 5,
+iconKey: 'skillDwarfFortitude', maxLevel: 10,
 iconPng: 'img/skills/dwarf/dwarfFortitude.webp',
 levels: [
 { pDefPercent: 5, maxHpPercent: 5 }, { pDefPercent: 6, maxHpPercent: 6 },
 { pDefPercent: 7, maxHpPercent: 7 }, { pDefPercent: 8, maxHpPercent: 8 },
 { pDefPercent: 9, maxHpPercent: 9 },
+{ pDefPercent: 10, maxHpPercent: 10 }, { pDefPercent: 11, maxHpPercent: 11 },
+{ pDefPercent: 12, maxHpPercent: 12 }, { pDefPercent: 13, maxHpPercent: 13 },
+{ pDefPercent: 14, maxHpPercent: 14 },
 ],
 getDesc: (lvl) => { const d = SKILLS.dwarfFortitude.levels[lvl-1]; return `Пассивно: <span class="val">+${d.pDefPercent}%</span> физ. и маг. защиты и <span class="val">+${d.maxHpPercent}%</span> макс. HP.`; },
-getNextDesc: (lvl) => { if (lvl >= 5) return ''; const n = SKILLS.dwarfFortitude.levels[lvl]; return `Следующий уровень: +${n.pDefPercent}% физ. и маг. защиты, +${n.maxHpPercent}% HP`; }
+getNextDesc: (lvl) => { if (lvl >= SKILLS.dwarfFortitude.maxLevel) return ''; const n = SKILLS.dwarfFortitude.levels[lvl]; return `Следующий уровень: +${n.pDefPercent}% физ. и маг. защиты, +${n.maxHpPercent}% HP`; }
 },
 runeKnowledge: {
 id: 'runeKnowledge', classId: 'mage', raceId: 'dwarf', name: 'Рунное знание', type: 'passive',
-iconKey: 'skillRuneKnowledge', maxLevel: 5,
+iconKey: 'skillRuneKnowledge', maxLevel: 10,
 iconPng: 'img/skills/dwarf/runeKnowledge.webp',
 levels: [
 { maxMpPercent: 3, mAtkFlat: 2 }, { maxMpPercent: 6, mAtkFlat: 4 },
 { maxMpPercent: 9, mAtkFlat: 6 }, { maxMpPercent: 12, mAtkFlat: 8 },
 { maxMpPercent: 15, mAtkFlat: 10 },
+{ maxMpPercent: 18, mAtkFlat: 12 }, { maxMpPercent: 21, mAtkFlat: 14 },
+{ maxMpPercent: 24, mAtkFlat: 16 }, { maxMpPercent: 27, mAtkFlat: 18 },
+{ maxMpPercent: 30, mAtkFlat: 20 },
 ],
 getDesc: (lvl) => { const d = SKILLS.runeKnowledge.levels[lvl-1]; return `Пассивно: <span class="val">+${d.maxMpPercent}%</span> к максимуму маны и <span class="val">+${d.mAtkFlat}</span> маг. атаки.`; },
-getNextDesc: (lvl) => { if (lvl >= 5) return ''; const n = SKILLS.runeKnowledge.levels[lvl]; return `Следующий уровень: +${n.maxMpPercent}% макс. MP, +${n.mAtkFlat} маг. атаки`; }
+getNextDesc: (lvl) => { if (lvl >= SKILLS.runeKnowledge.maxLevel) return ''; const n = SKILLS.runeKnowledge.levels[lvl]; return `Следующий уровень: +${n.maxMpPercent}% макс. MP, +${n.mAtkFlat} маг. атаки`; }
 },
 experience: {
 id: 'experience', raceId: 'human', name: 'Опыт', type: 'passive',
 iconKey: 'skillExperience',
 iconPng: 'img/skills/human/experience.webp',
-maxLevel: 5,
+maxLevel: 10,
 levels: [
 { xpBonusPercent: 2 }, { xpBonusPercent: 4 }, { xpBonusPercent: 6 },
 { xpBonusPercent: 8 }, { xpBonusPercent: 10 },
+{ xpBonusPercent: 12 }, { xpBonusPercent: 14 },
+{ xpBonusPercent: 16 }, { xpBonusPercent: 18 },
+{ xpBonusPercent: 20 },
 ],
 getDesc: (lvl) => { const d = SKILLS.experience.levels[lvl-1]; return `Пассивно: <span class="val">+${d.xpBonusPercent}%</span> к получаемому опыту и <span class="val">+${d.xpBonusPercent}%</span> к шансу бонусного опыта владения (оружие и стихии).`; },
-getNextDesc: (lvl) => { if (lvl >= 5) return ''; const n = SKILLS.experience.levels[lvl]; return `Следующий уровень: +${n.xpBonusPercent}% опыта и шанса опыта владения`; }
+getNextDesc: (lvl) => { if (lvl >= SKILLS.experience.maxLevel) return ''; const n = SKILLS.experience.levels[lvl]; return `Следующий уровень: +${n.xpBonusPercent}% опыта и шанса опыта владения`; }
 },
 rest: {
 id: 'rest', classId: 'warrior', raceId: 'human', name: 'Привал', type: 'passive',
 iconKey: 'skillRest',
 iconPng: 'img/skills/human/rest.webp',
-maxLevel: 5,
+maxLevel: 10,
 levels: [
 { hpRegenOutBonus: 0.5 }, { hpRegenOutBonus: 1.0 }, { hpRegenOutBonus: 1.5 },
 { hpRegenOutBonus: 2.0 }, { hpRegenOutBonus: 2.5 },
+{ hpRegenOutBonus: 3 }, { hpRegenOutBonus: 3.5 },
+{ hpRegenOutBonus: 4 }, { hpRegenOutBonus: 4.5 },
+{ hpRegenOutBonus: 5 },
 ],
 getDesc: (lvl) => { const d = SKILLS.rest.levels[lvl-1]; return `Пассивно: <span class="val">+${d.hpRegenOutBonus}</span> HP/сек вне боя.`; },
-getNextDesc: (lvl) => { if (lvl >= 5) return ''; const n = SKILLS.rest.levels[lvl]; return `Следующий уровень: +${n.hpRegenOutBonus} HP/сек`; }
+getNextDesc: (lvl) => { if (lvl >= SKILLS.rest.maxLevel) return ''; const n = SKILLS.rest.levels[lvl]; return `Следующий уровень: +${n.hpRegenOutBonus} HP/сек`; }
 },
 doubleStrike: {
 id: 'doubleStrike', classId: 'warrior', raceId: 'human',
@@ -2173,13 +2230,16 @@ meditation: {
 id: 'meditation', classId: 'mage', raceId: 'human', name: 'Медитация', type: 'passive',
 iconKey: 'skillMeditation',
 iconPng: 'img/skills/mage/meditation.webp',
-maxLevel: 5,
+maxLevel: 10,
 levels: [
 { mpRegenOutBonus: 0.5 }, { mpRegenOutBonus: 1.0 }, { mpRegenOutBonus: 1.5 },
 { mpRegenOutBonus: 2.0 }, { mpRegenOutBonus: 2.5 },
+{ mpRegenOutBonus: 3 }, { mpRegenOutBonus: 3.5 },
+{ mpRegenOutBonus: 4 }, { mpRegenOutBonus: 4.5 },
+{ mpRegenOutBonus: 5 },
 ],
 getDesc: (lvl) => { const d = SKILLS.meditation.levels[lvl-1]; return `Пассивно: <span class="val">+${d.mpRegenOutBonus}</span> MP/сек вне боя.`; },
-getNextDesc: (lvl) => { if (lvl >= 5) return ''; const n = SKILLS.meditation.levels[lvl]; return `Следующий уровень: +${n.mpRegenOutBonus} MP/сек`; }
+getNextDesc: (lvl) => { if (lvl >= SKILLS.meditation.maxLevel) return ''; const n = SKILLS.meditation.levels[lvl]; return `Следующий уровень: +${n.mpRegenOutBonus} MP/сек`; }
 },
 iceArrow: {
 id: 'iceArrow', classId: 'mage', raceId: 'human',
@@ -2769,7 +2829,7 @@ function scV(v) { return `<span class="val">${v}</span>`; }
 function scNext(skill, lvl, fmt) {
 if (lvl >= skill.maxLevel) return '';
 const n = skill.levels[lvl];
-return `Следующий уровень: ${fmt(n)}${lvl + 1 > 5 ? ' (ступень подкласса)' : ''}`;
+return `Следующий уровень: ${fmt(n)}${skill.type === 'active' && lvl + 1 > 5 ? ' (ступень подкласса)' : ''}`;
 }
 const WALLGUARD_SHIELD_DEF_MULT = 3;
 SUBCLASSES.human_wallguard.mods = {
@@ -2836,10 +2896,13 @@ getNextDesc: (lvl) => scNext(SKILLS.wgShieldRetort, lvl, n => `×${n.power.toFix
 wgShieldMastery: {
 id: 'wgShieldMastery', subclassId: 'human_wallguard', name: 'Мастер щита', type: 'passive',
 iconPng: 'img/skills/subclass/wgShieldMastery.webp',
-maxLevel: 5,
+maxLevel: 10,
 levels: [
 { block: 3, shieldPct: 20 }, { block: 4, shieldPct: 25 }, { block: 5, shieldPct: 30 },
 { block: 6, shieldPct: 35 }, { block: 7, shieldPct: 40 },
+{ block: 8, shieldPct: 45 }, { block: 9, shieldPct: 50 },
+{ block: 10, shieldPct: 55 }, { block: 11, shieldPct: 60 },
+{ block: 12, shieldPct: 65 },
 ],
 getDesc: (lvl) => { const d = SKILLS.wgShieldMastery.levels[lvl-1]; return `Пассивно, только со щитом: ${scV('+' + d.block + '%')} блока, защита и поглощение щита ${scV('+' + d.shieldPct + '%')}.`; },
 getNextDesc: (lvl) => scNext(SKILLS.wgShieldMastery, lvl, n => `+${n.block}% блока, щит +${n.shieldPct}%`),
@@ -2847,8 +2910,13 @@ getNextDesc: (lvl) => scNext(SKILLS.wgShieldMastery, lvl, n => `+${n.block}% б�
 wgLastStand: {
 id: 'wgLastStand', subclassId: 'human_wallguard', name: 'Последний рубеж', type: 'passive',
 iconPng: 'img/skills/subclass/wgLastStand.webp',
-maxLevel: 5, turns: 2,
-levels: [ { cut: 30 }, { cut: 35 }, { cut: 40 }, { cut: 45 }, { cut: 50 } ],
+maxLevel: 10, turns: 2,
+levels: [
+{ cut: 30 }, { cut: 35 }, { cut: 40 }, { cut: 45 }, { cut: 50 },
+{ cut: 55 }, { cut: 60 },
+{ cut: 65 }, { cut: 70 },
+{ cut: 75 },
+],
 getDesc: (lvl) => { const s = SKILLS.wgLastStand; const d = s.levels[lvl-1]; return `Пассивно, раз за бой: смертельный удар оставляет ${scV('1 HP')}, и ${s.turns} хода входящий урон ${scV('−' + d.cut + '%')}.`; },
 getNextDesc: (lvl) => scNext(SKILLS.wgLastStand, lvl, n => `−${n.cut}% урона`),
 },
@@ -2950,16 +3018,26 @@ getNextDesc: (lvl) => scNext(SKILLS.jgMark, lvl, n => `+${n.bonus}% урона �
 jgEye: {
 id: 'jgEye', subclassId: 'human_huntsman', name: 'Глаз егеря', type: 'passive',
 iconPng: 'img/skills/subclass/jgEye.webp',
-maxLevel: 5,
-levels: [ { crit: 3, critDmg: 10 }, { crit: 4, critDmg: 15 }, { crit: 5, critDmg: 20 }, { crit: 6, critDmg: 25 }, { crit: 8, critDmg: 30 } ],
+maxLevel: 10,
+levels: [
+{ crit: 3, critDmg: 10 }, { crit: 4, critDmg: 15 }, { crit: 5, critDmg: 20 }, { crit: 6, critDmg: 25 }, { crit: 8, critDmg: 30 },
+{ crit: 9, critDmg: 35 }, { crit: 11, critDmg: 40 },
+{ crit: 12, critDmg: 45 }, { crit: 13, critDmg: 50 },
+{ crit: 14, critDmg: 55 },
+],
 getDesc: (lvl) => { const d = SKILLS.jgEye.levels[lvl-1]; return `Пассивно, с луком, арбалетом или кинжалом: ${scV('+' + d.crit + '%')} шанса крита и ${scV('+' + d.critDmg + '%')} к урону крита.`; },
 getNextDesc: (lvl) => scNext(SKILLS.jgEye, lvl, n => `+${n.crit}% крита, +${n.critDmg}% урона крита`),
 },
 jgSilver: {
 id: 'jgSilver', subclassId: 'human_huntsman', name: 'Серебряный наконечник', type: 'passive',
 iconPng: 'img/skills/subclass/jgSilver.webp',
-maxLevel: 5,
-levels: [ { undead: 10 }, { undead: 12 }, { undead: 15 }, { undead: 17 }, { undead: 20 } ],
+maxLevel: 10,
+levels: [
+{ undead: 10 }, { undead: 12 }, { undead: 15 }, { undead: 17 }, { undead: 20 },
+{ undead: 23 }, { undead: 25 },
+{ undead: 28 }, { undead: 30 },
+{ undead: 33 },
+],
 getDesc: (lvl) => { const d = SKILLS.jgSilver.levels[lvl-1]; return `Пассивно: ${scV('+' + d.undead + '%')} урона по нежити (твари с тегом «Мёртвый»), крит по нежити — ещё заряд Азарта.`; },
 getNextDesc: (lvl) => scNext(SKILLS.jgSilver, lvl, n => `+${n.undead}% по нежити`),
 },
@@ -2982,16 +3060,26 @@ getNextDesc: (lvl) => scNext(SKILLS.tpRadiance, lvl, n => `${n.base}% маг. а
 tpVow: {
 id: 'tpVow', subclassId: 'human_templar', name: 'Обет против тьмы', type: 'passive',
 iconPng: 'img/skills/subclass/tpVow.webp',
-maxLevel: 5,
-levels: [ { pct: 10 }, { pct: 12 }, { pct: 15 }, { pct: 17 }, { pct: 20 } ],
+maxLevel: 10,
+levels: [
+{ pct: 10 }, { pct: 12 }, { pct: 15 }, { pct: 17 }, { pct: 20 },
+{ pct: 23 }, { pct: 25 },
+{ pct: 28 }, { pct: 30 },
+{ pct: 33 },
+],
 getDesc: (lvl) => { const d = SKILLS.tpVow.levels[lvl-1]; return `Пассивно: нежить бьёт вас на ${scV(d.pct + '%')} слабее, а вы её — на ${scV(d.pct + '%')} сильнее.`; },
 getNextDesc: (lvl) => scNext(SKILLS.tpVow, lvl, n => `${n.pct}%`),
 },
 tpBalance: {
 id: 'tpBalance', subclassId: 'human_templar', name: 'Равновесие', type: 'passive',
 iconPng: 'img/skills/subclass/tpBalance.webp',
-maxLevel: 5,
-levels: [ { mp: 1 }, { mp: 1.5 }, { mp: 2 }, { mp: 2.5 }, { mp: 3 } ],
+maxLevel: 10,
+levels: [
+{ mp: 1 }, { mp: 1.5 }, { mp: 2 }, { mp: 2.5 }, { mp: 3 },
+{ mp: 3.5 }, { mp: 4 },
+{ mp: 4.5 }, { mp: 5 },
+{ mp: 5.5 },
+],
 getDesc: (lvl) => { const d = SKILLS.tpBalance.levels[lvl-1]; return `Пассивно: каждый удар оружием возвращает ${scV(d.mp)} MP (дробная часть — шансом). Кормит Сияние.`; },
 getNextDesc: (lvl) => scNext(SKILLS.tpBalance, lvl, n => `${n.mp} MP за удар`),
 },
@@ -3104,16 +3192,26 @@ getNextDesc: (lvl) => scNext(SKILLS.elEcho, lvl, n => `шанс ${n.chance}%`),
 elFusion: {
 id: 'elFusion', subclassId: 'human_elementalist', name: 'Сплав стихий', type: 'passive',
 iconPng: 'img/skills/subclass/elFusion.webp',
-maxLevel: 5,
-levels: [ { pct: 10 }, { pct: 12 }, { pct: 15 }, { pct: 17 }, { pct: 20 } ],
+maxLevel: 10,
+levels: [
+{ pct: 10 }, { pct: 12 }, { pct: 15 }, { pct: 17 }, { pct: 20 },
+{ pct: 23 }, { pct: 25 },
+{ pct: 28 }, { pct: 30 },
+{ pct: 33 },
+],
 getDesc: (lvl) => { const d = SKILLS.elFusion.levels[lvl-1]; return `Пассивно: если на цели эффекты двух стихий (горение, заморозка, ток) — ${scV('+' + d.pct + '%')} вашего урона по ней.`; },
 getNextDesc: (lvl) => scNext(SKILLS.elFusion, lvl, n => `+${n.pct}%`),
 },
 elShift: {
 id: 'elShift', subclassId: 'human_elementalist', name: 'Смена стихий', type: 'passive',
 iconPng: 'img/skills/subclass/elShift.webp',
-maxLevel: 5,
-levels: [ { pct: 10 }, { pct: 12 }, { pct: 15 }, { pct: 17 }, { pct: 20 } ],
+maxLevel: 10,
+levels: [
+{ pct: 10 }, { pct: 12 }, { pct: 15 }, { pct: 17 }, { pct: 20 },
+{ pct: 23 }, { pct: 25 },
+{ pct: 28 }, { pct: 30 },
+{ pct: 33 },
+],
 getDesc: (lvl) => { const d = SKILLS.elShift.levels[lvl-1]; return `Пассивно: заклинание другой стихии, чем прошлое, стоит на ${scV(d.pct + '%')} меньше маны.`; },
 getNextDesc: (lvl) => scNext(SKILLS.elShift, lvl, n => `−${n.pct}% MP`),
 },
@@ -3139,16 +3237,26 @@ getNextDesc: (lvl) => scNext(SKILLS.prIntercede, lvl, n => `лечение ${n.h
 prGrace: {
 id: 'prGrace', subclassId: 'human_priest', name: 'Благодать', type: 'passive',
 iconPng: 'img/skills/subclass/prGrace.webp',
-maxLevel: 5,
-levels: [ { cap: 20 }, { cap: 25 }, { cap: 30 }, { cap: 35 }, { cap: 40 } ],
+maxLevel: 10,
+levels: [
+{ cap: 20 }, { cap: 25 }, { cap: 30 }, { cap: 35 }, { cap: 40 },
+{ cap: 45 }, { cap: 50 },
+{ cap: 55 }, { cap: 60 },
+{ cap: 65 },
+],
 getDesc: (lvl) => { const d = SKILLS.prGrace.levels[lvl-1]; return `Пассивно, только в бою: лечение сверх полного HP (любое — навыки, зелья, реген) копится барьером до ${scV(d.cap + '%')} макс. HP. Барьер принимает удары первым; после боя пропадает.`; },
 getNextDesc: (lvl) => scNext(SKILLS.prGrace, lvl, n => `барьер до ${n.cap}%`),
 },
 prCleanse: {
 id: 'prCleanse', subclassId: 'human_priest', name: 'Очищение', type: 'passive',
 iconPng: 'img/skills/subclass/prCleanse.webp',
-maxLevel: 5,
-levels: [ { step: 14 }, { step: 13 }, { step: 12 }, { step: 11 }, { step: 10 } ],
+maxLevel: 10,
+levels: [
+{ step: 14 }, { step: 13 }, { step: 12 }, { step: 11 }, { step: 10 },
+{ step: 9 }, { step: 8 },
+{ step: 7 }, { step: 6 },
+{ step: 5 },
+],
 getDesc: (lvl) => { const d = SKILLS.prCleanse.levels[lvl-1]; return `Пассивно: каждые ${scV(d.step + '%')} макс. HP, восстановленные любым лечением, снимают с вас один вредный эффект (яд, кровотечение, паутина).`; },
 getNextDesc: (lvl) => scNext(SKILLS.prCleanse, lvl, n => `каждые ${n.step}%`),
 },
@@ -3173,16 +3281,26 @@ getNextDesc: (lvl) => scNext(SKILLS.nmBonePlate, lvl, n => `удар больш�
 nmBonds: {
 id: 'nmBonds', subclassId: 'human_necromancer', name: 'Узы смерти', type: 'passive',
 iconPng: 'img/skills/subclass/nmBonds.webp',
-maxLevel: 5,
-levels: [ { atk: 6, hp: 5 }, { atk: 8, hp: 7 }, { atk: 10, hp: 10 }, { atk: 12, hp: 12 }, { atk: 15, hp: 15 } ],
+maxLevel: 10,
+levels: [
+{ atk: 6, hp: 5 }, { atk: 8, hp: 7 }, { atk: 10, hp: 10 }, { atk: 12, hp: 12 }, { atk: 15, hp: 15 },
+{ atk: 17, hp: 18 }, { atk: 20, hp: 20 },
+{ atk: 22, hp: 23 }, { atk: 24, hp: 25 },
+{ atk: 26, hp: 28 },
+],
 getDesc: (lvl) => { const d = SKILLS.nmBonds.levels[lvl-1]; return `Пассивно: каждый слуга получает ${scV(d.atk + '%')} вашей маг. атаки к удару и ${scV(d.hp + '%')} вашего макс. HP.`; },
 getNextDesc: (lvl) => scNext(SKILLS.nmBonds, lvl, n => `${n.atk}% маг. атаки, ${n.hp}% HP`),
 },
 nmFeast: {
 id: 'nmFeast', subclassId: 'human_necromancer', name: 'Пир смерти', type: 'passive',
 iconPng: 'img/skills/subclass/nmFeast.webp',
-maxLevel: 5,
-levels: [ { mp: 8 }, { mp: 10 }, { mp: 12 }, { mp: 14 }, { mp: 16 } ],
+maxLevel: 10,
+levels: [
+{ mp: 8 }, { mp: 10 }, { mp: 12 }, { mp: 14 }, { mp: 16 },
+{ mp: 18 }, { mp: 20 },
+{ mp: 22 }, { mp: 24 },
+{ mp: 26 },
+],
 getDesc: (lvl) => { const d = SKILLS.nmFeast.levels[lvl-1]; return `Пассивно: слуга пал — вы получаете ${scV(d.mp + '%')} макс. MP.`; },
 getNextDesc: (lvl) => scNext(SKILLS.nmFeast, lvl, n => `${n.mp}% MP`),
 },
@@ -3365,16 +3483,26 @@ getNextDesc: (lvl) => scNext(SKILLS.rkGuardian, lvl, n => `забирает ${n.
 rkHide: {
 id: 'rkHide', subclassId: 'orc_rock', name: 'Шкура вместо щита', type: 'passive',
 iconPng: 'img/skills/subclass/rkHide.webp',
-maxLevel: 5,
-levels: [ { chance: 15 }, { chance: 17 }, { chance: 20 }, { chance: 22 }, { chance: 25 } ],
+maxLevel: 10,
+levels: [
+{ chance: 15 }, { chance: 17 }, { chance: 20 }, { chance: 22 }, { chance: 25 },
+{ chance: 28 }, { chance: 30 },
+{ chance: 33 }, { chance: 35 },
+{ chance: 38 },
+],
 getDesc: (lvl) => { const d = SKILLS.rkHide.levels[lvl-1]; return `Пассивно, только без щита: ${scV(d.chance + '%')} шанс принять удар на шкуру — урон вдвое меньше.`; },
 getNextDesc: (lvl) => scNext(SKILLS.rkHide, lvl, n => `${n.chance}%`),
 },
 rkBoil: {
 id: 'rkBoil', subclassId: 'orc_rock', name: 'Кровь кипит', type: 'passive',
 iconPng: 'img/skills/subclass/rkBoil.webp',
-maxLevel: 5,
-levels: [ { regen: 0.2 }, { regen: 0.25 }, { regen: 0.3 }, { regen: 0.35 }, { regen: 0.4 } ],
+maxLevel: 10,
+levels: [
+{ regen: 0.2 }, { regen: 0.25 }, { regen: 0.3 }, { regen: 0.35 }, { regen: 0.4 },
+{ regen: 0.45 }, { regen: 0.5 },
+{ regen: 0.55 }, { regen: 0.6 },
+{ regen: 0.65 },
+],
 getDesc: (lvl) => { const d = SKILLS.rkBoil.levels[lvl-1]; return `Пассивно: за каждые 10% потерянного HP — ${scV('+' + d.regen)} HP/сек регена в бою (до +${(d.regen * 9).toFixed(1)} на краю).`; },
 getNextDesc: (lvl) => scNext(SKILLS.rkBoil, lvl, n => `+${n.regen} HP/сек за 10%`),
 },
@@ -3397,16 +3525,26 @@ getNextDesc: (lvl) => scNext(SKILLS.bkThirst, lvl, n => `×${n.mult.toFixed(2)}`
 bkTwoHand: {
 id: 'bkTwoHand', subclassId: 'orc_berserker', name: 'Двуручник', type: 'passive',
 iconPng: 'img/skills/subclass/bkTwoHand.webp',
-maxLevel: 5,
-levels: [ { dmg: 5, crit: 5 }, { dmg: 6, crit: 6 }, { dmg: 7, crit: 7 }, { dmg: 8, crit: 8 }, { dmg: 10, crit: 10 } ],
+maxLevel: 10,
+levels: [
+{ dmg: 5, crit: 5 }, { dmg: 6, crit: 6 }, { dmg: 7, crit: 7 }, { dmg: 8, crit: 8 }, { dmg: 10, crit: 10 },
+{ dmg: 11, crit: 11 }, { dmg: 13, crit: 13 },
+{ dmg: 14, crit: 14 }, { dmg: 15, crit: 15 },
+{ dmg: 16, crit: 16 },
+],
 getDesc: (lvl) => { const d = SKILLS.bkTwoHand.levels[lvl-1]; return `Пассивно, только с двуручным: урон ${scV('+' + d.dmg + '%')}, урон крита ${scV('+' + d.crit + '%')}, штраф уворота двуручного вдвое меньше.`; },
 getNextDesc: (lvl) => scNext(SKILLS.bkTwoHand, lvl, n => `+${n.dmg}%, крит +${n.crit}%`),
 },
 bkEdge: {
 id: 'bkEdge', subclassId: 'orc_berserker', name: 'На краю', type: 'passive',
 iconPng: 'img/skills/subclass/bkEdge.webp',
-maxLevel: 5,
-levels: [ { steal: 5 }, { steal: 6 }, { steal: 7 }, { steal: 8 }, { steal: 10 } ],
+maxLevel: 10,
+levels: [
+{ steal: 5 }, { steal: 6 }, { steal: 7 }, { steal: 8 }, { steal: 10 },
+{ steal: 11 }, { steal: 13 },
+{ steal: 14 }, { steal: 15 },
+{ steal: 16 },
+],
 getDesc: (lvl) => { const d = SKILLS.bkEdge.levels[lvl-1]; return `Пассивно: при HP ниже 50% ${scV(d.steal + '%')} вашего урона возвращается здоровьем, ниже 25% — вдвое больше.`; },
 getNextDesc: (lvl) => scNext(SKILLS.bkEdge, lvl, n => `${n.steal}%`),
 },
@@ -3432,16 +3570,26 @@ getNextDesc: (lvl) => scNext(SKILLS.chBloodCurse, lvl, n => `${n.pct}% маг. �
 chAncestralBlood: {
 id: 'chAncestralBlood', subclassId: 'orc_chieftain', name: 'Кровь предков', type: 'passive',
 iconPng: 'img/skills/subclass/chAncestralBlood.webp',
-maxLevel: 5,
-levels: [ { pct: 2 }, { pct: 2.5 }, { pct: 3 }, { pct: 3.5 }, { pct: 4 } ],
+maxLevel: 10,
+levels: [
+{ pct: 2 }, { pct: 2.5 }, { pct: 3 }, { pct: 3.5 }, { pct: 4 },
+{ pct: 4.5 }, { pct: 5 },
+{ pct: 5.5 }, { pct: 6 },
+{ pct: 6.5 },
+],
 getDesc: (lvl) => { const d = SKILLS.chAncestralBlood.levels[lvl-1]; return `Пассивно: ${scV(d.pct + '%')} вашего макс. HP прибавляется к маг. атаке.`; },
 getNextDesc: (lvl) => scNext(SKILLS.chAncestralBlood, lvl, n => `${n.pct}% HP`),
 },
 chTribute: {
 id: 'chTribute', subclassId: 'orc_chieftain', name: 'Дань павших', type: 'passive',
 iconPng: 'img/skills/subclass/chTribute.webp',
-maxLevel: 5,
-levels: [ { mp: 1.5, hp: 0.5 }, { mp: 1.7, hp: 0.6 }, { mp: 2, hp: 0.7 }, { mp: 2.2, hp: 0.8 }, { mp: 2.5, hp: 1 } ],
+maxLevel: 10,
+levels: [
+{ mp: 1.5, hp: 0.5 }, { mp: 1.7, hp: 0.6 }, { mp: 2, hp: 0.7 }, { mp: 2.2, hp: 0.8 }, { mp: 2.5, hp: 1 },
+{ mp: 2.75, hp: 1.13 }, { mp: 3, hp: 1.25 },
+{ mp: 3.25, hp: 1.38 }, { mp: 3.5, hp: 1.5 },
+{ mp: 3.75, hp: 1.63 },
+],
 getDesc: (lvl) => { const d = SKILLS.chTribute.levels[lvl-1]; return `Пассивно: каждое убийство — ${scV(d.mp + '%')} макс. MP и ${scV(d.hp + '%')} макс. HP.`; },
 getNextDesc: (lvl) => scNext(SKILLS.chTribute, lvl, n => `${n.mp}% MP, ${n.hp}% HP`),
 },
@@ -3465,16 +3613,26 @@ getNextDesc: (lvl) => scNext(SKILLS.hxBurst, lvl, n => `${n.pct}% за прок�
 hxBlackBook: {
 id: 'hxBlackBook', subclassId: 'orc_hexer', name: 'Чёрная книга', type: 'passive',
 iconPng: 'img/skills/subclass/hxBlackBook.webp',
-maxLevel: 5,
-levels: [ { pct: 6 }, { pct: 7 }, { pct: 8 }, { pct: 9 }, { pct: 10 } ],
+maxLevel: 10,
+levels: [
+{ pct: 6 }, { pct: 7 }, { pct: 8 }, { pct: 9 }, { pct: 10 },
+{ pct: 11 }, { pct: 12 },
+{ pct: 13 }, { pct: 14 },
+{ pct: 15 },
+],
 getDesc: (lvl) => { const d = SKILLS.hxBlackBook.levels[lvl-1]; return `Пассивно: каждое разное проклятие на цели (Гниение, Сухотка, Ломота, Приговор) — ${scV('+' + d.pct + '%')} к урону всех ваших проклятий по ней.`; },
 getNextDesc: (lvl) => scNext(SKILLS.hxBlackBook, lvl, n => `+${n.pct}% за проклятие`),
 },
 hxCarrion: {
 id: 'hxCarrion', subclassId: 'orc_hexer', name: 'Падаль кормит', type: 'passive',
 iconPng: 'img/skills/subclass/hxCarrion.webp',
-maxLevel: 5,
-levels: [ { mp: 3 }, { mp: 3.5 }, { mp: 4 }, { mp: 4.5 }, { mp: 5 } ],
+maxLevel: 10,
+levels: [
+{ mp: 3 }, { mp: 3.5 }, { mp: 4 }, { mp: 4.5 }, { mp: 5 },
+{ mp: 5.5 }, { mp: 6 },
+{ mp: 6.5 }, { mp: 7 },
+{ mp: 7.5 },
+],
 getDesc: (lvl) => { const d = SKILLS.hxCarrion.levels[lvl-1]; return `Пассивно: проклятая тварь умерла — вы получаете ${scV(d.mp + '%')} макс. MP.`; },
 getNextDesc: (lvl) => scNext(SKILLS.hxCarrion, lvl, n => `${n.mp}% MP`),
 },
@@ -3497,16 +3655,26 @@ getNextDesc: (lvl) => scNext(SKILLS.hlBloodBond, lvl, n => `${n.pct}% маг. а
 hlVitality: {
 id: 'hlVitality', subclassId: 'orc_healer', name: 'Живучесть', type: 'passive',
 iconPng: 'img/skills/subclass/hlVitality.webp',
-maxLevel: 5,
-levels: [ { pct: 10 }, { pct: 12 }, { pct: 15 }, { pct: 17 }, { pct: 20 } ],
+maxLevel: 10,
+levels: [
+{ pct: 10 }, { pct: 12 }, { pct: 15 }, { pct: 17 }, { pct: 20 },
+{ pct: 23 }, { pct: 25 },
+{ pct: 28 }, { pct: 30 },
+{ pct: 33 },
+],
 getDesc: (lvl) => { const d = SKILLS.hlVitality.levels[lvl-1]; return `Пассивно, в бою: любое лечение (навыки, зелья, реген, еда) лечит ещё на ${scV(d.pct + '%')} сверху.`; },
 getNextDesc: (lvl) => scNext(SKILLS.hlVitality, lvl, n => `+${n.pct}%`),
 },
 hlBrews: {
 id: 'hlBrews', subclassId: 'orc_healer', name: 'Отвары', type: 'passive',
 iconPng: 'img/skills/subclass/hlBrews.webp',
-maxLevel: 5,
-levels: [ { pct: 10 }, { pct: 12 }, { pct: 15 }, { pct: 17 }, { pct: 20 } ],
+maxLevel: 10,
+levels: [
+{ pct: 10 }, { pct: 12 }, { pct: 15 }, { pct: 17 }, { pct: 20 },
+{ pct: 23 }, { pct: 25 },
+{ pct: 28 }, { pct: 30 },
+{ pct: 33 },
+],
 getDesc: (lvl) => { const d = SKILLS.hlBrews.levels[lvl-1]; return `Пассивно, в бою: любое лечение возвращает ещё и ману — ${scV(d.pct + '%')} от вылеченного.`; },
 getNextDesc: (lvl) => scNext(SKILLS.hlBrews, lvl, n => `${n.pct}%`),
 },
@@ -3530,16 +3698,26 @@ getNextDesc: (lvl) => scNext(SKILLS.smVengeance, lvl, n => `${n.pct}%`),
 smOak: {
 id: 'smOak', subclassId: 'orc_shaman', name: 'Резной дуб', type: 'passive',
 iconPng: 'img/allies/totem_stone.webp',
-maxLevel: 5,
-levels: [ { pct: 20 }, { pct: 25 }, { pct: 30 }, { pct: 35 }, { pct: 40 } ],
+maxLevel: 10,
+levels: [
+{ pct: 20 }, { pct: 25 }, { pct: 30 }, { pct: 35 }, { pct: 40 },
+{ pct: 45 }, { pct: 50 },
+{ pct: 55 }, { pct: 60 },
+{ pct: 65 },
+],
 getDesc: (lvl) => { const d = SKILLS.smOak.levels[lvl-1]; return `Пассивно: тотемы крепче — ${scV('+' + d.pct + '%')} HP.`; },
 getNextDesc: (lvl) => scNext(SKILLS.smOak, lvl, n => `+${n.pct}% HP`),
 },
 smVoice: {
 id: 'smVoice', subclassId: 'orc_shaman', name: 'Голос предков', type: 'passive',
 iconPng: 'img/skills/subclass/smVoice.webp',
-maxLevel: 5,
-levels: [ { pct: 10 }, { pct: 14 }, { pct: 18 }, { pct: 21 }, { pct: 25 } ],
+maxLevel: 10,
+levels: [
+{ pct: 10 }, { pct: 14 }, { pct: 18 }, { pct: 21 }, { pct: 25 },
+{ pct: 29 }, { pct: 33 },
+{ pct: 36 }, { pct: 40 },
+{ pct: 44 },
+],
 getDesc: (lvl) => { const d = SKILLS.smVoice.levels[lvl-1]; return `Пассивно: выстрелы тотема Ярости и лечение тотема Духов ${scV('+' + d.pct + '%')}.`; },
 getNextDesc: (lvl) => scNext(SKILLS.smVoice, lvl, n => `+${n.pct}%`),
 },
@@ -3711,16 +3889,26 @@ getNextDesc: (lvl) => scNext(SKILLS.tgBarbs, lvl, n => `${n.pct}%`),
 tgRoots: {
 id: 'tgRoots', subclassId: 'elf_thornguard', name: 'Корни принимают удар', type: 'passive',
 iconPng: 'img/skills/subclass/tgRoots.webp',
-maxLevel: 5,
-levels: [ { share: 20 }, { share: 24 }, { share: 27 }, { share: 31 }, { share: 35 } ],
+maxLevel: 10,
+levels: [
+{ share: 20 }, { share: 24 }, { share: 27 }, { share: 31 }, { share: 35 },
+{ share: 39 }, { share: 43 },
+{ share: 46 }, { share: 50 },
+{ share: 54 },
+],
 getDesc: (lvl) => { const d = SKILLS.tgRoots.levels[lvl-1]; return `Пассивно, в бою: ${scV(d.share + '%')} каждого удара приходит не сразу, а за 3 хода, и половина отложенного рассасывается. Любое лечение сначала гасит отложенный урон.`; },
 getNextDesc: (lvl) => scNext(SKILLS.tgRoots, lvl, n => `${n.share}%`),
 },
 tgSap: {
 id: 'tgSap', subclassId: 'elf_thornguard', name: 'Сок древа', type: 'passive',
 iconPng: 'img/skills/subclass/tgSap.webp',
-maxLevel: 5,
-levels: [ { pct: 10 }, { pct: 12 }, { pct: 15 }, { pct: 17 }, { pct: 20 } ],
+maxLevel: 10,
+levels: [
+{ pct: 10 }, { pct: 12 }, { pct: 15 }, { pct: 17 }, { pct: 20 },
+{ pct: 23 }, { pct: 25 },
+{ pct: 28 }, { pct: 30 },
+{ pct: 33 },
+],
 getDesc: (lvl) => { const d = SKILLS.tgSap.levels[lvl-1]; return `Пассивно, в бою: любое лечение, включая реген, сильнее на ${scV(d.pct + '%')}.`; },
 getNextDesc: (lvl) => scNext(SKILLS.tgSap, lvl, n => `+${n.pct}%`),
 },
@@ -3743,16 +3931,26 @@ getNextDesc: (lvl) => scNext(SKILLS.pfLeaves, lvl, n => `×${n.multiplier.toFixe
 pfHawk: {
 id: 'pfHawk', subclassId: 'elf_pathfinder', name: 'Глаз ястреба', type: 'passive',
 iconPng: 'img/skills/subclass/pfHawk.webp',
-maxLevel: 5,
-levels: [ { acc: 5, ignore: 10 }, { acc: 6, ignore: 12 }, { acc: 7, ignore: 15 }, { acc: 8, ignore: 17 }, { acc: 10, ignore: 20 } ],
+maxLevel: 10,
+levels: [
+{ acc: 5, ignore: 10 }, { acc: 6, ignore: 12 }, { acc: 7, ignore: 15 }, { acc: 8, ignore: 17 }, { acc: 10, ignore: 20 },
+{ acc: 11, ignore: 23 }, { acc: 13, ignore: 25 },
+{ acc: 14, ignore: 28 }, { acc: 15, ignore: 30 },
+{ acc: 16, ignore: 33 },
+],
 getDesc: (lvl) => { const d = SKILLS.pfHawk.levels[lvl-1]; return `Пассивно: точность ${scV('+' + d.acc)}, удары навыков пробивают ${scV(d.ignore + '%')} защиты твари.`; },
 getNextDesc: (lvl) => scNext(SKILLS.pfHawk, lvl, n => `+${n.acc} точности, пробой ${n.ignore}%`),
 },
 pfGrowth: {
 id: 'pfGrowth', subclassId: 'elf_pathfinder', name: 'Буйный рост', type: 'passive',
 iconPng: 'img/skills/subclass/pfGrowth.webp',
-maxLevel: 5,
-levels: [ { pct: 10 }, { pct: 12 }, { pct: 15 }, { pct: 17 }, { pct: 20 } ],
+maxLevel: 10,
+levels: [
+{ pct: 10 }, { pct: 12 }, { pct: 15 }, { pct: 17 }, { pct: 20 },
+{ pct: 23 }, { pct: 25 },
+{ pct: 28 }, { pct: 30 },
+{ pct: 33 },
+],
 getDesc: (lvl) => { const d = SKILLS.pfGrowth.levels[lvl-1]; return `Пассивно: семена бьют на ${scV(d.pct + '%')} сильнее и распускаются на ход раньше.`; },
 getNextDesc: (lvl) => scNext(SKILLS.pfGrowth, lvl, n => `+${n.pct}%`),
 },
@@ -3775,16 +3973,26 @@ getNextDesc: (lvl) => scNext(SKILLS.bsSprout, lvl, n => `${n.pct}%`),
 bsHarmony: {
 id: 'bsHarmony', subclassId: 'elf_bladesinger', name: 'Гармония', type: 'passive',
 iconPng: 'img/skills/subclass/bsHarmony.webp',
-maxLevel: 5,
-levels: [ { pct: 10 }, { pct: 12 }, { pct: 15 }, { pct: 17 }, { pct: 20 } ],
+maxLevel: 10,
+levels: [
+{ pct: 10 }, { pct: 12 }, { pct: 15 }, { pct: 17 }, { pct: 20 },
+{ pct: 23 }, { pct: 25 },
+{ pct: 28 }, { pct: 30 },
+{ pct: 33 },
+],
 getDesc: (lvl) => { const d = SKILLS.bsHarmony.levels[lvl-1]; return `Пассивно: ${scV(d.pct + '%')} физ. атаки прибавляется к маг. атаке и ${scV(d.pct + '%')} маг. атаки — к физической.`; },
 getNextDesc: (lvl) => scNext(SKILLS.bsHarmony, lvl, n => `${n.pct}%`),
 },
 bsLiving: {
 id: 'bsLiving', subclassId: 'elf_bladesinger', name: 'Живой клинок', type: 'passive',
 iconPng: 'img/skills/subclass/bsLiving.webp',
-maxLevel: 5,
-levels: [ { pct: 6 }, { pct: 7 }, { pct: 8 }, { pct: 9 }, { pct: 10 } ],
+maxLevel: 10,
+levels: [
+{ pct: 6 }, { pct: 7 }, { pct: 8 }, { pct: 9 }, { pct: 10 },
+{ pct: 11 }, { pct: 12 },
+{ pct: 13 }, { pct: 14 },
+{ pct: 15 },
+],
 getDesc: (lvl) => { const d = SKILLS.bsLiving.levels[lvl-1]; return `Пассивно: ваш урон Жизнью лечит вас на ${scV(d.pct + '%')} от нанесённого.`; },
 getNextDesc: (lvl) => scNext(SKILLS.bsLiving, lvl, n => `${n.pct}%`),
 },
@@ -3807,16 +4015,26 @@ getNextDesc: (lvl) => scNext(SKILLS.sgStarfall, lvl, n => `×${n.multiplier.toFi
 sgFocus: {
 id: 'sgFocus', subclassId: 'elf_stargazer', name: 'Сосредоточение', type: 'passive',
 iconPng: 'img/skills/subclass/sgFocus.webp',
-maxLevel: 5,
-levels: [ { pct: 6 }, { pct: 7 }, { pct: 8 }, { pct: 9 }, { pct: 10 } ],
+maxLevel: 10,
+levels: [
+{ pct: 6 }, { pct: 7 }, { pct: 8 }, { pct: 9 }, { pct: 10 },
+{ pct: 11 }, { pct: 12 },
+{ pct: 13 }, { pct: 14 },
+{ pct: 15 },
+],
 getDesc: (lvl) => { const d = SKILLS.sgFocus.levels[lvl-1]; return `Пассивно: каждое заклинание подряд в ту же цель — ${scV('+' + d.pct + '%')} урона по ней (до 5 раз). Сменили цель — счёт заново.`; },
 getNextDesc: (lvl) => scNext(SKILLS.sgFocus, lvl, n => `+${n.pct}% за раз`),
 },
 sgClear: {
 id: 'sgClear', subclassId: 'elf_stargazer', name: 'Ясный взор', type: 'passive',
 iconPng: 'img/skills/subclass/sgClear.webp',
-maxLevel: 5,
-levels: [ { pct: 10 }, { pct: 14 }, { pct: 18 }, { pct: 21 }, { pct: 25 } ],
+maxLevel: 10,
+levels: [
+{ pct: 10 }, { pct: 14 }, { pct: 18 }, { pct: 21 }, { pct: 25 },
+{ pct: 29 }, { pct: 33 },
+{ pct: 36 }, { pct: 40 },
+{ pct: 44 },
+],
 getDesc: (lvl) => { const d = SKILLS.sgClear.levels[lvl-1]; return `Пассивно: ваши заклинания на ${scV(d.pct + '%')} сильнее против маг. защиты (урон по твари с маг. защитой), щит маны тварей берёт на ${scV(d.pct + '%')} меньше.`; },
 getNextDesc: (lvl) => scNext(SKILLS.sgClear, lvl, n => `${n.pct}%`),
 },
@@ -3839,16 +4057,26 @@ getNextDesc: (lvl) => scNext(SKILLS.gkBud, lvl, n => `${n.total}% HP`),
 gkDew: {
 id: 'gkDew', subclassId: 'elf_grovekeeper', name: 'Живительная роса', type: 'passive',
 iconPng: 'img/skills/subclass/gkDew.webp',
-maxLevel: 5,
-levels: [ { chance: 20 }, { chance: 25 }, { chance: 30 }, { chance: 35 }, { chance: 40 } ],
+maxLevel: 10,
+levels: [
+{ chance: 20 }, { chance: 25 }, { chance: 30 }, { chance: 35 }, { chance: 40 },
+{ chance: 45 }, { chance: 50 },
+{ chance: 55 }, { chance: 60 },
+{ chance: 65 },
+],
 getDesc: (lvl) => { const d = SKILLS.gkDew.levels[lvl-1]; return `Пассивно: каждый тик лечения во времени с шансом ${scV(d.chance + '%')} продлевает его на ход.`; },
 getNextDesc: (lvl) => scNext(SKILLS.gkDew, lvl, n => `${n.chance}%`),
 },
 gkCycle: {
 id: 'gkCycle', subclassId: 'elf_grovekeeper', name: 'Круговорот жизни', type: 'passive',
 iconPng: 'img/skills/subclass/gkCycle.webp',
-maxLevel: 5,
-levels: [ { pct: 10 }, { pct: 12 }, { pct: 15 }, { pct: 17 }, { pct: 20 } ],
+maxLevel: 10,
+levels: [
+{ pct: 10 }, { pct: 12 }, { pct: 15 }, { pct: 17 }, { pct: 20 },
+{ pct: 23 }, { pct: 25 },
+{ pct: 28 }, { pct: 30 },
+{ pct: 33 },
+],
 getDesc: (lvl) => { const d = SKILLS.gkCycle.levels[lvl-1]; return `Пассивно, в бою: любое лечение возвращает ману — ${scV(d.pct + '%')} от вылеченного.`; },
 getNextDesc: (lvl) => scNext(SKILLS.gkCycle, lvl, n => `${n.pct}%`),
 },
@@ -3872,16 +4100,26 @@ getNextDesc: (lvl) => scNext(SKILLS.drHunt, lvl, n => `×${n.mult.toFixed(1)}`),
 drBonds: {
 id: 'drBonds', subclassId: 'elf_druid', name: 'Узы рощи', type: 'passive',
 iconPng: 'img/skills/subclass/drBonds.webp',
-maxLevel: 5,
-levels: [ { atk: 6, hp: 5 }, { atk: 8, hp: 7 }, { atk: 10, hp: 10 }, { atk: 12, hp: 12 }, { atk: 15, hp: 15 } ],
+maxLevel: 10,
+levels: [
+{ atk: 6, hp: 5 }, { atk: 8, hp: 7 }, { atk: 10, hp: 10 }, { atk: 12, hp: 12 }, { atk: 15, hp: 15 },
+{ atk: 17, hp: 18 }, { atk: 20, hp: 20 },
+{ atk: 22, hp: 23 }, { atk: 24, hp: 25 },
+{ atk: 26, hp: 28 },
+],
 getDesc: (lvl) => { const d = SKILLS.drBonds.levels[lvl-1]; return `Пассивно: дух получает ${scV(d.atk + '%')} вашей маг. атаки к удару и ${scV(d.hp + '%')} вашего макс. HP.`; },
 getNextDesc: (lvl) => scNext(SKILLS.drBonds, lvl, n => `${n.atk}% маг. атаки, ${n.hp}% HP`),
 },
 drGrowing: {
 id: 'drGrowing', subclassId: 'elf_druid', name: 'Растущая связь', type: 'passive',
 iconPng: 'img/skills/subclass/drGrowing.webp',
-maxLevel: 5,
-levels: [ { per: 1, cap: 20 }, { per: 1.2, cap: 22 }, { per: 1.5, cap: 25 }, { per: 1.7, cap: 27 }, { per: 2, cap: 30 } ],
+maxLevel: 10,
+levels: [
+{ per: 1, cap: 20 }, { per: 1.2, cap: 22 }, { per: 1.5, cap: 25 }, { per: 1.7, cap: 27 }, { per: 2, cap: 30 },
+{ per: 2.25, cap: 33 }, { per: 2.5, cap: 35 },
+{ per: 2.75, cap: 38 }, { per: 3, cap: 40 },
+{ per: 3.25, cap: 43 },
+],
 getDesc: (lvl) => { const d = SKILLS.drGrowing.levels[lvl-1]; return `Пассивно: каждое убийство на охоте делает духа сильнее на ${scV(d.per + '%')} (до ${scV('+' + d.cap + '%')}). Дух пал — рост с нуля.`; },
 getNextDesc: (lvl) => scNext(SKILLS.drGrowing, lvl, n => `+${n.per}% за убийство, до +${n.cap}%`),
 },
@@ -4051,16 +4289,26 @@ getNextDesc: (lvl) => scNext(SKILLS.sgStatic, lvl, n => `${n.pct}% атаки`),
 sgGround: {
 id: 'sgGround', subclassId: 'drow_stormguard', name: 'Заземление', type: 'passive',
 iconPng: 'img/skills/subclass/sgGround.webp',
-maxLevel: 5,
-levels: [ { magic: 10 }, { magic: 12 }, { magic: 15 }, { magic: 17 }, { magic: 20 } ],
+maxLevel: 10,
+levels: [
+{ magic: 10 }, { magic: 12 }, { magic: 15 }, { magic: 17 }, { magic: 20 },
+{ magic: 23 }, { magic: 25 },
+{ magic: 28 }, { magic: 30 },
+{ magic: 33 },
+],
 getDesc: (lvl) => { const d = SKILLS.sgGround.levels[lvl-1]; return `Пассивно: магический урон по вам ${scV('−' + d.magic + '%')}, и каждый заряд Статики на твари — её удары ${scV('−5%')}.`; },
 getNextDesc: (lvl) => scNext(SKILLS.sgGround, lvl, n => `маг. урон −${n.magic}%`),
 },
 sgConductor: {
 id: 'sgConductor', subclassId: 'drow_stormguard', name: 'Проводник', type: 'passive',
 iconPng: 'img/skills/subclass/sgConductor.webp',
-maxLevel: 5,
-levels: [ { def: 30 }, { def: 40 }, { def: 50 }, { def: 60 }, { def: 70 } ],
+maxLevel: 10,
+levels: [
+{ def: 30 }, { def: 40 }, { def: 50 }, { def: 60 }, { def: 70 },
+{ def: 80 }, { def: 90 },
+{ def: 100 }, { def: 110 },
+{ def: 120 },
+],
 getDesc: (lvl) => { const d = SKILLS.sgConductor.levels[lvl-1]; return `Пассивно: Наследие Грозы бьёт на один удар чаще, и к ответной молнии прибавляется ${scV(d.def + '%')} вашей физ. защиты.`; },
 getNextDesc: (lvl) => scNext(SKILLS.sgConductor, lvl, n => `+${n.def}% защиты`),
 },
@@ -4083,16 +4331,26 @@ getNextDesc: (lvl) => scNext(SKILLS.asSting, lvl, n => `${n.tick}% за слой
 asDual: {
 id: 'asDual', subclassId: 'drow_assassin', name: 'Парные клинки', type: 'passive',
 iconPng: 'img/skills/subclass/asDual.webp',
-maxLevel: 5,
-levels: [ { off: 47 }, { off: 49 }, { off: 51 }, { off: 53 }, { off: 55 } ],
+maxLevel: 10,
+levels: [
+{ off: 47 }, { off: 49 }, { off: 51 }, { off: 53 }, { off: 55 },
+{ off: 57 }, { off: 59 },
+{ off: 61 }, { off: 63 },
+{ off: 65 },
+],
 getDesc: (lvl) => { const d = SKILLS.asDual.levels[lvl-1]; return `Пассивно, с парным оружием: вторая рука даёт ${scV(d.off + '%')} своей атаки вместо 40%, штрафа точности нет.`; },
 getNextDesc: (lvl) => scNext(SKILLS.asDual, lvl, n => `${n.off}%`),
 },
 asLight: {
 id: 'asLight', subclassId: 'drow_assassin', name: 'Лёгкая рука', type: 'passive',
 iconPng: 'img/skills/subclass/asLight.webp',
-maxLevel: 5,
-levels: [ { atb: 15 }, { atb: 19 }, { atb: 22 }, { atb: 26 }, { atb: 30 } ],
+maxLevel: 10,
+levels: [
+{ atb: 15 }, { atb: 19 }, { atb: 22 }, { atb: 26 }, { atb: 30 },
+{ atb: 34 }, { atb: 38 },
+{ atb: 41 }, { atb: 45 },
+{ atb: 49 },
+],
 getDesc: (lvl) => { const d = SKILLS.asLight.levels[lvl-1]; return `Пассивно: убийство — ваша шкала хода ${scV('+' + d.atb + '%')}.`; },
 getNextDesc: (lvl) => scNext(SKILLS.asLight, lvl, n => `+${n.atb}%`),
 },
@@ -4115,16 +4373,26 @@ getNextDesc: (lvl) => scNext(SKILLS.swBlade, lvl, n => `${n.pct}%`),
 swDeep: {
 id: 'swDeep', subclassId: 'drow_shadowweaver', name: 'Глубокая тень', type: 'passive',
 iconPng: 'img/skills/subclass/swDeep.webp',
-maxLevel: 5,
-levels: [ { pct: 10 }, { pct: 12 }, { pct: 15 }, { pct: 17 }, { pct: 20 } ],
+maxLevel: 10,
+levels: [
+{ pct: 10 }, { pct: 12 }, { pct: 15 }, { pct: 17 }, { pct: 20 },
+{ pct: 23 }, { pct: 25 },
+{ pct: 28 }, { pct: 30 },
+{ pct: 33 },
+],
 getDesc: (lvl) => { const d = SKILLS.swDeep.levels[lvl-1]; return `Пассивно: двойник повторяет на ${scV('+' + d.pct + '%')} сильнее и держится на ход дольше.`; },
 getNextDesc: (lvl) => scNext(SKILLS.swDeep, lvl, n => `+${n.pct}%`),
 },
 swFlesh: {
 id: 'swFlesh', subclassId: 'drow_shadowweaver', name: 'Плоть грозы', type: 'passive',
 iconPng: 'img/skills/subclass/swFlesh.webp',
-maxLevel: 5,
-levels: [ { mp: 10 }, { mp: 12 }, { mp: 15 }, { mp: 17 }, { mp: 20 } ],
+maxLevel: 10,
+levels: [
+{ mp: 10 }, { mp: 12 }, { mp: 15 }, { mp: 17 }, { mp: 20 },
+{ mp: 23 }, { mp: 25 },
+{ mp: 28 }, { mp: 30 },
+{ mp: 33 },
+],
 getDesc: (lvl) => { const d = SKILLS.swFlesh.levels[lvl-1]; return `Пассивно: макс. MP ${scV('+' + d.mp + '%')}, и каждый паралич возвращает ${scV('5%')} макс. MP.`; },
 getNextDesc: (lvl) => scNext(SKILLS.swFlesh, lvl, n => `+${n.mp}% MP`),
 },
@@ -4147,16 +4415,26 @@ getNextDesc: (lvl) => scNext(SKILLS.scSpark, lvl, n => `${n.pct}%`),
 scBlood: {
 id: 'scBlood', subclassId: 'drow_stormcaller', name: 'Буря в крови', type: 'passive',
 iconPng: 'img/skills/subclass/scBlood.webp',
-maxLevel: 5,
-levels: [ { chance: 10 }, { chance: 14 }, { chance: 18 }, { chance: 21 }, { chance: 25 } ],
+maxLevel: 10,
+levels: [
+{ chance: 10 }, { chance: 14 }, { chance: 18 }, { chance: 21 }, { chance: 25 },
+{ chance: 29 }, { chance: 33 },
+{ chance: 36 }, { chance: 40 },
+{ chance: 44 },
+],
 getDesc: (lvl) => { const d = SKILLS.scBlood.levels[lvl-1]; return `Пассивно: Цепной разум срабатывает на ${scV('+' + d.chance + '%')} чаще.`; },
 getNextDesc: (lvl) => scNext(SKILLS.scBlood, lvl, n => `+${n.chance}%`),
 },
 scTension: {
 id: 'scTension', subclassId: 'drow_stormcaller', name: 'Напряжение', type: 'passive',
 iconPng: 'img/skills/subclass/scTension.webp',
-maxLevel: 5,
-levels: [ { mult: 1.4 }, { mult: 1.5 }, { mult: 1.6 }, { mult: 1.7 }, { mult: 1.8 } ],
+maxLevel: 10,
+levels: [
+{ mult: 1.4 }, { mult: 1.5 }, { mult: 1.6 }, { mult: 1.7 }, { mult: 1.8 },
+{ mult: 1.9 }, { mult: 2 },
+{ mult: 2.1 }, { mult: 2.2 },
+{ mult: 2.3 },
+],
 getDesc: (lvl) => { const d = SKILLS.scTension.levels[lvl-1]; return `Пассивно: 5 молний подряд (Разряд, Шаровая, Цепная, Фронт) — следующая молния ${scX(d.mult)} и без маны. Другое действие сбрасывает счёт.`; },
 getNextDesc: (lvl) => scNext(SKILLS.scTension, lvl, n => `×${n.mult.toFixed(1)}`),
 },
@@ -4179,16 +4457,26 @@ getNextDesc: (lvl) => scNext(SKILLS.dwMist, lvl, n => `раз в ${n.every} хо
 dwLullaby: {
 id: 'dwLullaby', subclassId: 'drow_dreamweaver', name: 'Колыбельная', type: 'passive',
 iconPng: 'img/skills/subclass/dwLullaby.webp',
-maxLevel: 5,
-levels: [ { heal: 15, regen: 2 }, { heal: 17, regen: 2 }, { heal: 20, regen: 2 }, { heal: 22, regen: 2.5 }, { heal: 25, regen: 3 } ],
+maxLevel: 10,
+levels: [
+{ heal: 15, regen: 2 }, { heal: 17, regen: 2 }, { heal: 20, regen: 2 }, { heal: 22, regen: 2.5 }, { heal: 25, regen: 3 },
+{ heal: 28, regen: 3.25 }, { heal: 30, regen: 3.5 },
+{ heal: 33, regen: 3.75 }, { heal: 35, regen: 4 },
+{ heal: 38, regen: 4.25 },
+],
 getDesc: (lvl) => { const d = SKILLS.dwLullaby.levels[lvl-1]; return `Пассивно: пока хоть одна тварь спит — реген в бою ×${d.regen}, а любое лечение ${scV('+' + d.heal + '%')}.`; },
 getNextDesc: (lvl) => scNext(SKILLS.dwLullaby, lvl, n => `лечение +${n.heal}%, реген ×${n.regen}`),
 },
 dwNightmare: {
 id: 'dwNightmare', subclassId: 'drow_dreamweaver', name: 'Кошмар', type: 'passive',
 iconPng: 'img/skills/subclass/dwNightmare.webp',
-maxLevel: 5,
-levels: [ { pct: 20 }, { pct: 25 }, { pct: 30 }, { pct: 35 }, { pct: 40 } ],
+maxLevel: 10,
+levels: [
+{ pct: 20 }, { pct: 25 }, { pct: 30 }, { pct: 35 }, { pct: 40 },
+{ pct: 45 }, { pct: 50 },
+{ pct: 55 }, { pct: 60 },
+{ pct: 65 },
+],
 getDesc: (lvl) => { const d = SKILLS.dwNightmare.levels[lvl-1]; return `Пассивно: удар, который будит спящую тварь, — ${scV('+' + d.pct + '%')} урона.`; },
 getNextDesc: (lvl) => scNext(SKILLS.dwNightmare, lvl, n => `+${n.pct}%`),
 },
@@ -4212,16 +4500,26 @@ getNextDesc: (lvl) => scNext(SKILLS.slVenom, lvl, n => `${n.tick}% за слой
 slBrood: {
 id: 'slBrood', subclassId: 'drow_spiderlord', name: 'Плодовитость', type: 'passive',
 iconPng: 'img/allies/spider_spawn.webp',
-maxLevel: 5,
-levels: [ { pct: 20 }, { pct: 25 }, { pct: 30 }, { pct: 35 }, { pct: 40 } ],
+maxLevel: 10,
+levels: [
+{ pct: 20 }, { pct: 25 }, { pct: 30 }, { pct: 35 }, { pct: 40 },
+{ pct: 45 }, { pct: 50 },
+{ pct: 55 }, { pct: 60 },
+{ pct: 65 },
+],
 getDesc: (lvl) => { const d = SKILLS.slBrood.levels[lvl-1]; return `Пассивно: паучата сильнее на ${scV(d.pct + '%')} (здоровье и укус).`; },
 getNextDesc: (lvl) => scNext(SKILLS.slBrood, lvl, n => `+${n.pct}%`),
 },
 slSilk: {
 id: 'slSilk', subclassId: 'drow_spiderlord', name: 'Шёлковые нити', type: 'passive',
 iconPng: 'img/skills/subclass/slSilk.webp',
-maxLevel: 5,
-levels: [ { slow: 20 }, { slow: 25 }, { slow: 30 }, { slow: 35 }, { slow: 40 } ],
+maxLevel: 10,
+levels: [
+{ slow: 20 }, { slow: 25 }, { slow: 30 }, { slow: 35 }, { slow: 40 },
+{ slow: 45 }, { slow: 50 },
+{ slow: 55 }, { slow: 60 },
+{ slow: 65 },
+],
 getDesc: (lvl) => { const d = SKILLS.slSilk.levels[lvl-1]; return `Пассивно: паутина пауков замедляет шкалу хода твари на ${scV(d.slow + '%')} (без нити — на 15%).`; },
 getNextDesc: (lvl) => scNext(SKILLS.slSilk, lvl, n => `−${n.slow}%`),
 },
@@ -4401,16 +4699,26 @@ getNextDesc: (lvl) => scNext(SKILLS.swlTemper, lvl, n => `до +${n.max}`),
 swlSteel: {
 id: 'swlSteel', subclassId: 'dwarf_steelwall', name: 'Гномья сталь', type: 'passive',
 iconPng: 'img/skills/subclass/swlSteel.webp',
-maxLevel: 5,
-levels: [ { pct: 10 }, { pct: 12 }, { pct: 15 }, { pct: 17 }, { pct: 20 } ],
+maxLevel: 10,
+levels: [
+{ pct: 10 }, { pct: 12 }, { pct: 15 }, { pct: 17 }, { pct: 20 },
+{ pct: 23 }, { pct: 25 },
+{ pct: 28 }, { pct: 30 },
+{ pct: 33 },
+],
 getDesc: (lvl) => { const d = SKILLS.swlSteel.levels[lvl-1]; return `Пассивно: защита от тяжёлой брони (сеты Оплот и Палач) ${scV('+' + d.pct + '%')}.`; },
 getNextDesc: (lvl) => scNext(SKILLS.swlSteel, lvl, n => `+${n.pct}%`),
 },
 swlUnmoved: {
 id: 'swlUnmoved', subclassId: 'dwarf_steelwall', name: 'Несдвигаемый', type: 'passive',
 iconPng: 'img/skills/subclass/swlUnmoved.webp',
-maxLevel: 5,
-levels: [ { hp: 4 }, { hp: 5 }, { hp: 6 }, { hp: 8 }, { hp: 10 } ],
+maxLevel: 10,
+levels: [
+{ hp: 4 }, { hp: 5 }, { hp: 6 }, { hp: 8 }, { hp: 10 },
+{ hp: 12 }, { hp: 13 },
+{ hp: 15 }, { hp: 16 },
+{ hp: 18 },
+],
 getDesc: (lvl) => { const d = SKILLS.swlUnmoved.levels[lvl-1]; return `Пассивно: вас не оглушить и не сбить вашу шкалу хода; макс. HP ${scV('+' + d.hp + '%')}.`; },
 getNextDesc: (lvl) => scNext(SKILLS.swlUnmoved, lvl, n => `+${n.hp}% HP`),
 },
@@ -4433,16 +4741,26 @@ getNextDesc: (lvl) => scNext(SKILLS.hmCrack, lvl, n => `каждый ${n.every}-
 hmHeavy: {
 id: 'hmHeavy', subclassId: 'dwarf_hammerer', name: 'Тяжёлая рука', type: 'passive',
 iconPng: 'img/skills/subclass/hmHeavy.webp',
-maxLevel: 5,
-levels: [ { pct: 15 }, { pct: 18 }, { pct: 22 }, { pct: 26 }, { pct: 30 } ],
+maxLevel: 10,
+levels: [
+{ pct: 15 }, { pct: 18 }, { pct: 22 }, { pct: 26 }, { pct: 30 },
+{ pct: 34 }, { pct: 38 },
+{ pct: 41 }, { pct: 45 },
+{ pct: 49 },
+],
 getDesc: (lvl) => { const d = SKILLS.hmHeavy.levels[lvl-1]; return `Пассивно, с молотом (дубиной) или топором: урон ${scV('+' + d.pct + '%')}, поглощение тварей (Толстокожий и т. п.) не режет ваш урон.`; },
 getNextDesc: (lvl) => scNext(SKILLS.hmHeavy, lvl, n => `+${n.pct}%`),
 },
 hmIce: {
 id: 'hmIce', subclassId: 'dwarf_hammerer', name: 'Лёд и сталь', type: 'passive',
 iconPng: 'img/skills/subclass/hmIce.webp',
-maxLevel: 5,
-levels: [ { freeze: 10, dmg: 20 }, { freeze: 10, dmg: 22 }, { freeze: 10, dmg: 25 }, { freeze: 12, dmg: 27 }, { freeze: 15, dmg: 30 } ],
+maxLevel: 10,
+levels: [
+{ freeze: 10, dmg: 20 }, { freeze: 10, dmg: 22 }, { freeze: 10, dmg: 25 }, { freeze: 12, dmg: 27 }, { freeze: 15, dmg: 30 },
+{ freeze: 16, dmg: 33 }, { freeze: 18, dmg: 35 },
+{ freeze: 19, dmg: 38 }, { freeze: 20, dmg: 40 },
+{ freeze: 21, dmg: 43 },
+],
 getDesc: (lvl) => { const d = SKILLS.hmIce.levels[lvl-1]; return `Пассивно: заморозка Раскола ${scV('+' + d.freeze + '%')}, урон по замороженным ${scV('+' + d.dmg + '%')}.`; },
 getNextDesc: (lvl) => scNext(SKILLS.hmIce, lvl, n => `+${n.freeze}% заморозки, +${n.dmg}% урона`),
 },
@@ -4465,16 +4783,26 @@ getNextDesc: (lvl) => scNext(SKILLS.prEye, lvl, n => `от ${n.need} меток`
 prLode: {
 id: 'prLode', subclassId: 'dwarf_prospector', name: 'Жила', type: 'passive',
 iconPng: 'img/skills/subclass/prLode.webp',
-maxLevel: 5,
-levels: [ { pct: 10 }, { pct: 12 }, { pct: 15 }, { pct: 17 }, { pct: 20 } ],
+maxLevel: 10,
+levels: [
+{ pct: 10 }, { pct: 12 }, { pct: 15 }, { pct: 17 }, { pct: 20 },
+{ pct: 23 }, { pct: 25 },
+{ pct: 28 }, { pct: 30 },
+{ pct: 33 },
+],
 getDesc: (lvl) => { const d = SKILLS.prLode.levels[lvl-1]; return `Пассивно: ресурсы (материалы) с тварей выпадают на ${scV('+' + d.pct + '%')} чаще.`; },
 getNextDesc: (lvl) => scNext(SKILLS.prLode, lvl, n => `+${n.pct}%`),
 },
 prThrift: {
 id: 'prThrift', subclassId: 'dwarf_prospector', name: 'Скупой расчёт', type: 'passive',
 iconPng: 'img/skills/subclass/prThrift.webp',
-maxLevel: 5,
-levels: [ { pct: 8 }, { pct: 10 }, { pct: 12 }, { pct: 14 }, { pct: 16 } ],
+maxLevel: 10,
+levels: [
+{ pct: 8 }, { pct: 10 }, { pct: 12 }, { pct: 14 }, { pct: 16 },
+{ pct: 18 }, { pct: 20 },
+{ pct: 22 }, { pct: 24 },
+{ pct: 26 },
+],
 getDesc: (lvl) => { const d = SKILLS.prThrift.levels[lvl-1]; return `Пассивно: Оболов с тварей ${scV('+' + d.pct + '%')}.`; },
 getNextDesc: (lvl) => scNext(SKILLS.prThrift, lvl, n => `+${n.pct}%`),
 },
@@ -4497,16 +4825,26 @@ getNextDesc: (lvl) => scNext(SKILLS.fmSparks, lvl, n => `${n.pct}%`),
 fmSmith: {
 id: 'fmSmith', subclassId: 'dwarf_forgemaster', name: 'Рука мастера', type: 'passive',
 iconPng: 'img/skills/subclass/fmSmith.webp',
-maxLevel: 5,
-levels: [ { reroll: 20, save: 10 }, { reroll: 30, save: 12 }, { reroll: 40, save: 15 }, { reroll: 50, save: 17 }, { reroll: 60, save: 20 } ],
-getDesc: (lvl) => { const d = SKILLS.fmSmith.levels[lvl-1]; return `Пассивно, в кузнице: с шансом ${scV(d.reroll + '%')} редкость бросается дважды и берётся лучшая; ${scV(d.save + '%')} шанс не потратить материалы при создании вещей (не заготовок).`; },
-getNextDesc: (lvl) => scNext(SKILLS.fmSmith, lvl, n => `${n.reroll}% двойной бросок, ${n.save}% экономии`),
+maxLevel: 10,
+levels: [
+{ reroll: 20, save: 10 }, { reroll: 30, save: 12 }, { reroll: 40, save: 15 }, { reroll: 50, save: 17 }, { reroll: 60, save: 20 },
+{ reroll: 70, save: 23 }, { reroll: 80, save: 25 },
+{ reroll: 90, save: 28 }, { reroll: 100, save: 30 },
+{ reroll: 100, save: 33, thirdRollChance: 10 },
+],
+getDesc: (lvl) => { const d = SKILLS.fmSmith.levels[lvl-1]; return `Пассивно, в кузнице: с шансом ${scV(d.reroll + '%')} редкость бросается дважды и берётся лучшая.${d.thirdRollChance ? ` С шансом ${scV(d.thirdRollChance + '%')} добавляется третий бросок.` : ''} ${scV(d.save + '%')} шанс не потратить материалы при создании вещей (не заготовок).`; },
+getNextDesc: (lvl) => scNext(SKILLS.fmSmith, lvl, n => `${n.reroll}% двойной бросок${n.thirdRollChance ? `, ${n.thirdRollChance}% третий бросок` : ''}, ${n.save}% экономии`),
 },
 fmSmelt: {
 id: 'fmSmelt', subclassId: 'dwarf_forgemaster', name: 'Переплавка', type: 'passive',
 iconPng: 'img/skills/subclass/fmSmelt.webp',
-maxLevel: 5,
-levels: [ { pct: 30 }, { pct: 35 }, { pct: 40 }, { pct: 45 }, { pct: 50 } ],
+maxLevel: 10,
+levels: [
+{ pct: 30 }, { pct: 35 }, { pct: 40 }, { pct: 45 }, { pct: 50 },
+{ pct: 55 }, { pct: 60 },
+{ pct: 65 }, { pct: 70 },
+{ pct: 75 },
+],
 getDesc: (lvl) => { const d = SKILLS.fmSmelt.levels[lvl-1]; return `Пассивно: в кузнице появляется кнопка «Переплавка» — ненужное снаряжение (не надетое) превращается в ${scV(d.pct + '%')} материалов его рецепта.`; },
 getNextDesc: (lvl) => scNext(SKILLS.fmSmelt, lvl, n => `${n.pct}%`),
 },
@@ -4530,18 +4868,28 @@ getNextDesc: (lvl) => scNext(SKILLS.rmWard, lvl, n => `щит ${n.shield}%`),
 rmSteady: {
 id: 'rmSteady', subclassId: 'dwarf_runemaster', name: 'Твёрдая рука', type: 'passive',
 iconPng: 'img/skills/subclass/rmSteady.webp',
-maxLevel: 5,
-levels: [ { chance: 5 }, { chance: 6 }, { chance: 7 }, { chance: 8 }, { chance: 10 } ],
+maxLevel: 10,
+levels: [
+{ chance: 5 }, { chance: 6 }, { chance: 7 }, { chance: 8 }, { chance: 10 },
+{ chance: 11 }, { chance: 13 },
+{ chance: 14 }, { chance: 15 },
+{ chance: 16 },
+],
 getDesc: (lvl) => { const d = SKILLS.rmSteady.levels[lvl-1]; return `Пассивно, у мастерицы подгонки: шанс подгонки ${scV('+' + d.chance + '%')}, а неудача стоит половину цены.`; },
 getNextDesc: (lvl) => scNext(SKILLS.rmSteady, lvl, n => `+${n.chance}%`),
 },
 rmWeave: {
 id: 'rmWeave', subclassId: 'dwarf_runemaster', name: 'Руническая вязь', type: 'passive',
 iconPng: 'img/skills/subclass/rmWeave.webp',
-maxLevel: 5,
-levels: [ { chance: 40 }, { chance: 55 }, { chance: 70 }, { chance: 85 }, { chance: 100 } ],
-getDesc: (lvl) => { const d = SKILLS.rmWeave.levels[lvl-1]; return `Пассивно: с шансом ${scV(d.chance + '%')} случайный бонус подгонки бросается дважды и берётся лучший (для мага ценнее мана, HP и крит, потом опыт и добыча).`; },
-getNextDesc: (lvl) => scNext(SKILLS.rmWeave, lvl, n => `${n.chance}%`),
+maxLevel: 10,
+levels: [
+{ chance: 40 }, { chance: 55 }, { chance: 70 }, { chance: 85 }, { chance: 100 },
+{ chance: 100, thirdRollChance: 15 }, { chance: 100, thirdRollChance: 30 },
+{ chance: 100, thirdRollChance: 45 }, { chance: 100, thirdRollChance: 60 },
+{ chance: 100, thirdRollChance: 75 },
+],
+getDesc: (lvl) => { const d = SKILLS.rmWeave.levels[lvl-1]; return `Пассивно: с шансом ${scV(d.chance + '%')} случайный бонус подгонки бросается дважды и берётся лучший (для мага ценнее мана, HP и крит, потом опыт и добыча).${d.thirdRollChance ? ` С шансом ${scV(d.thirdRollChance + '%')} добавляется третий бросок.` : ''}`; },
+getNextDesc: (lvl) => scNext(SKILLS.rmWeave, lvl, n => n.thirdRollChance ? `${n.thirdRollChance}% на третий бросок` : `${n.chance}% на два броска`),
 },
 scSummon: {
 id: 'scSummon', subclassId: 'dwarf_stonecaller', name: 'Призвать элементаля', type: 'active', freeTurn: 0.3,
@@ -4564,16 +4912,26 @@ getNextDesc: (lvl) => scNext(SKILLS.scShards, lvl, n => `${n.pct}%`),
 scStoneblood: {
 id: 'scStoneblood', subclassId: 'dwarf_stonecaller', name: 'Каменная кровь', type: 'passive',
 iconPng: 'img/skills/subclass/scStoneblood.webp',
-maxLevel: 5,
-levels: [ { atk: 10 }, { atk: 14 }, { atk: 18 }, { atk: 21 }, { atk: 25 } ],
+maxLevel: 10,
+levels: [
+{ atk: 10 }, { atk: 14 }, { atk: 18 }, { atk: 21 }, { atk: 25 },
+{ atk: 29 }, { atk: 33 },
+{ atk: 36 }, { atk: 40 },
+{ atk: 44 },
+],
 getDesc: (lvl) => { const d = SKILLS.scStoneblood.levels[lvl-1]; return `Пассивно: элементали наследуют ваше поглощение урона и ${scV(d.atk + '%')} маг. атаки к удару.`; },
 getNextDesc: (lvl) => scNext(SKILLS.scStoneblood, lvl, n => `${n.atk}%`),
 },
 scFusion: {
 id: 'scFusion', subclassId: 'dwarf_stonecaller', name: 'Великое слияние', type: 'passive',
 iconPng: 'img/allies/elemental_great.webp',
-maxLevel: 5,
-levels: [ { mult: 1.26 }, { mult: 1.32 }, { mult: 1.38 }, { mult: 1.44 }, { mult: 1.5 } ],
+maxLevel: 10,
+levels: [
+{ mult: 1.26 }, { mult: 1.32 }, { mult: 1.38 }, { mult: 1.44 }, { mult: 1.5 },
+{ mult: 1.56 }, { mult: 1.62 },
+{ mult: 1.68 }, { mult: 1.74 },
+{ mult: 1.8 },
+],
 getDesc: (lvl) => { const d = SKILLS.scFusion.levels[lvl-1]; return `Пассивно: Великий элементаль получает ×${d.mult.toFixed(2)} от суммы трёх (вместо ×1.2).`; },
 getNextDesc: (lvl) => scNext(SKILLS.scFusion, lvl, n => `×${n.mult.toFixed(2)}`),
 },
@@ -4718,7 +5076,7 @@ grace: '+{evasionBonus}% к шансу увернуться.',
 discharge: 'Бьёт молнией и сбивает шкалу хода врагов на {atbReduction}%.',
 stormLegacy: 'Отвечает молнией на удары врага.',
 lightningSpeed: 'Уворот заполняет {value}% шкалы хода и заряжает Разряд.',
-chainMind: 'Атака с шансом {chance}% приближает повторное применение навыка на 1 ход.',
+chainMind: 'Разряд и Цепная молния с шансом {chance}% сокращают свою перезарядку на 1 ход.',
 orcRage: 'Сильный удар. Нужно от 50% здоровья. Если враг выжил, теряете {recoilPercent}% запаса здоровья.',
 spiritWrath: 'Бьёт магией Смерти. Нужно от 50% здоровья. Если враг выжил, теряете {recoilPercent}% запаса здоровья.',
 orcBlood: '+{healthRegen} здоровья в секунду в бою.',
@@ -5029,7 +5387,7 @@ function getSkillBrief(skill, rank, withMana = true, subclassId = state.player.s
 const p = state.player;
 const data = getSkillRankData(skill, rank) || skill.levels[skill.maxLevel - 1];
 const text = SUBCLASS_SKILL_BRIEFS[subclassId]?.[skill.id] || SKILL_BRIEFS[skill.id] || 'Подробности в Энциклопедии.';
-const effect = text.replace(/\{(\w+)\}/g, (_, field) => {
+let effect = text.replace(/\{(\w+)\}/g, (_, field) => {
 if (field === 'fireDamage') return formatSkillDamageRange(p.mAtk, data.multiplier, getElementDamageBonus('fire'));
 if (field === 'iceDamage') return formatSkillDamageRange(p.mAtk, data.multiplier, getElementDamageBonus('ice'));
 if (field === 'weaponDamage') return formatSkillDamageRange(p.pAtk, data.multiplier);
@@ -5037,6 +5395,9 @@ if (field === 'manaRegen') return SKILL_TEXT_NUMBER.format(skill.getRegen(rank, 
 if (field === 'healthRegen') return SKILL_TEXT_NUMBER.format(skill.getRegen(rank, p.maxHp));
 return SKILL_TEXT_NUMBER.format(data[field]);
 });
+if (skill.id === 'stormLegacy' && data.bonusDamage) effect += ` Урон ответной молнии +${data.bonusDamage}.`;
+if (skill.id === 'chainMind' && data.extraChance) effect += ` Шанс снять ещё 1 ход — ${data.extraChance}%.`;
+if (data.thirdRollChance) effect += ` Шанс третьего броска — ${data.thirdRollChance}%.`;
 if (!withMana) return effect;
 if (skill.id === 'tpRadiance') return `${effect} ${SKILL_TEXT_NUMBER.format(data.mp)} маны за ход.`;
 if (data.mpCost > 0) return `${effect} ${data.mpCost} маны.`;
@@ -6097,6 +6458,15 @@ return Math.min(50, total);
 
 // ==== ФАЙЛ js/data/changelog.js ====
 const CHANGELOG = [
+{
+version: 'v0.52.2',
+date: '21.12.2026',
+title: 'Восстановление пассивных навыков',
+changes: [
+{ icon: '📚', text: 'Восстановлены оригинальные десять рангов всех 79 пассивных навыков из v0.50. Уже изученные ранги и очки навыков не сбрасываются.' },
+{ icon: '⚡', text: 'Снова работают эффекты старших рангов Наследия Грозы, Цепного разума, Руки мастера и Рунической вязи.' },
+],
+},
 {
 version: 'v0.52.1',
 date: '21.12.2026',
@@ -29188,6 +29558,19 @@ return;
 ;
 
 // ==== ФАЙЛ js/systems/battle-player-attack.js ====
+function applyChainMind(skillId, notes) {
+const data = getSkillData('chainMind');
+if (!data) return;
+const bonus = typeof subclassChainMindBonus === 'function' ? subclassChainMindBonus() : 0;
+const chance = data.chance + (data.extraChance || 0) + bonus;
+const roll = Math.random() * 100;
+if (roll >= chance) return;
+const cut = roll < chance - 100 ? 2 : 1;
+const cooldowns = state.battle.skillCooldowns;
+cooldowns[skillId] = Math.max(0, (cooldowns[skillId] || 0) - cut);
+notes.push(`🧠 Цепной разум: КД −${cut}`);
+if (typeof subclassOnChainMind === 'function') subclassOnChainMind();
+}
 function getLifeXpMultiplier() {
 return 1 + (getSkillData('forestBlessing')?.lifeXpBonusPercent || 0) / 100;
 }
@@ -29411,12 +29794,7 @@ cutMonstersATB(atbReduction);
 if (zeroed && typeof onDischargeZeroed === 'function') onDischargeZeroed(m);
 spawnFloatDamage('fighter-monster', dmg, 'magic');
 const notes = [`ATB −${data.atbReduction}%`];
-const chainData = getSkillData('chainMind');
-if (chainData?.chance && Math.random() * 100 < chainData.chance + (typeof subclassChainMindBonus === 'function' ? subclassChainMindBonus() : 0)) {
-state.battle.skillCooldowns[skill.id] = Math.max(0, (state.battle.skillCooldowns[skill.id] || 0) - 1);
-notes.push('🧠 Цепной разум: КД −1');
-if (typeof subclassOnChainMind === 'function') subclassOnChainMind();
-}
+applyChainMind(skill.id, notes);
 if (typeof subclassAfterDischarge === 'function') notes.push(subclassAfterDischarge(m, dmg));
 logCombat(`⚡ ${skill.name}: ${dmg}`, 'log-entry player-magic', notes.filter(Boolean).join(' · '));
 }
@@ -29831,12 +30209,7 @@ return { m, ...aoeMagHit(m, data.multiplier * k, 'lightning'), type: 'magic', fx
 const r = aoeApply(hits);
 aoeGiveXp(skill);
 if (conductor) notes.push('проводник: молния не слабеет');
-const cd = getSkillData('chainMind');
-if (cd?.chance && Math.random() * 100 < cd.chance + (typeof subclassChainMindBonus === 'function' ? subclassChainMindBonus() : 0)) {
-state.battle.skillCooldowns[skill.id] = Math.max(0, (state.battle.skillCooldowns[skill.id] || 0) - 1);
-notes.push('🧠 Цепной разум: КД −1');
-if (typeof subclassOnChainMind === 'function') subclassOnChainMind();
-}
+applyChainMind(skill.id, notes);
 line = `⚡ ${skill.name}: ${r.total} (прыжков: ${hits.length})`;
 if (typeof subclassAfterChain === 'function') notes.push(subclassAfterChain(hits));
 break;
@@ -33647,8 +34020,13 @@ function subclassForgeRarity() {
 const r1 = rollRarity(CRAFT_RARITY_OVERRIDES);
 const d = hasSubclass('dwarf_forgemaster') ? scSkillData('fmSmith') : null;
 if (!d || Math.random() * 100 >= d.reroll) return r1;
-const r2 = rollRarity(CRAFT_RARITY_OVERRIDES);
-return RARITY_ORDER.indexOf(r2) > RARITY_ORDER.indexOf(r1) ? r2 : r1;
+const rolls = d.thirdRollChance && Math.random() * 100 < d.thirdRollChance ? 3 : 2;
+let best = r1;
+for (let i = 1; i < rolls; i++) {
+const rarity = rollRarity(CRAFT_RARITY_OVERRIDES);
+if (RARITY_ORDER.indexOf(rarity) > RARITY_ORDER.indexOf(best)) best = rarity;
+}
+return best;
 }
 function subclassForgeSaveMaterials() {
 const d = hasSubclass('dwarf_forgemaster') ? scSkillData('fmSmith') : null;
@@ -33667,9 +34045,17 @@ function subclassRefinePick(pool) {
 const first = pool[Math.floor(Math.random() * pool.length)];
 const d = hasSubclass('dwarf_runemaster') ? scSkillData('rmWeave') : null;
 if (!d || Math.random() * 100 >= d.chance) return first;
-const second = pool[Math.floor(Math.random() * pool.length)];
-const rank = b => { const i = RUNE_WEAVE_RANK.indexOf(b.key); return i < 0 ? 99 : i; };
-return rank(second) < rank(first) ? second : first;
+const rank = bonus => {
+const index = RUNE_WEAVE_RANK.indexOf(bonus.key);
+return index < 0 ? Infinity : index;
+};
+const rolls = d.thirdRollChance && Math.random() * 100 < d.thirdRollChance ? 3 : 2;
+let best = first;
+for (let i = 1; i < rolls; i++) {
+const candidate = pool[Math.floor(Math.random() * pool.length)];
+if (rank(candidate) < rank(best)) best = candidate;
+}
+return best;
 }
 function smeltAvailable() {
 return hasSubclass('dwarf_forgemaster') && !!scSkillData('fmSmelt');
@@ -34792,7 +35178,7 @@ state.battle.drowHitCounter++;
 if (state.battle.drowHitCounter >= (typeof subclassStormLegacyFreq === 'function' ? subclassStormLegacyFreq(stormData.frequency) : stormData.frequency)) {
 state.battle.drowHitCounter = 0;
 const lightningLvl = getElementLevel('lightning');
-const stormDmg = monsterTagDmg(m, 5 + lightningLvl + (typeof subclassStormLegacyBonus === 'function' ? subclassStormLegacyBonus() : 0), ['magic', 'lightning']);
+const stormDmg = monsterTagDmg(m, 5 + lightningLvl + (stormData.bonusDamage || 0) + (typeof subclassStormLegacyBonus === 'function' ? subclassStormLegacyBonus() : 0), ['magic', 'lightning']);
 m.hp -= stormDmg;
 spawnFloatDamage('fighter-monster', stormDmg, 'magic');
 logCombat(`⚡ Наследие Грозы! Ответный удар Молнией на ${stormDmg} урона!`, 'log-entry player-magic');

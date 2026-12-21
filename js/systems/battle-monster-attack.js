@@ -136,7 +136,7 @@ function monsterStrike(attacker, skill, raidHit) {
     logCombat(`💨 ${p.name} уворачивается от ${m.name}.`, 'log-entry');
 
     // ---- НОВОЕ (v0.16): Скорость молнии (lightningSpeed) ----
-    // v0.23: +10/20/30/40/50% ATB по уровню; перебор сверх 100% — на следующий ход;
+    // v0.23: +10–100% ATB по уровню; перебор сверх 100% — на следующий ход;
     //        после срабатывания — перезарядка 2 хода героя (дебафф lsCooldown).
     const lsData = getSkillData('lightningSpeed');
     if (lsData && !getDebuff('player', 'lsCooldown')) {
@@ -372,9 +372,9 @@ function monsterStrike(attacker, skill, raidHit) {
         if (state.battle.drowHitCounter >= (typeof subclassStormLegacyFreq === 'function' ? subclassStormLegacyFreq(stormData.frequency) : stormData.frequency)) {
           state.battle.drowHitCounter = 0; // Сбрасываем счётчик
           
-          // Урон = 5 + уровень Молнии
+          // Старшие ранги усиливают ответку, когда она уже срабатывает на каждый удар.
           const lightningLvl = getElementLevel('lightning');
-          const stormDmg = monsterTagDmg(m, 5 + lightningLvl + (typeof subclassStormLegacyBonus === 'function' ? subclassStormLegacyBonus() : 0), ['magic', 'lightning']);   // v0.36: теги твари
+          const stormDmg = monsterTagDmg(m, 5 + lightningLvl + (stormData.bonusDamage || 0) + (typeof subclassStormLegacyBonus === 'function' ? subclassStormLegacyBonus() : 0), ['magic', 'lightning']);   // v0.36: теги твари
           
           m.hp -= stormDmg;
           spawnFloatDamage('fighter-monster', stormDmg, 'magic');
