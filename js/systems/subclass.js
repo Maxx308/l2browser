@@ -3315,7 +3315,7 @@ function dwarfApplyPassives(p) {
     const l = scSkillData('prLode'); if (l) p.skillBonuses.push(`Жила (ур.${scSkillLvl('prLode')}): ресурсы +${l.pct}%`);
     const t = scSkillData('prThrift'); if (t) p.skillBonuses.push(`Скупой расчёт (ур.${scSkillLvl('prThrift')}): Оболы +${t.pct}%`);
   } else if (p.subclass === 'dwarf_forgemaster') {
-    const s = scSkillData('fmSmith'); if (s) p.skillBonuses.push(`Рука мастера (ур.${scSkillLvl('fmSmith')}): двойной бросок редкости ${s.reroll}%, экономия материалов ${s.save}%`);
+    const s = scSkillData('fmSmith'); if (s) p.skillBonuses.push(`Рука мастера (ур.${scSkillLvl('fmSmith')}): двойной бросок редкости ${s.reroll}%, экономия материалов ${s.save}% (кроме заготовок)`);
   } else if (p.subclass === 'dwarf_runemaster') {
     const s = scSkillData('rmSteady'); if (s) p.skillBonuses.push(`Твёрдая рука (ур.${scSkillLvl('rmSteady')}): подгонка +${s.chance}%, неудача за полцены`);
   }
@@ -3395,7 +3395,7 @@ function subclassBonusLoot(m, greedN) {
   const p = state.player;
   if (!scIsDwarf() || !m) return;
   const giveOre = (why) => {
-    addToInventory({ name: 'Руда железа', icon: 'img/materials/iron_ore.webp', type: 'material', sellPrice: 3, qty: 1 });
+    addToInventory({ name: 'Руда железа', icon: 'img/materials/iron_ore.webp', type: 'material', sellPrice: MATERIAL_SELL_PRICES.get('Руда железа'), qty: 1 });
     logLoot(`⛏ Руда железа`, 'log-loot', why);
   };
   if (p.subclass === 'dwarf_prospector' && greedN > 0 && Math.random() * 100 < 10 * greedN) giveOre(`метки Жадности ×${greedN}`);
@@ -3777,7 +3777,7 @@ function smeltSourceItem(name) {
     const r = (RECIPES[cat] || []).find(x => x && x.result && x.result.name === name);
     if (r) return { name, icon: r.result.icon, type: r.result.type || 'material', sellPrice: r.result.sellPrice || 1 };
   }
-  const pools = [typeof MONSTERS !== 'undefined' ? MONSTERS : [], typeof MINE_MONSTERS !== 'undefined' ? MINE_MONSTERS : [], typeof OUTSKIRTS_MONSTERS !== 'undefined' ? OUTSKIRTS_MONSTERS : []];
+  const pools = [typeof MONSTERS !== 'undefined' ? MONSTERS : [], typeof MINE_MONSTERS !== 'undefined' ? MINE_MONSTERS : [], typeof OUTSKIRTS_MONSTERS !== 'undefined' ? OUTSKIRTS_MONSTERS : [], typeof BELLY_MONSTERS !== 'undefined' ? BELLY_MONSTERS : []];
   for (const pool of pools) {
     for (const mon of (Array.isArray(pool) ? pool : Object.values(pool))) {
       const dr = (mon.drops || []).find(x => x.name === name);

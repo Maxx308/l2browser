@@ -324,6 +324,13 @@ function loadSlotAndStart(slotIndex, opts) {
   // ниже перекрывает ВСЕ поля игрока: наследовать что-то от предыдущего героя нельзя.
   // Раньше каждое новое поле требовало отдельной строки в этом месте — и забытая
   // строка тихо передавала значение прошлого героя.
+  // Отдельная локальная копия до соло-миграции: обычный авто-бэкап может перезаписаться.
+  if ((Number(saved.v) || 0) < 4) {
+    try {
+      const key = 'l2browser_pre_solo_' + (saved.uid || slotOwnerId() || 'local') + '_' + slotIndex;
+      if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(saved));
+    } catch (e) { console.warn('[save] не удалось сохранить дорелизную копию', e); }
+  }
   migrateSavePayload(saved);
   if (saved.cloudSeen && typeof SLOT_CLOUD_SEEN !== 'undefined') SLOT_CLOUD_SEEN[slotIndex] = true;   // v0.36.4
   Object.assign(state.player, saved.player);
@@ -363,10 +370,10 @@ function loadSlotAndStart(slotIndex, opts) {
       logLoot('✨ Пыль пересчитана: запасы, выход с распыления и цены Алхимика поделены на 10. Ценность пыли не изменилась — просто числа стали меньше.', 'log-info');
     }, 1900);
   }
-  if (refineFlatChanged) setTimeout(() => logLoot('🔧 Бонусы подгонки HP, MP и реген пересчитаны: на вещах тира 2 и выше они теперь больше.', 'log-info'), 1700);
+  if (refineFlatChanged) setTimeout(() => logLoot('🔧 Бонусы подгонки пересчитаны под новый баланс; уровни подгонки сохранены.', 'log-info'), 1700);
   if (jewelryChanged) setTimeout(() => {
     showToast('💍', 'Бижутерия пересчитана: вехи подгонки теперь дают опыт и мастерство');
-    logLoot('💍 Вехи подгонки бижутерии теперь дают опыт (ожерелья), мастерство (кольца) и одно из двух (серьги) вместо маг. защиты.', 'log-info');
+    logLoot('💍 Вехи подгонки бижутерии пересчитаны под новый баланс; выбранные бонусы сохранены.', 'log-info');
   }, 1500);
 
   // НОВОЕ (v0.13o): если игрок НЕ админ — принудительно cheatRate = 1.

@@ -15,7 +15,7 @@
 //  Больше ничего править не нужно.
 // ========================================================
 
-const SAVE_VERSION = 3;
+const SAVE_VERSION = 4;
 
 // Полная форма игрока. Ключ, которого нет в сейве, получает отсюда значение.
 // Порядок и содержимое повторяют state.js — держать их в согласии.
@@ -168,6 +168,18 @@ function saveNormalizePlayer(p) {
 
 // Миграции по версиям. Ключ — версия, С КОТОРОЙ обновляемся.
 const SAVE_MIGRATIONS = {
+  // 3 → 4: сохраняем уровень и процент накопленного опыта, без скачка уровней.
+  3: ({ player }) => {
+    const lv = Number(player.level) || 1;
+    const prev = Number(player.xpNext);
+    const xp = Number(player.xp);
+    const cap = player.ilgradOpen ? MAX_PLAYER_LEVEL : LEVEL_CAP_BEFORE_ILGRAD;
+    if (lv < cap && Number.isFinite(prev) && prev > 0) {
+      const next = getXpForLevel(lv + 1);
+      player.xp = Math.min(next - 1, Math.max(0, Math.floor((Number.isFinite(xp) ? xp : 0) / prev * next)));
+      player.xpNext = next;
+    }
+  },
   // 0 → 1: приведение к единой форме (поля, типы) — сама нормализация ниже.
   1: ({ player }) => {
     if (!saveIsPlainObject(player.huntPace)) return;

@@ -51,6 +51,8 @@ function tryRefineItem(item) {
     return { success: false, reason: 'Нет предмета', price: 0, bonus: null, isMilestone: false, newLevel: 0 };
   }
 
+  migrateJewelryMilestones(item);
+  migrateRefineFlatBonuses(item);
   const tier = getItemTier(item);
   const maxRefine = getMaxRefine(tier);
   const currentLevel = item.refineLevel || 0;
@@ -123,6 +125,8 @@ function tryRefineItem(item) {
     const key = bonus.key;
     item.refineBonuses[key] = Math.round(((item.refineBonuses[key] || 0) + bonus.value) * 100) / 100;
   }
+  item.soloRefineV = 1;
+  item.soloJewelryV = 1;
   item.refineFlatV = REFINE_FLAT_VERSION;   // v0.25: HP/MP/реген уже по таблице тиров — миграция не тронет
   if (typeof annalsFirst === 'function') annalsFirst('refine');   // v0.32: летопись — первая подгонка
   if (isMilestone && typeof markDeed === 'function') markDeed('refine.milestone');   // v0.31: тема у мастерицы

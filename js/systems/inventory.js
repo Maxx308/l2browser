@@ -145,6 +145,15 @@ function refreshT5MaterialIcon(item) {
   if (icon) item.icon = normalizeIconHtml(icon);
 }
 
+// Иконки еды в старых сохранениях берём из текущего рецепта, а не из сохранённой заглушки.
+function refreshFoodIcon(item) {
+  if (item?.type !== 'food') return;
+  const id = item.food?.dish || item.food?.kind;
+  const recipe = RECIPES.consumables.find(r => r.result?.type === 'food' && r.id === id)
+    || RECIPES.consumables.find(r => r.result?.type === 'food' && r.result.name === item.name);
+  if (recipe?.result.icon) item.icon = normalizeIconHtml(recipe.result.icon);
+}
+
 // ---------- ДОБАВЛЕНИЕ ПРЕДМЕТА ----------
 function addToInventory(drop) {
   const p = state.player;
@@ -937,6 +946,7 @@ function migrateOldPatchedSet() {
 
     // ---- 2. Иконки заготовок Т5 и старые пути без HTML ----
     refreshT5MaterialIcon(item);
+    refreshFoodIcon(item);
     if (typeof item.icon === 'string' && item.icon.startsWith('img/')) {
       item.icon = `<img src="${item.icon}" alt="" style="width:100%;height:100%;object-fit:contain;">`;
     }

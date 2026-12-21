@@ -154,6 +154,7 @@ function loadStorage() {
     }
     arr.forEach(syncArmorDefense);
     arr.forEach(refreshT5MaterialIcon);
+    arr.forEach(refreshFoodIcon);
     // v0.33: старые рубины и сапфиры (обычный дроп) изъяты — со склада тоже
     const items = typeof isRetiredGem === 'function' ? arr.filter(i => !isRetiredGem(i)) : arr;
     storageReadFailed = false;

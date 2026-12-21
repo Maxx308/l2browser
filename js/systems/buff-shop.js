@@ -22,7 +22,7 @@ function buffShopDef(kind) {
   if (kind === 'guild') {
     return {
       kind, defs: Object.values(GUILD_BUFFS).filter(buff => isGuildBuffSoldInTown(buff, p.currentLocation)), store: p.guildBuffs,
-      price: (b) => b.price,
+      price: (b) => getScaledBuffPrice(b.price),
       icon: (b) => b.icon || '',
       emoji: '🔮', listId: 'guild-list', barId: 'guild-setbar',
     };

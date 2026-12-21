@@ -16,6 +16,14 @@
 // ==== ОБЩИЕ ====
 const CHEAT_MULTIPLIER = 10;
 
+// ==== ВЛАДЕНИЕ ОРУЖИЕМ И СТИХИЯМИ ====
+// Суммарный опыт: 20 × уровень². Сила: +1.5% за уровень, до +150%.
+const PROFICIENCY_MAX_LEVEL = 100;
+const PROFICIENCY_XP_FACTOR = 20;
+const PROFICIENCY_DAMAGE_PER_LEVEL = 1.5;
+const PROFICIENCY_XP_THRESHOLDS = Object.freeze(Array.from({ length: PROFICIENCY_MAX_LEVEL }, (_, i) => PROFICIENCY_XP_FACTOR * (i + 1) ** 2));
+const PROFICIENCY_DMG_BONUS = Object.freeze(Array.from({ length: PROFICIENCY_MAX_LEVEL }, (_, i) => PROFICIENCY_DAMAGE_PER_LEVEL * (i + 1)));
+
 // ==== МАНА ====
 const MP_COST_PER_ATTACK = 5;
 const MP_REGEN_BASE_OUT = 1;
@@ -248,17 +256,13 @@ const MAX_PLAYER_LEVEL = 40;
 const LEVEL_CAP_BEFORE_ILGRAD = 20;
 const XP_MONSTER_MULTIPLIER = 3;
 const BELLY_PROGRESSION_LEVEL = 30;
-const BELLY_XP_REQUIREMENTS = {
-  31: 2_350_000,
-  32: 2_550_000,
-  33: 2_750_000,
-  34: 2_975_000,
-  35: 3_175_000,
-  36: 3_425_000,
-  37: 3_650_000,
-  38: 3_900_000,
-  39: 4_175_000,
-  40: 4_450_000,
+// Соло-тест: ориентир по убийствам без рекламы.
+const SOLO_XP_REQUIREMENTS = {
+  2: 112, 3: 206, 4: 318, 5: 444,
+  6: 1213, 7: 1529, 8: 1868, 9: 2229, 10: 2611,
+  11: 4303, 12: 4903, 13: 5528, 14: 6178, 15: 6852, 16: 7548, 17: 8267, 18: 9007, 19: 9767, 20: 10549,
+  21: 24544, 22: 26317, 23: 28132, 24: 29986, 25: 31880, 26: 33812, 27: 35781, 28: 37787, 29: 39829, 30: 41907,
+  31: 58412, 32: 61261, 33: 64154, 34: 67093, 35: 70074, 36: 73099, 37: 76166, 38: 79274, 39: 82424, 40: 85614
 };
 
 // Потолок конкретного героя. Пока Ильград закрыт — 20, чтобы ничего не менялось для остальных.
@@ -270,7 +274,7 @@ function getMaxPlayerLevel() {
 function getXpForLevel(level) {
   if (level <= 1) return 0;
   if (level > MAX_PLAYER_LEVEL) return Infinity;
-  return BELLY_XP_REQUIREMENTS[level] ?? Math.floor(50 * Math.pow(level, 2.5));
+  return SOLO_XP_REQUIREMENTS[level] ?? Math.floor(50 * Math.pow(level, 2.5));
 }
 
 // Общий опыт, накопленный от 1 до level.
@@ -336,13 +340,7 @@ function canWearByLevel(item) {
 //  ПОДГОНКА (REFINE)
 // ========================================================
 
-const REFINE_PRICE_BY_TIER = {
-  1: 500,
-  2: 2000,
-  3: 5000,
-  4: 20000,
-  5: 80000,
-};
+const REFINE_PRICE_BY_TIER = { 1: 150, 2: 500, 3: 1500, 4: 5000, 5: 10000 };
 
 const REFINE_CHANCE_STEP = 5;
 const REFINE_CHANCE_DROP = 10;
@@ -416,14 +414,15 @@ function getMilestoneBonus(item, milestoneIndex) {
 //  Ключи в refineBonuses: xpMsPercent / profMsPercent (подписываются «вехи»).
 // ========================================================
 const JEWELRY_MILESTONE_BY_TIER = {
-  1: { necklace: 2, ring: 1,   earringXp: 1, earringProf: 0.5 },
-  2: { necklace: 3, ring: 1.5, earringXp: 2, earringProf: 1 },
-  3: { necklace: 5, ring: 2,   earringXp: 3, earringProf: 1 },
-  4: { necklace: 7, ring: 3,   earringXp: 4, earringProf: 1.5 },   // v0.37
+  1: { necklace: 3, ring: 2, earringXp: 2, earringProf: 1 },
+  2: { necklace: 5, ring: 3, earringXp: 3, earringProf: 2 },
+  3: { necklace: 7, ring: 4, earringXp: 4, earringProf: 3 },
+  4: { necklace: 9, ring: 5, earringXp: 5, earringProf: 4 },
+  5: { necklace: 12, ring: 7, earringXp: 7, earringProf: 5 }
 };
 
 function getJewelryMilestoneValues(item) {
-  const t = Math.min(4, Math.max(1, getItemTier(item)));
+  const t = Math.min(5, Math.max(1, getItemTier(item)));
   return JEWELRY_MILESTONE_BY_TIER[t];
 }
 
@@ -440,9 +439,23 @@ function getJewelryMilestoneBonus(item) {
 // Старая бижутерия: вехи были маг. защитой (mDefFlat). Пересчитываем по новым правилам.
 // Случайные бонусы подгонки не трогаем. Возвращает true, если предмет изменился.
 function migrateJewelryMilestones(item) {
-  if (!item || !item.refineBonuses || !item.refineBonuses.mDefFlat) return false;
+  if (!item || !item.refineBonuses || item.soloJewelryV === 1) return false;
   if (item.type !== 'ring' && item.type !== 'earring' && item.type !== 'necklace') return false;
   const rb = item.refineBonuses;
+  item.soloJewelryV = 1;
+  if (!rb.mDefFlat) {
+    // Старые вехи остаются теми же бросками: пересчитываем только значение.
+    const tier = Math.min(4, Math.max(1, getItemTier(item)));
+    const old = [{necklace:2,ring:1,earringXp:1,earringProf:0.5},
+      {necklace:3,ring:1.5,earringXp:2,earringProf:1},
+      {necklace:5,ring:2,earringXp:3,earringProf:1},
+      {necklace:7,ring:3,earringXp:4,earringProf:1.5}][tier-1];
+    const v = getJewelryMilestoneValues(item);
+    const key = item.type === 'ring' ? 'ring' : item.type === 'necklace' ? 'necklace' : (rb.xpMsPercent ? 'earringXp' : 'earringProf');
+    const stat = key === 'ring' || key === 'earringProf' ? 'profMsPercent' : 'xpMsPercent';
+    if (rb[stat]) rb[stat] = Math.round(rb[stat] / old[key] * v[key] * 100) / 100;
+    return true;
+  }
   delete rb.mDefFlat;
   const n = Math.floor((item.refineLevel || 0) / 5);
   for (let i = 1; i <= n; i++) {
@@ -537,7 +550,18 @@ function getRefineFlatValues(tier) {
 // Старые вещи: HP/MP/реген выпадали по 10 / 10 / 0.1 на любом тире.
 // Число бросков = значение ÷ старый шаг → умножаем на значение своего тира. Возвращает true, если предмет изменился.
 function migrateRefineFlatBonuses(item) {
-  if (!item || !item.refineBonuses || (item.refineFlatV || 0) >= REFINE_FLAT_VERSION) return false;
+  if (!item || !item.refineBonuses) return false;
+  let soloChanged = false;
+  if (item.soloRefineV !== 1) {
+    const tier = Math.min(5, Math.max(1, getItemTier(item)));
+    const r = item.refineBonuses;
+    for (const [k,mul] of [['xpBonusPercent',tier],['profBonusPercent',tier],['goldBonusPercent',tier],['dropBonusPercent',0.5+0.5*tier]]) {
+      if (r[k]) r[k] = Math.round(r[k] * mul * 100) / 100;
+    }
+    item.soloRefineV = 1;
+    soloChanged = true;
+  }
+  if ((item.refineFlatV || 0) >= REFINE_FLAT_VERSION) return soloChanged;
   const rb = item.refineBonuses;
   const v = getRefineFlatValues(getItemTier(item));
   const rescale = (key, oldStep, newStep) => {
@@ -554,7 +578,7 @@ function migrateRefineFlatBonuses(item) {
     rescale('mpRegenOutBonus', 0.1, v.regen),
   ].some(Boolean);
   item.refineFlatV = REFINE_FLAT_VERSION;
-  return changed;
+  return changed || soloChanged;
 }
 
 function migrateRefineFlatList(list) {
@@ -565,6 +589,8 @@ function migrateRefineFlatList(list) {
 
 function getRefineBonusPool(item) {
   const v = getRefineFlatValues(getItemTier(item));
+  const tier = Math.min(5, Math.max(1, getItemTier(item)));
+  const drop = 0.5 + 0.5 * tier;
   const base = [
     { key: 'hpBonus',         value: v.hp,    label: `+${v.hp} HP` },
     { key: 'mpBonus',         value: v.mp,    label: `+${v.mp} MP` },
@@ -572,10 +598,10 @@ function getRefineBonusPool(item) {
     { key: 'mpRegenOutBonus', value: v.regen, label: `+${v.regen} MP/сек` },
     { key: 'accuracyBonus',   value: 1,    label: '+1 Точность' },
     { key: 'evasionBonus',    value: 1,    label: '+1 Уворот' },
-    { key: 'xpBonusPercent',  value: 1,    label: '+1% Опыт' },
-    { key: 'profBonusPercent', value: 1,   label: '+1% Владение' },
-    { key: 'goldBonusPercent', value: 1,   label: '+1% Оболы' },
-    { key: 'dropBonusPercent', value: 1,   label: '+1% Дроп' },
+    { key: 'xpBonusPercent', value: tier, label: `+${tier}% Опыт` },
+    { key: 'profBonusPercent', value: tier, label: `+${tier}% Владение` },
+    { key: 'goldBonusPercent', value: tier, label: `+${tier}% Оболы` },
+    { key: 'dropBonusPercent', value: drop, label: `+${drop}% Дроп` },
   ];
 
   const type = item.type;
@@ -801,7 +827,7 @@ function addBuffTime(current, add) {
 
 // Цена баффа таверны: фиксированная — 1000.
 function getTavernBuffPrice() {
-  return TAVERN_BUFF_PRICE_BASE;
+  return getScaledBuffPrice(TAVERN_BUFF_PRICE_BASE);
 }
 
 // --------------------------------------------------------
@@ -870,3 +896,5 @@ function formatRarityBonus(bonusStats) {
   });
   return parts.join(', ');
 }
+
+function getScaledBuffPrice(base) { const lv = state.player.level || 1; return Math.max(1, Math.round(base * (lv < 10 ? 0.15 : lv < 20 ? 0.5 : 1))); }

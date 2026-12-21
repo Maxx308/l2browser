@@ -51,12 +51,12 @@ function renderSoulHuntBar() {
     const gemName = loc.gems[id];
     const def = SOUL_GEM_ITEMS[gemName];
     const on = i <= cap;
-    const stones = Object.values(SOUL_STONES_BY_VARIANT);
-    const tip = `Душа ${t.gemGen} (${gemName})\n` +
-      `Шанс: до ${String(t.chance).replace('.', ',')}% на монстра — ${formatSoulFrequency(t.chance)}\n` +
+    const stones = Object.values(SOUL_STONES_BY_VARIANT).map(n => n * SOLO_SOUL_DUST[state.player.currentLocation]);
+    const tip = `Душа ${t.gemGen} (${ALCHEMY_DUST[id].name})\n` +
+      `Шанс: до ${String(soulChance(t.id)).replace('.', ',')}% на монстра — ${formatSoulFrequency(soulChance(t.id))}\n` +
       `Столько у самой сильной твари локации, у слабых реже\n` +
       `Монстр: здоровье и мана ×${t.hpMult}, точность ×${String(t.accMult).replace('.', ',')}\n` +
-      `Камней: ${stones.join(' / ')} (обычный / Древний / Кровавый)\n` +
+      `Пыли: ${stones.join(' / ')} (обычный / Древний / Кровавый)\n` +
       (i === 0 ? 'Зелёные души встречаются всегда' : (on ? 'Нажмите, чтобы искать только до предыдущего камня' : 'Нажмите, чтобы искать и такие души'));
     const icon = def ? `<img src="${def.icon}" alt="" onerror="this.style.display='none'">` : '';
     return `<button type="button" class="soul-gem soul-${id}${on ? ' on' : ''}" style="--soul:${t.color}" ` +
@@ -103,8 +103,8 @@ function rollMonsterSoul(m) {
   let r = Math.random() * 100;
   for (let i = 0; i <= cap; i++) {
     const t = SOUL_TYPES[SOUL_ORDER[i]];
-    if (r < t.chance * k) return t.id;
-    r -= t.chance * k;
+    if (r < soulChance(t.id) * k) return t.id;
+    r -= soulChance(t.id) * k;
   }
   return null;
 }
@@ -186,21 +186,24 @@ function addSoulGems(name, count) {
 // Из onMonsterDeath.
 function soulsOnMonsterDeath(m) {
   if (!m || !m.soul) return;
-  const loc = getSoulLocation();
-  const name = loc && loc.gems[m.soul];
-  if (!name) return;
-  const count = SOUL_STONES_BY_VARIANT[m.variantId] || 1;
-  const got = addSoulGems(name, count);
-  // «Добыча за сессию» (battle-session.js): камни идут мимо addToInventory — записываем сами
+  const dust = ALCHEMY_DUST[m.soul];
+  const base = SOLO_SOUL_DUST[state.player.currentLocation];
+  if (!dust || !base) return;
+  const count = base * (SOUL_STONES_BY_VARIANT[m.variantId] || 1);
+  const before = getDustCount(m.soul);
+  addDustToInventory(m.soul, count);
+  const got = getDustCount(m.soul) - before;
   if (typeof bsessNoteLoot === 'function') {
-    const def = SOUL_GEM_ITEMS[name];
-    bsessNoteLoot({ name, icon: def.icon, rarity: def.color, type: 'material' }, count, got > 0);
+    const loot = {name:dust.name, icon: SVG[dust.icon], rarity:m.soul, type:'material'};
+    if (got > 0) bsessNoteLoot(loot, got, true);
+    if (count > got) bsessNoteLoot(loot, count - got, false);
   }
-  if (got <= 0) return;
+  if (!got) return;
   const t = SOUL_TYPES[m.soul];
-  logLoot(`💎 ${name}${got > 1 ? ' ×' + got : ''}`, 'log-loot soul-loot rarity-' + m.soul, `душа ${t.gemGen}`);
-  showToast('💎', `${name}${got > 1 ? ' ×' + got : ''}`);
-  if (typeof annalsFirst === 'function') annalsFirst('soul.taken', { gem: t.gem });
+  renderInventory();
+  logLoot(`💎 ${dust.name} ×${got}`, 'log-loot soul-loot rarity-' + m.soul, `душа ${t.gemGen}`);
+  showToast('💎', `${dust.name} ×${got}`);
+  if (typeof annalsFirst === 'function') annalsFirst('soul.taken', {gem:t.gem});
   if (typeof bumpChronicleCounter === 'function') bumpChronicleCounter('soulGems', got);
 }
 

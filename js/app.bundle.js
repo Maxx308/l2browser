@@ -1,6 +1,11 @@
-// L2 BROWSER — СБОРКА v0.51 (build.js; правки — в js/**, а не сюда). Файлов: 117
+// L2 BROWSER — СБОРКА v0.52 (build.js; правки — в js/**, а не сюда). Файлов: 117
 // ==== ФАЙЛ js/data/config.js ====
 const CHEAT_MULTIPLIER = 10;
+const PROFICIENCY_MAX_LEVEL = 100;
+const PROFICIENCY_XP_FACTOR = 20;
+const PROFICIENCY_DAMAGE_PER_LEVEL = 1.5;
+const PROFICIENCY_XP_THRESHOLDS = Object.freeze(Array.from({ length: PROFICIENCY_MAX_LEVEL }, (_, i) => PROFICIENCY_XP_FACTOR * (i + 1) ** 2));
+const PROFICIENCY_DMG_BONUS = Object.freeze(Array.from({ length: PROFICIENCY_MAX_LEVEL }, (_, i) => PROFICIENCY_DAMAGE_PER_LEVEL * (i + 1)));
 const MP_COST_PER_ATTACK = 5;
 const MP_REGEN_BASE_OUT = 1;
 const MP_REGEN_BASE_IN = 0.5;
@@ -155,17 +160,12 @@ const MAX_PLAYER_LEVEL = 40;
 const LEVEL_CAP_BEFORE_ILGRAD = 20;
 const XP_MONSTER_MULTIPLIER = 3;
 const BELLY_PROGRESSION_LEVEL = 30;
-const BELLY_XP_REQUIREMENTS = {
-31: 2_350_000,
-32: 2_550_000,
-33: 2_750_000,
-34: 2_975_000,
-35: 3_175_000,
-36: 3_425_000,
-37: 3_650_000,
-38: 3_900_000,
-39: 4_175_000,
-40: 4_450_000,
+const SOLO_XP_REQUIREMENTS = {
+2: 112, 3: 206, 4: 318, 5: 444,
+6: 1213, 7: 1529, 8: 1868, 9: 2229, 10: 2611,
+11: 4303, 12: 4903, 13: 5528, 14: 6178, 15: 6852, 16: 7548, 17: 8267, 18: 9007, 19: 9767, 20: 10549,
+21: 24544, 22: 26317, 23: 28132, 24: 29986, 25: 31880, 26: 33812, 27: 35781, 28: 37787, 29: 39829, 30: 41907,
+31: 58412, 32: 61261, 33: 64154, 34: 67093, 35: 70074, 36: 73099, 37: 76166, 38: 79274, 39: 82424, 40: 85614
 };
 function getMaxPlayerLevel() {
 return (state.player && state.player.ilgradOpen) ? MAX_PLAYER_LEVEL : LEVEL_CAP_BEFORE_ILGRAD;
@@ -173,7 +173,7 @@ return (state.player && state.player.ilgradOpen) ? MAX_PLAYER_LEVEL : LEVEL_CAP_
 function getXpForLevel(level) {
 if (level <= 1) return 0;
 if (level > MAX_PLAYER_LEVEL) return Infinity;
-return BELLY_XP_REQUIREMENTS[level] ?? Math.floor(50 * Math.pow(level, 2.5));
+return SOLO_XP_REQUIREMENTS[level] ?? Math.floor(50 * Math.pow(level, 2.5));
 }
 function getTotalXpForLevel(level) {
 let total = 0;
@@ -215,13 +215,7 @@ return REQ_LEVEL_BY_TIER[getItemTier(item)] || 0;
 function canWearByLevel(item) {
 return ((state.player && state.player.level) || 1) >= getItemReqLevel(item);
 }
-const REFINE_PRICE_BY_TIER = {
-1: 500,
-2: 2000,
-3: 5000,
-4: 20000,
-5: 80000,
-};
+const REFINE_PRICE_BY_TIER = { 1: 150, 2: 500, 3: 1500, 4: 5000, 5: 10000 };
 const REFINE_CHANCE_STEP = 5;
 const REFINE_CHANCE_DROP = 10;
 const REFINE_CHANCE_MIN = 20;
@@ -275,13 +269,14 @@ return getJewelrySkillMilestone(item, idx * 5) || getJewelryMilestoneBonus(item)
 return { key: 'hpBonus', value: idx * 10, label: `+${idx * 10} HP (веха ${idx})` };
 }
 const JEWELRY_MILESTONE_BY_TIER = {
-1: { necklace: 2, ring: 1,   earringXp: 1, earringProf: 0.5 },
-2: { necklace: 3, ring: 1.5, earringXp: 2, earringProf: 1 },
-3: { necklace: 5, ring: 2,   earringXp: 3, earringProf: 1 },
-4: { necklace: 7, ring: 3,   earringXp: 4, earringProf: 1.5 },
+1: { necklace: 3, ring: 2, earringXp: 2, earringProf: 1 },
+2: { necklace: 5, ring: 3, earringXp: 3, earringProf: 2 },
+3: { necklace: 7, ring: 4, earringXp: 4, earringProf: 3 },
+4: { necklace: 9, ring: 5, earringXp: 5, earringProf: 4 },
+5: { necklace: 12, ring: 7, earringXp: 7, earringProf: 5 }
 };
 function getJewelryMilestoneValues(item) {
-const t = Math.min(4, Math.max(1, getItemTier(item)));
+const t = Math.min(5, Math.max(1, getItemTier(item)));
 return JEWELRY_MILESTONE_BY_TIER[t];
 }
 function getJewelryMilestoneBonus(item) {
@@ -294,9 +289,22 @@ return item.msType === 'xp'
 : { key: 'profMsPercent', value: v.earringProf, label: `+${v.earringProf}% Мастерство (веха)` };
 }
 function migrateJewelryMilestones(item) {
-if (!item || !item.refineBonuses || !item.refineBonuses.mDefFlat) return false;
+if (!item || !item.refineBonuses || item.soloJewelryV === 1) return false;
 if (item.type !== 'ring' && item.type !== 'earring' && item.type !== 'necklace') return false;
 const rb = item.refineBonuses;
+item.soloJewelryV = 1;
+if (!rb.mDefFlat) {
+const tier = Math.min(4, Math.max(1, getItemTier(item)));
+const old = [{necklace:2,ring:1,earringXp:1,earringProf:0.5},
+{necklace:3,ring:1.5,earringXp:2,earringProf:1},
+{necklace:5,ring:2,earringXp:3,earringProf:1},
+{necklace:7,ring:3,earringXp:4,earringProf:1.5}][tier-1];
+const v = getJewelryMilestoneValues(item);
+const key = item.type === 'ring' ? 'ring' : item.type === 'necklace' ? 'necklace' : (rb.xpMsPercent ? 'earringXp' : 'earringProf');
+const stat = key === 'ring' || key === 'earringProf' ? 'profMsPercent' : 'xpMsPercent';
+if (rb[stat]) rb[stat] = Math.round(rb[stat] / old[key] * v[key] * 100) / 100;
+return true;
+}
 delete rb.mDefFlat;
 const n = Math.floor((item.refineLevel || 0) / 5);
 for (let i = 1; i <= n; i++) {
@@ -366,7 +374,18 @@ const n = t - top;
 return { hp: last.hp + 5 * n, mp: last.mp + 20 * n, regen: Math.round((last.regen + 0.05 * n) * 100) / 100 };
 }
 function migrateRefineFlatBonuses(item) {
-if (!item || !item.refineBonuses || (item.refineFlatV || 0) >= REFINE_FLAT_VERSION) return false;
+if (!item || !item.refineBonuses) return false;
+let soloChanged = false;
+if (item.soloRefineV !== 1) {
+const tier = Math.min(5, Math.max(1, getItemTier(item)));
+const r = item.refineBonuses;
+for (const [k,mul] of [['xpBonusPercent',tier],['profBonusPercent',tier],['goldBonusPercent',tier],['dropBonusPercent',0.5+0.5*tier]]) {
+if (r[k]) r[k] = Math.round(r[k] * mul * 100) / 100;
+}
+item.soloRefineV = 1;
+soloChanged = true;
+}
+if ((item.refineFlatV || 0) >= REFINE_FLAT_VERSION) return soloChanged;
 const rb = item.refineBonuses;
 const v = getRefineFlatValues(getItemTier(item));
 const rescale = (key, oldStep, newStep) => {
@@ -383,7 +402,7 @@ rescale('hpRegenOutBonus', 0.1, v.regen),
 rescale('mpRegenOutBonus', 0.1, v.regen),
 ].some(Boolean);
 item.refineFlatV = REFINE_FLAT_VERSION;
-return changed;
+return changed || soloChanged;
 }
 function migrateRefineFlatList(list) {
 let changed = false;
@@ -392,6 +411,8 @@ return changed;
 }
 function getRefineBonusPool(item) {
 const v = getRefineFlatValues(getItemTier(item));
+const tier = Math.min(5, Math.max(1, getItemTier(item)));
+const drop = 0.5 + 0.5 * tier;
 const base = [
 { key: 'hpBonus',         value: v.hp,    label: `+${v.hp} HP` },
 { key: 'mpBonus',         value: v.mp,    label: `+${v.mp} MP` },
@@ -399,10 +420,10 @@ const base = [
 { key: 'mpRegenOutBonus', value: v.regen, label: `+${v.regen} MP/сек` },
 { key: 'accuracyBonus',   value: 1,    label: '+1 Точность' },
 { key: 'evasionBonus',    value: 1,    label: '+1 Уворот' },
-{ key: 'xpBonusPercent',  value: 1,    label: '+1% Опыт' },
-{ key: 'profBonusPercent', value: 1,   label: '+1% Владение' },
-{ key: 'goldBonusPercent', value: 1,   label: '+1% Оболы' },
-{ key: 'dropBonusPercent', value: 1,   label: '+1% Дроп' },
+{ key: 'xpBonusPercent', value: tier, label: `+${tier}% Опыт` },
+{ key: 'profBonusPercent', value: tier, label: `+${tier}% Владение` },
+{ key: 'goldBonusPercent', value: tier, label: `+${tier}% Оболы` },
+{ key: 'dropBonusPercent', value: drop, label: `+${drop}% Дроп` },
 ];
 const type = item.type;
 if (type === 'weapon' || type === 'ring' || type === 'earring' || type === 'necklace') {
@@ -574,7 +595,7 @@ function addBuffTime(current, add) {
 return Math.min(MAX_BUFF_DURATION, current + add);
 }
 function getTavernBuffPrice() {
-return TAVERN_BUFF_PRICE_BASE;
+return getScaledBuffPrice(TAVERN_BUFF_PRICE_BASE);
 }
 function rollRarity(overrides) {
 const chanceFor = id => overrides?.[id] ?? RARITIES[id].chance;
@@ -628,6 +649,7 @@ parts.push(`+${bonusStats[stat]} ${stat}`);
 });
 return parts.join(', ');
 }
+function getScaledBuffPrice(base) { const lv = state.player.level || 1; return Math.max(1, Math.round(base * (lv < 10 ? 0.15 : lv < 20 ? 0.5 : 1))); }
 
 ;
 
@@ -1137,7 +1159,7 @@ webTurns: 2,
 webAtbMult: 0.5,
 },
 drops: [
-{ name: 'Нить', icon: 'img/materials/thread.webp', chance: 30, type: 'material', sellPrice: 2 },
+{ name: 'Нить', icon: 'img/materials/thread.webp', chance: 90, type: 'material', sellPrice: 10 },
 { name: 'Потрёпанный шлем', icon: 'img/armor/patched_helm.webp',
 chance: 5, type: 'helmet', sellPrice: 8, tier: 1,
 stats: { pDef: 2, hpBonus: 7 },
@@ -1157,8 +1179,8 @@ stunChance: 8,
 stunTurns: 1,
 },
 drops: [
-{ name: 'Ветвь', icon: 'img/materials/branch.webp', chance: 5, type: 'material', sellPrice: 1 },
-{ name: 'Руда железа', icon: 'img/materials/iron_ore.webp', chance: 5, type: 'material', sellPrice: 3 },
+{ name: 'Ветвь', icon: 'img/materials/branch.webp', chance: 15, type: 'material', sellPrice: 5 },
+{ name: 'Руда железа', icon: 'img/materials/iron_ore.webp', chance: 15, type: 'material', sellPrice: 15 },
 { name: 'Потрёпанные перчатки', icon: 'img/armor/patched_gloves.webp',
 chance: 5, type: 'gloves', sellPrice: 8, tier: 1,
 stats: { pDef: 1, hpBonus: 7 },
@@ -1179,7 +1201,7 @@ critChance: 8,
 critMult: 2.0,
 },
 drops: [
-{ name: 'Уголь', icon: 'img/materials/coal.webp', chance: 5, type: 'material', sellPrice: 3 },
+{ name: 'Уголь', icon: 'img/materials/coal.webp', chance: 15, type: 'material', sellPrice: 15 },
 { name: 'Потрёпанная куртка', icon: 'img/armor/patched_top.webp',
 chance: 10, type: 'armorTop', sellPrice: 12, tier: 1,
 stats: { pDef: 3 },
@@ -1204,7 +1226,7 @@ elementChance: 8,
 elementBonusPercent: 30,
 },
 drops: [
-{ name: 'Жабья шкура', icon: 'img/materials/frog.webp', chance: 5, type: 'material', sellPrice: 4 },
+{ name: 'Жабья шкура', icon: 'img/materials/frog.webp', chance: 15, type: 'material', sellPrice: 20 },
 { name: 'Кольцо', icon: 'img/jewelry/ring.webp', chance: 2, type: 'ring', sellPrice: 20, tier: 1, stats: { mDef: 1 } },
 { name: 'Амулет', icon: 'img/jewelry/necklace.webp', chance: 2, type: 'necklace', sellPrice: 20, tier: 1, stats: { mDef: 1 } },
 { name: 'Серьга', icon: 'img/jewelry/earring.webp', chance: 2, type: 'earring', sellPrice: 20, tier: 1, stats: { mDef: 1 } },
@@ -1225,10 +1247,10 @@ bleedTurns: 3,
 bleedDamageDivisor: 6,
 },
 drops: [
-{ name: 'Шкура волка', icon: 'img/materials/pelt.webp', chance: 5, type: 'material', sellPrice: 4 },
-{ name: 'Кости', icon: 'img/materials/bone.webp', chance: 10, type: 'material', sellPrice: 3 },
-{ name: 'Мясо', icon: 'img/materials/meat.webp', chance: 5, type: 'material', sellPrice: 3 },
-{ name: 'Клык', icon: 'img/materials/fang.webp', chance: 1, type: 'material', sellPrice: 8 },
+{ name: 'Шкура волка', icon: 'img/materials/pelt.webp', chance: 15, type: 'material', sellPrice: 20 },
+{ name: 'Кости', icon: 'img/materials/bone.webp', chance: 30, type: 'material', sellPrice: 15 },
+{ name: 'Мясо', icon: 'img/materials/meat.webp', chance: 5, type: 'material', sellPrice: 15 },
+{ name: 'Клык', icon: 'img/materials/fang.webp', chance: 3, type: 'material', sellPrice: 40 },
 { name: 'Потрёпанные ботинки', icon: 'img/armor/patched_boots.webp',
 chance: 5, type: 'boots', sellPrice: 8, tier: 1,
 stats: { pDef: 1, hpBonus: 7 },
@@ -1245,10 +1267,10 @@ pDef: 28, mDef: 12,
 goldMin: 40, goldMax: 60, goldChance: 80,
 art: 'img/monsters/goblin.webp',
 drops: [
-{ name: 'Медь', icon: 'img/materials/copper.webp', chance: 5, type: 'material', sellPrice: 5 },
-{ name: 'Уголь', icon: 'img/materials/coal.webp', chance: 4, type: 'material', sellPrice: 3 },
-{ name: 'Пещерный гриб', icon: 'img/materials/cave_mushroom.webp', chance: 5, type: 'material', sellPrice: 4 },
-{ name: 'Сырой гранат', icon: 'img/materials/raw_garnet.webp', chance: 1, type: 'material', sellPrice: 25, rare: true },
+{ name: 'Медь', icon: 'img/materials/copper.webp', chance: 15, type: 'material', sellPrice: 50 },
+{ name: 'Уголь', icon: 'img/materials/coal.webp', chance: 12, type: 'material', sellPrice: 15 },
+{ name: 'Пещерный гриб', icon: 'img/materials/cave_mushroom.webp', chance: 5, type: 'material', sellPrice: 40 },
+{ name: 'Сырой гранат', icon: 'img/materials/raw_garnet.webp', chance: 3, type: 'material', sellPrice: 250, rare: true },
 ],
 },
 {
@@ -1260,9 +1282,9 @@ pDef: 31, mDef: 14,
 goldMin: 65, goldMax: 95, goldChance: 80,
 art: 'img/monsters/kobold.webp',
 drops: [
-{ name: 'Олово', icon: 'img/materials/tin.webp', chance: 5, type: 'material', sellPrice: 7 },
-{ name: 'Руда железа', icon: 'img/materials/iron_ore.webp', chance: 4, type: 'material', sellPrice: 3 },
-{ name: 'Пещерный гриб', icon: 'img/materials/cave_mushroom.webp', chance: 5, type: 'material', sellPrice: 4 },
+{ name: 'Олово', icon: 'img/materials/tin.webp', chance: 15, type: 'material', sellPrice: 70 },
+{ name: 'Руда железа', icon: 'img/materials/iron_ore.webp', chance: 12, type: 'material', sellPrice: 15 },
+{ name: 'Пещерный гриб', icon: 'img/materials/cave_mushroom.webp', chance: 5, type: 'material', sellPrice: 40 },
 ],
 },
 {
@@ -1275,10 +1297,10 @@ goldMin: 80, goldMax: 110, goldChance: 80,
 art: 'img/monsters/arachnid.webp',
 poison: true,
 drops: [
-{ name: 'Хитин', icon: 'img/materials/chitin.webp', chance: 5, type: 'material', sellPrice: 6 },
-{ name: 'Нить', icon: 'img/materials/thread.webp', chance: 15, type: 'material', sellPrice: 2 },
-{ name: 'Паучий шёлк', icon: 'img/materials/spider_silk.webp', chance: 3, type: 'material', sellPrice: 12, rare: true },
-{ name: 'Ядовитая железа', icon: 'img/materials/venom_gland.webp', chance: 1, type: 'material', sellPrice: 20, rare: true },
+{ name: 'Хитин', icon: 'img/materials/chitin.webp', chance: 15, type: 'material', sellPrice: 60 },
+{ name: 'Нить', icon: 'img/materials/thread.webp', chance: 45, type: 'material', sellPrice: 10 },
+{ name: 'Паучий шёлк', icon: 'img/materials/spider_silk.webp', chance: 9, type: 'material', sellPrice: 120, rare: true },
+{ name: 'Ядовитая железа', icon: 'img/materials/venom_gland.webp', chance: 3, type: 'material', sellPrice: 200, rare: true },
 ],
 },
 {
@@ -1295,10 +1317,10 @@ bleedTurns: 3,
 bleedDamageDivisor: 6,
 },
 drops: [
-{ name: 'Хитин', icon: 'img/materials/chitin.webp', chance: 4, type: 'material', sellPrice: 6 },
-{ name: 'Клык', icon: 'img/materials/fang.webp', chance: 2, type: 'material', sellPrice: 8 },
-{ name: 'Мясо', icon: 'img/materials/meat.webp', chance: 5, type: 'material', sellPrice: 3 },
-{ name: 'Ядовитая железа', icon: 'img/materials/venom_gland.webp', chance: 1, type: 'material', sellPrice: 20, rare: true },
+{ name: 'Хитин', icon: 'img/materials/chitin.webp', chance: 12, type: 'material', sellPrice: 60 },
+{ name: 'Клык', icon: 'img/materials/fang.webp', chance: 6, type: 'material', sellPrice: 40 },
+{ name: 'Мясо', icon: 'img/materials/meat.webp', chance: 5, type: 'material', sellPrice: 15 },
+{ name: 'Ядовитая железа', icon: 'img/materials/venom_gland.webp', chance: 3, type: 'material', sellPrice: 200, rare: true },
 ],
 },
 {
@@ -1310,9 +1332,9 @@ pDef: 39, mDef: 18,
 goldMin: 170, goldMax: 240, goldChance: 85,
 art: 'img/monsters/golem.webp',
 drops: [
-{ name: 'Каменные пластины', icon: 'img/materials/stone_plates.webp', chance: 5, type: 'material', sellPrice: 8 },
-{ name: 'Руда железа', icon: 'img/materials/iron_ore.webp', chance: 6, type: 'material', sellPrice: 3 },
-{ name: 'Ядро голема', icon: 'img/materials/golem_core.webp', chance: 0.5, type: 'material', sellPrice: 60, rare: true },
+{ name: 'Каменные пластины', icon: 'img/materials/stone_plates.webp', chance: 15, type: 'material', sellPrice: 80 },
+{ name: 'Руда железа', icon: 'img/materials/iron_ore.webp', chance: 18, type: 'material', sellPrice: 15 },
+{ name: 'Ядро голема', icon: 'img/materials/golem_core.webp', chance: 1.5, type: 'material', sellPrice: 600, rare: true },
 ],
 },
 ];
@@ -1388,8 +1410,8 @@ pDef: 46, mDef: 22,
 goldMin: 210, goldMax: 250, goldChance: 85,
 art: 'img/monsters/undead_militia.webp',
 drops: [
-{ name: 'Ржавый доспех', icon: 'img/materials/rust_armor.webp', chance: 5, type: 'material', sellPrice: 10 },
-{ name: 'Потемневший медальон', icon: 'img/materials/dark_medallion.webp', chance: 3, type: 'material', sellPrice: 14 },
+{ name: 'Ржавый доспех', icon: 'img/materials/rust_armor.webp', chance: 15, type: 'material', sellPrice: 150 },
+{ name: 'Потемневший медальон', icon: 'img/materials/dark_medallion.webp', chance: 9, type: 'material', sellPrice: 210 },
 ],
 },
 {
@@ -1401,8 +1423,8 @@ pDef: 36, mDef: 26,
 goldMin: 220, goldMax: 270, goldChance: 85,
 art: 'img/monsters/bone_hound.webp',
 drops: [
-{ name: 'Звонкая кость', icon: 'img/materials/ringing_bone.webp', chance: 5, type: 'material', sellPrice: 10 },
-{ name: 'Костяной клык', icon: 'img/materials/bone_fang.webp', chance: 4, type: 'material', sellPrice: 12 },
+{ name: 'Звонкая кость', icon: 'img/materials/ringing_bone.webp', chance: 15, type: 'material', sellPrice: 150 },
+{ name: 'Костяной клык', icon: 'img/materials/bone_fang.webp', chance: 12, type: 'material', sellPrice: 180 },
 ],
 },
 {
@@ -1413,8 +1435,8 @@ pDef: 40, mDef: 28,
 goldMin: 270, goldMax: 340, goldChance: 85,
 art: 'img/monsters/ghoul.webp',
 drops: [
-{ name: 'Мёртвая шкура', icon: 'img/materials/dead_hide.webp', chance: 5, type: 'material', sellPrice: 12 },
-{ name: 'Крепкая жила', icon: 'img/materials/tough_sinew.webp', chance: 4, type: 'material', sellPrice: 12 },
+{ name: 'Мёртвая шкура', icon: 'img/materials/dead_hide.webp', chance: 15, type: 'material', sellPrice: 180 },
+{ name: 'Крепкая жила', icon: 'img/materials/tough_sinew.webp', chance: 12, type: 'material', sellPrice: 180 },
 ],
 },
 {
@@ -1426,9 +1448,9 @@ pDef: 30, mDef: 44,
 goldMin: 260, goldMax: 320, goldChance: 85,
 art: 'img/monsters/weeper.webp',
 drops: [
-{ name: 'Саван', icon: 'img/materials/shroud.webp', chance: 7, type: 'material', sellPrice: 12 },
-{ name: 'Застывший вздох', icon: 'img/materials/frozen_sigh.webp', chance: 3, type: 'material', sellPrice: 16 },
-{ name: 'Слеза плакальщицы', icon: 'img/materials/weeper_tear.webp', chance: 0.7, type: 'material', sellPrice: 90, rare: true },
+{ name: 'Саван', icon: 'img/materials/shroud.webp', chance: 21, type: 'material', sellPrice: 180 },
+{ name: 'Застывший вздох', icon: 'img/materials/frozen_sigh.webp', chance: 9, type: 'material', sellPrice: 240 },
+{ name: 'Слеза плакальщицы', icon: 'img/materials/weeper_tear.webp', chance: 2, type: 'material', sellPrice: 1350, rare: true },
 ],
 },
 {
@@ -1440,10 +1462,10 @@ pDef: 48, mDef: 34,
 goldMin: 410, goldMax: 510, goldChance: 85,
 art: 'img/monsters/bone_colossus.webp',
 drops: [
-{ name: 'Звонкая кость', icon: 'img/materials/ringing_bone.webp', chance: 4, type: 'material', sellPrice: 10 },
-{ name: 'Ржавый доспех', icon: 'img/materials/rust_armor.webp', chance: 4, type: 'material', sellPrice: 10 },
-{ name: 'Обломок дубины', icon: 'img/materials/club_shard.webp', chance: 3, type: 'material', sellPrice: 14 },
-{ name: 'Сердце колосса', icon: 'img/materials/colossus_heart.webp', chance: 0.7, type: 'material', sellPrice: 100, rare: true },
+{ name: 'Звонкая кость', icon: 'img/materials/ringing_bone.webp', chance: 12, type: 'material', sellPrice: 150 },
+{ name: 'Ржавый доспех', icon: 'img/materials/rust_armor.webp', chance: 12, type: 'material', sellPrice: 150 },
+{ name: 'Обломок дубины', icon: 'img/materials/club_shard.webp', chance: 9, type: 'material', sellPrice: 210 },
+{ name: 'Сердце колосса', icon: 'img/materials/colossus_heart.webp', chance: 2, type: 'material', sellPrice: 1500, rare: true },
 ],
 },
 ];
@@ -1462,11 +1484,11 @@ pDef: 135, mDef: 66,
 goldMin: 360, goldMax: 440, goldChance: 85,
 art: 'img/monsters/melkari-bonecarvers.webp',
 drops: [
-{ name: 'Роговая скоба', icon: 'img/materials/horn_clamp.webp', chance: 2.5, type: 'material', sellPrice: 10 },
-{ name: 'Пластина бурового панциря', icon: 'img/materials/burrow_shell_plate.webp', chance: 2.5, type: 'material', sellPrice: 10 },
-{ name: 'Резная кость', icon: 'img/materials/carved_bone.webp', chance: 1.5, type: 'material', sellPrice: 10 },
-{ name: 'Очажный корень', icon: 'img/materials/hearth_root.webp', chance: 1, type: 'material', sellPrice: 10 },
-{ name: 'Грибная закваска', icon: 'img/materials/mushroom_starter.webp', chance: 1, type: 'material', sellPrice: 10 },
+{ name: 'Роговая скоба', icon: 'img/materials/horn_clamp.webp', chance: 10, type: 'material', sellPrice: 250 },
+{ name: 'Пластина бурового панциря', icon: 'img/materials/burrow_shell_plate.webp', chance: 10, type: 'material', sellPrice: 250 },
+{ name: 'Резная кость', icon: 'img/materials/carved_bone.webp', chance: 6, type: 'material', sellPrice: 250 },
+{ name: 'Очажный корень', icon: 'img/materials/hearth_root.webp', chance: 1, type: 'material', sellPrice: 250 },
+{ name: 'Грибная закваска', icon: 'img/materials/mushroom_starter.webp', chance: 1, type: 'material', sellPrice: 250 },
 ],
 },
 {
@@ -1479,11 +1501,11 @@ skillRotation: [null, 'weaverBackstab', null, 'weaverFlurry'],
 hp: 2000, atk: 100, pDef: 124, mDef: 77,
 art: 'img/monsters/sinew-weaver.webp',
 drops: [
-{ name: 'Шовная нить', icon: 'img/materials/suture_thread.webp', chance: 3.5, type: 'material', sellPrice: 12 },
-{ name: 'Крыловое сухожилие', icon: 'img/materials/wing_sinew.webp', chance: 2, type: 'material', sellPrice: 12 },
-{ name: 'Серповидный коготь', icon: 'img/materials/crescent_claw.webp', chance: 1.5, type: 'material', sellPrice: 12 },
-{ name: 'Росный лишайник', icon: 'img/materials/dewy_lichen.webp', chance: 1, type: 'material', sellPrice: 12 },
-{ name: 'Коконный мёд', icon: 'img/materials/cocoon_honey.webp', chance: 1, type: 'material', sellPrice: 12 },
+{ name: 'Шовная нить', icon: 'img/materials/suture_thread.webp', chance: 14, type: 'material', sellPrice: 300 },
+{ name: 'Крыловое сухожилие', icon: 'img/materials/wing_sinew.webp', chance: 8, type: 'material', sellPrice: 300 },
+{ name: 'Серповидный коготь', icon: 'img/materials/crescent_claw.webp', chance: 6, type: 'material', sellPrice: 300 },
+{ name: 'Росный лишайник', icon: 'img/materials/dewy_lichen.webp', chance: 1, type: 'material', sellPrice: 300 },
+{ name: 'Коконный мёд', icon: 'img/materials/cocoon_honey.webp', chance: 1, type: 'material', sellPrice: 300 },
 ],
 },
 {
@@ -1494,11 +1516,11 @@ weapon: 'spears',
 hp: 2200, atk: 115, pDef: 144, mDef: 90,
 art: 'img/monsters/shapeshifter.webp',
 drops: [
-{ name: 'Многоликая кожа', icon: 'img/materials/manyfaced_hide.webp', chance: 2.5, type: 'material', sellPrice: 12 },
-{ name: 'Сгусток личин', icon: 'img/materials/mask_clot.webp', chance: 1.5, type: 'material', sellPrice: 16 },
-{ name: 'Пружинный хрящ', icon: 'img/materials/spring_cartilage.webp', chance: 1.25, type: 'material', sellPrice: 16 },
-{ name: 'Двуликий гриб', icon: 'img/materials/two_faced_mushroom.webp', chance: 1, type: 'material', sellPrice: 12 },
-{ name: 'Переливчатая ягода', icon: 'img/materials/iridescent_berry.webp', chance: 1, type: 'material', sellPrice: 12 },
+{ name: 'Многоликая кожа', icon: 'img/materials/manyfaced_hide.webp', chance: 10, type: 'material', sellPrice: 300 },
+{ name: 'Сгусток личин', icon: 'img/materials/mask_clot.webp', chance: 6, type: 'material', sellPrice: 400 },
+{ name: 'Пружинный хрящ', icon: 'img/materials/spring_cartilage.webp', chance: 5, type: 'material', sellPrice: 400 },
+{ name: 'Двуликий гриб', icon: 'img/materials/two_faced_mushroom.webp', chance: 1, type: 'material', sellPrice: 300 },
+{ name: 'Переливчатая ягода', icon: 'img/materials/iridescent_berry.webp', chance: 1, type: 'material', sellPrice: 300 },
 ],
 },
 {
@@ -1511,12 +1533,12 @@ skillRotation: ['knightChallenge', 'knightWave'],
 hp: 2500, atk: 130, pDef: 168, mDef: 85,
 art: 'img/monsters/death-knight.webp',
 drops: [
-{ name: 'Осколок клятвенных лат', icon: 'img/materials/sworn_armor_shard.webp', chance: 1.5, type: 'material', sellPrice: 14 },
-{ name: 'Роговая скоба', icon: 'img/materials/horn_clamp.webp', chance: 2, type: 'material', sellPrice: 10 },
-{ name: 'Клятвенная заклёпка', icon: 'img/materials/oath_rivet.webp', chance: 1.2, type: 'material', sellPrice: 14 },
-{ name: 'Печать присяги', icon: 'img/materials/oath_seal.webp', chance: 0.35, type: 'material', sellPrice: 100, rare: true },
-{ name: 'Караульный сухарь', icon: 'img/materials/watch_rusk.webp', chance: 1, type: 'material', sellPrice: 14 },
-{ name: 'Дозорная соль', icon: 'img/materials/watch_salt.webp', chance: 1, type: 'material', sellPrice: 14 },
+{ name: 'Осколок клятвенных лат', icon: 'img/materials/sworn_armor_shard.webp', chance: 6, type: 'material', sellPrice: 350 },
+{ name: 'Роговая скоба', icon: 'img/materials/horn_clamp.webp', chance: 8, type: 'material', sellPrice: 250 },
+{ name: 'Клятвенная заклёпка', icon: 'img/materials/oath_rivet.webp', chance: 4.8, type: 'material', sellPrice: 350 },
+{ name: 'Печать присяги', icon: 'img/materials/oath_seal.webp', chance: 2, type: 'material', sellPrice: 2500, rare: true },
+{ name: 'Караульный сухарь', icon: 'img/materials/watch_rusk.webp', chance: 1, type: 'material', sellPrice: 350 },
+{ name: 'Дозорная соль', icon: 'img/materials/watch_salt.webp', chance: 1, type: 'material', sellPrice: 350 },
 ],
 },
 {
@@ -1528,12 +1550,12 @@ skillRotation: ['lichWeakness', 'lichBonds', null, 'lichWeakness', null, 'lichBo
 hp: 2800, atk: 140, pDef: 124, mDef: 116,
 art: 'img/monsters/lich.webp',
 drops: [
-{ name: 'Накладка гримуара', icon: 'img/materials/grimoire_mount.webp', chance: 1.5, type: 'material', sellPrice: 14 },
-{ name: 'Застывшие чернила', icon: 'img/materials/solidified_ink.webp', chance: 1.5, type: 'material', sellPrice: 16 },
-{ name: 'Осколок руны Лича', icon: 'img/materials/lich_rune_fragment.webp', chance: 1, type: 'material', sellPrice: 16 },
-{ name: 'Живая страница', icon: 'img/materials/living_page.webp', chance: 0.35, type: 'material', sellPrice: 90, rare: true },
-{ name: 'Пепельный лист', icon: 'img/materials/ashen_leaf.webp', chance: 1, type: 'material', sellPrice: 14 },
-{ name: 'Чёрный мак', icon: 'img/materials/black_poppy.webp', chance: 1, type: 'material', sellPrice: 14 },
+{ name: 'Накладка гримуара', icon: 'img/materials/grimoire_mount.webp', chance: 6, type: 'material', sellPrice: 350 },
+{ name: 'Застывшие чернила', icon: 'img/materials/solidified_ink.webp', chance: 6, type: 'material', sellPrice: 400 },
+{ name: 'Осколок руны Лича', icon: 'img/materials/lich_rune_fragment.webp', chance: 4, type: 'material', sellPrice: 400 },
+{ name: 'Живая страница', icon: 'img/materials/living_page.webp', chance: 2, type: 'material', sellPrice: 2250, rare: true },
+{ name: 'Пепельный лист', icon: 'img/materials/ashen_leaf.webp', chance: 1, type: 'material', sellPrice: 350 },
+{ name: 'Чёрный мак', icon: 'img/materials/black_poppy.webp', chance: 1, type: 'material', sellPrice: 350 },
 ],
 },
 ];
@@ -1618,6 +1640,18 @@ yellow: 'Огранённый топаз',
 red:    'Огранённый рубин',
 } },
 };
+SOUL_LOCATIONS.field = { ...SOUL_LOCATIONS.mine, tier: 1 };
+SOUL_LOCATIONS.belly = { ...SOUL_LOCATIONS.outskirts, tier: 5 };
+const SOLO_SOUL_CHANCES = {
+field: [2.5, 0.75, 0.25, 0.075, 0.015],
+mine: [7, 2, 0.7, 0.2, 0.04],
+outskirts: [10, 3, 1, 0.3, 0.06],
+belly: [12, 3.6, 1.2, 0.36, 0.072],
+};
+const SOLO_SOUL_DUST = { field: 1, mine: 3, outskirts: 5, belly: 5 };
+function soulChance(id) {
+return SOLO_SOUL_CHANCES[state.player.currentLocation]?.[SOUL_ORDER.indexOf(id)] || 0;
+}
 const SOUL_GEM_ITEMS = {
 'Сырой изумруд': { color: 'green',  tier: 3, icon: 'img/materials/raw_emerald.webp',  sellPrice: 50 },
 'Сырой сапфир':  { color: 'blue',   tier: 3, icon: 'img/materials/raw_sapphire.webp', sellPrice: 100 },
@@ -4465,7 +4499,7 @@ id: 'fmSmith', subclassId: 'dwarf_forgemaster', name: 'Рука мастера',
 iconPng: 'img/skills/subclass/fmSmith.webp',
 maxLevel: 5,
 levels: [ { reroll: 20, save: 10 }, { reroll: 30, save: 12 }, { reroll: 40, save: 15 }, { reroll: 50, save: 17 }, { reroll: 60, save: 20 } ],
-getDesc: (lvl) => { const d = SKILLS.fmSmith.levels[lvl-1]; return `Пассивно, в кузнице: с шансом ${scV(d.reroll + '%')} редкость бросается дважды и берётся лучшая; ${scV(d.save + '%')} шанс не потратить материалы.`; },
+getDesc: (lvl) => { const d = SKILLS.fmSmith.levels[lvl-1]; return `Пассивно, в кузнице: с шансом ${scV(d.reroll + '%')} редкость бросается дважды и берётся лучшая; ${scV(d.save + '%')} шанс не потратить материалы при создании вещей (не заготовок).`; },
 getNextDesc: (lvl) => scNext(SKILLS.fmSmith, lvl, n => `${n.reroll}% двойной бросок, ${n.save}% экономии`),
 },
 fmSmelt: {
@@ -5352,16 +5386,16 @@ consumables: [
 result: { name: 'Жареное мясо', icon: 'img/materials/cooked_meat.webp', type: 'food', sellPrice: 10,
 food: { healPerSec: 1, duration: FOOD_DURATION, kind: 'cookedMeat' } },
 materials: [{ name: 'Мясо', qty: 1 }, { name: 'Ветвь', qty: 1 }] },
-{ id: 'hearty', name: 'Сытное рагу', icon: 'img/materials/dish_wolf_stew.webp', price: CRAFT_PRICE_HEARTY,
-result: { name: 'Сытное рагу', icon: 'img/materials/dish_wolf_stew.webp', type: 'food', sellPrice: 30,
+{ id: 'hearty', name: 'Сытное рагу', icon: 'img/materials/dish_hearty_ragout.webp', price: CRAFT_PRICE_HEARTY,
+result: { name: 'Сытное рагу', icon: 'img/materials/dish_hearty_ragout.webp', type: 'food', sellPrice: 30,
 food: { healPerSec: 2, duration: FOOD_DURATION, kind: 'hearty' } },
 materials: [{ name: 'Мясо', qty: 4 }, { name: 'Кости', qty: 3 }, { name: 'Ветвь', qty: 2 }, { name: 'Уголь', qty: 1 }] },
-{ id: 'feast', name: 'Охотничий пир', icon: 'img/materials/dish_mushroom_roast.webp', price: CRAFT_PRICE_FEAST,
-result: { name: 'Охотничий пир', icon: 'img/materials/dish_mushroom_roast.webp', type: 'food', sellPrice: 120,
+{ id: 'feast', name: 'Охотничий пир', icon: 'img/materials/dish_hunter_feast.webp', price: CRAFT_PRICE_FEAST,
+result: { name: 'Охотничий пир', icon: 'img/materials/dish_hunter_feast.webp', type: 'food', sellPrice: 120,
 food: { healPerSec: 2, duration: FOOD_DURATION, kind: 'feast' } },
 materials: [{ name: 'Мясо', qty: 12 }, { name: 'Кости', qty: 8 }, { name: 'Пещерный гриб', qty: 6 }, { name: 'Уголь', qty: 4 }, { name: 'Клык', qty: 2 }] },
-{ id: 'ukha', name: 'Грибная уха', icon: 'img/materials/dish_mushroom_brew.webp', price: CRAFT_PRICE_UKHA,
-result: { name: 'Грибная уха', icon: 'img/materials/dish_mushroom_brew.webp', type: 'food', sellPrice: 100,
+{ id: 'ukha', name: 'Грибная уха', icon: 'img/materials/dish_mushroom_ukha.webp', price: CRAFT_PRICE_UKHA,
+result: { name: 'Грибная уха', icon: 'img/materials/dish_mushroom_ukha.webp', type: 'food', sellPrice: 100,
 food: { healPerSec: 2, duration: FOOD_DURATION, kind: 'ukha' } },
 materials: [{ name: 'Мясо', qty: 6 }, { name: 'Пещерный гриб', qty: 12 }, { name: 'Жабья шкура', qty: 4 }, { name: 'Уголь', qty: 4 }] },
 { id: 'mushroomRoast', name: 'Жаркое с грибами', icon: 'img/materials/dish_mushroom_roast.webp', price: CRAFT_PRICE_DISH,
@@ -5811,6 +5845,30 @@ materials,
 });
 });
 });
+const MATERIAL_SELL_PRICES = (() => {
+const prices = new Map();
+ALL_HUNT_MONSTERS.forEach(m => m.drops.forEach(d => {
+if (d.type === 'material') prices.set(d.name, d.sellPrice);
+}));
+const recipes = new Map(RECIPES.resources.map(r => [r.result.name, r]));
+function resolve(name, path = new Set()) {
+if (prices.has(name)) return prices.get(name);
+const recipe = recipes.get(name);
+if (!recipe || path.has(name)) throw new Error('Неизвестный материал или цикл рецептов: ' + name);
+const next = new Set(path).add(name);
+const price = recipe.materials.reduce((sum, m) => sum + resolve(m.name, next) * m.qty, 0)
++ Math.floor((recipe.price || 0) / 2);
+prices.set(name, price);
+recipe.result.sellPrice = price;
+return price;
+}
+recipes.forEach((_, name) => resolve(name));
+return prices;
+})();
+function getVendorSellPrice(item) {
+const current = item?.type === 'material' ? MATERIAL_SELL_PRICES.get(item.name) : undefined;
+return Math.max(1, Math.round(current ?? (item?.sellPrice || 1)));
+}
 const SHOP_ITEMS = [
 { id: 'healPotion', name: 'Зелье малого лечения', price: 20, icon: 'potionHeal',
 slotType: 'potion',
@@ -5875,27 +5933,9 @@ crossbows: { id: 'crossbows', name: 'Арбалеты', icon: 'img/prof/crossbow
 staves:    { id: 'staves',    name: 'Посохи',   icon: 'img/prof/staves.webp',    desc: 'Владение посохами и жезлами.' },
 };
 const WEAPON_SKILL_ORDER = ['swords', 'maces', 'axes', 'daggers', 'spears', 'bows', 'crossbows', 'staves'];
-const WEAPON_XP_THRESHOLDS = [
-200, 500, 900, 1400, 2000,
-2800, 3800, 5000, 6400, 8000,
-10000, 12400, 15200, 18400, 22000,
-26400, 31200, 36800, 43200, 50400,
-58600, 68200, 79200, 91800, 106200,
-122600, 141400, 162800, 187200, 214800,
-246200, 281800, 322000, 367600, 419200,
-477400, 542800, 616400, 699200, 792400,
-];
-const WEAPON_DMG_BONUS = [
-1.5, 3, 4.5, 6, 7.5,
-9, 10.5, 12, 13.5, 15,
-16.5, 18, 19.5, 21, 22.5,
-24, 25.5, 27, 28.5, 30,
-31.5, 33, 34.5, 36, 37.5,
-39, 40.5, 42, 43.5, 45,
-46.5, 48, 49.5, 51, 52.5,
-54, 55.5, 57, 58.5, 60,
-];
-const WEAPON_MAX_LEVEL = WEAPON_XP_THRESHOLDS.length;
+const WEAPON_XP_THRESHOLDS = PROFICIENCY_XP_THRESHOLDS;
+const WEAPON_DMG_BONUS = PROFICIENCY_DMG_BONUS;
+const WEAPON_MAX_LEVEL = PROFICIENCY_MAX_LEVEL;
 
 ;
 
@@ -5908,27 +5948,9 @@ life:      { id: 'life',      name: 'Жизнь',  icon: 'img/prof/life.webp',  
 death:     { id: 'death',     name: 'Смерть', icon: 'img/prof/death.webp',     desc: 'Тёмная магия и проклятия.' },
 };
 const ELEMENT_ORDER = ['fire', 'ice', 'lightning', 'life', 'death'];
-const ELEMENT_XP_THRESHOLDS = [
-200, 500, 900, 1400, 2000,
-2800, 3800, 5000, 6400, 8000,
-10000, 12400, 15200, 18400, 22000,
-26400, 31200, 36800, 43200, 50400,
-58600, 68200, 79200, 91800, 106200,
-122600, 141400, 162800, 187200, 214800,
-246200, 281800, 322000, 367600, 419200,
-477400, 542800, 616400, 699200, 792400,
-];
-const ELEMENT_DMG_BONUS = [
-1.5, 3, 4.5, 6, 7.5,
-9, 10.5, 12, 13.5, 15,
-16.5, 18, 19.5, 21, 22.5,
-24, 25.5, 27, 28.5, 30,
-31.5, 33, 34.5, 36, 37.5,
-39, 40.5, 42, 43.5, 45,
-46.5, 48, 49.5, 51, 52.5,
-54, 55.5, 57, 58.5, 60,
-];
-const ELEMENT_MAX_LEVEL = ELEMENT_XP_THRESHOLDS.length;
+const ELEMENT_XP_THRESHOLDS = PROFICIENCY_XP_THRESHOLDS;
+const ELEMENT_DMG_BONUS = PROFICIENCY_DMG_BONUS;
+const ELEMENT_MAX_LEVEL = PROFICIENCY_MAX_LEVEL;
 
 ;
 
@@ -6075,6 +6097,19 @@ return Math.min(50, total);
 
 // ==== ФАЙЛ js/data/changelog.js ====
 const CHANGELOG = [
+{
+version: 'v0.52',
+date: '21.12.2026',
+title: 'Путь одиночного героя',
+changes: [
+{ icon: '⚔️', text: 'Обновлена кривая опыта до 40-го уровня, а владение оружием и стихиями теперь растёт до 100-го. Накопленное мастерство сохранено.' },
+{ icon: '🃏', text: 'Шансы карт: 0,0077% с обычных, 0,01% с Древних и 0,013% с Кровавых.' },
+{ icon: '💎', text: 'Души монстров дают пыль напрямую. Алхимия всех тиров использует пыль, переплавка доступна до красной. Старые камни можно распылить.' },
+{ icon: '🔧', text: 'Подгонка дешевле, бонусы опыта, мастерства, добычи и Оболов растут с тиром. Старые бонусы пересчитаны.' },
+{ icon: '🪙', text: 'Увеличены шансы обычных материалов и цены продажи ресурсов, снижена стоимость ранних усилений. Рецепты сохранены.' },
+{ icon: '🎨', text: 'Оптимизированы изображения, у похожих блюд теперь разные иконки.' },
+],
+},
 {
 version: 'v0.51',
 date: '20.12.2026',
@@ -7150,7 +7185,7 @@ const ALCHEMY_GEM_REROLL = { green: 2, blue: 1, purple: 1, yellow: 1, red: 1 };
 const ALCHEMY_GEM_ASCEND = 5;
 const ALCHEMY_T4_GEM_ASCEND = 10;
 const ALCHEMY_T5_GEM_ASCEND = 30;
-function isGemTier(tier) { return (tier || 1) >= ALCHEMY_GEM_TIER; }
+function isGemTier(tier) { return false; }
 const DUST_SCALE_VERSION = 2;
 const DUST_SCALE_DIVISOR = 10;
 const DUST_ITEM_NAMES = new Set(Object.values(ALCHEMY_DUST).map(d => d.name));
@@ -7192,38 +7227,22 @@ red:    10,
 };
 function getDisenchantYield(item) {
 if (!item) return null;
-const gem = (typeof getSoulGemDef === 'function') ? getSoulGemDef(item) : null;
-if (gem && gem.cut) return null;
+const gem = typeof getSoulGemDef === 'function' ? getSoulGemDef(item) : null;
 const rarity = gem ? gem.color : item.rarity;
-if (!rarity || rarity === 'white') return null;
+if (!ALCHEMY_DUST[rarity]) return null;
 const tier = gem ? gem.tier : (item.tier || 1);
-if (!gem && isGemTier(tier)) {
-const gemName = typeof getTierGemName === 'function' ? getTierGemName(tier, rarity) : null;
-if (!gemName) return null;
-return { color: rarity, gem: gemName, min: 1, max: 1, sample: 1, tier, qtyMultiplier: item.qty || 1 };
-}
-const base = ALCHEMY_TIER_BASE[tier] || ALCHEMY_TIER_BASE[1];
-const mult = ALCHEMY_RARITY_MULT[rarity] || 1;
-const min = Math.ceil(Math.round(base * mult * 100) / 100);
-const max = Math.ceil(Math.round(base * mult * 3 * 100) / 100);
-const sample = Math.floor(min + Math.random() * (max - min + 1));
-return {
-color: rarity,
-min, max, sample,
-tier,
-qtyMultiplier: item.qty || 1,
-};
+const sample = [0,1,2,3,5,5][Math.min(5, Math.max(1,tier))];
+return { color: rarity, min: sample, max: sample, sample, tier, qtyMultiplier: item.qty || 1 };
 }
 const ALCHEMY_REROLL_PRICE_BY_TIER = {
-1: 3,
-2: 15,
-3: 50,
+1: 2,
+2: 4,
+3: 6,
 };
 function getRerollPrice(item) {
 if (!item) return 0;
 const tier = item.tier || 1;
-if (isGemTier(tier)) return ALCHEMY_GEM_REROLL[item.rarity] || 1;
-return ALCHEMY_REROLL_PRICE_BY_TIER[tier] || ALCHEMY_REROLL_PRICE_BY_TIER[1];
+return tier >= 4 ? (item.rarity === 'green' ? 10 : 5) : ALCHEMY_REROLL_PRICE_BY_TIER[tier];
 }
 function getRarityPointsForReroll(rarityId) {
 if (!rarityId || !RARITIES[rarityId]) return 0;
@@ -7247,15 +7266,11 @@ return Number(tier) === 5 ? ALCHEMY_GEM_TIER : tier;
 }
 function getAscendPrice(item) {
 if (!getAscendTarget(item)) return 0;
-if (Number(item.tier) === 4) return ALCHEMY_T4_GEM_ASCEND;
-if (Number(item.tier) === 5) return ALCHEMY_T5_GEM_ASCEND;
-if (isGemTier(item.tier)) return ALCHEMY_GEM_ASCEND;
-const base = ALCHEMY_TIER_BASE[item.tier || 1] || ALCHEMY_TIER_BASE[1];
-const mult = ALCHEMY_RARITY_MULT[item.rarity] || 1;
-return Math.max(1, Math.round(ALCHEMY_ASCEND_ITEMS * base * mult * 2));
+const prices = [[1,1,2,3],[4,6,8,10],[9,12,18,24],[20,30,40,50],[40,60,90,120]];
+return prices[Math.min(5, Math.max(1,item.tier || 1))-1][ALCHEMY_DUST_ORDER.indexOf(item.rarity)];
 }
 const ALCHEMY_SMELT_RATE = 4;
-const ALCHEMY_SMELT_STEPS = [['green', 'blue'], ['blue', 'purple'], ['purple', 'yellow']];
+const ALCHEMY_SMELT_STEPS = [['green', 'blue'], ['blue', 'purple'], ['purple', 'yellow'], ['yellow', 'red']];
 function getSmeltMax(from, to) {
 if (typeof getDustCount !== 'function') return 0;
 const byHave = Math.floor(getDustCount(from) / ALCHEMY_SMELT_RATE);
@@ -7772,10 +7787,10 @@ a: '*Лиэль берёт черепок двумя пальцами. Долг�
 a: '*Улыбается — вежливо и совершенно непроницаемо.*\n\nСтарый. Очень старый.\n\n*Пауза.*\n\nОстальное — когда я сама пойму.' },
 { id: 'stone_look', q: 'Посмотри на этот камень…', when: () => questStage('mentorStone') === 'to_liel' || questStage('mentorStone') === 'need_items',
 act: () => mentorStoneShown(),
-a: '*Лиэль подносит камень к самым очкам.*\n\nОрочья работа. Старая. Рунный камень — такие носят те, кто и рубит, и колдует. Их почти не осталось.\n\nОн живой. Он помнит хозяина… и гаснет, потому что хозяин им больше не пользуется.\n\n*Пауза.*\n\nИли боится. Принеси два сырых сапфира — я напою его.\n\n*Возвращает камень.* Не говоришь, чей он? Можешь не говорить. Я знаю.' },
-{ id: 'stone_bring', q: 'Вот сапфиры для камня.', when: () => questNeedsReady('mentorStone'),
+a: '*Лиэль подносит камень к самым очкам.*\n\nОрочья работа. Старая. Рунный камень — такие носят те, кто и рубит, и колдует. Их почти не осталось.\n\nОн живой. Он помнит хозяина… и гаснет, потому что хозяин им больше не пользуется.\n\n*Пауза.*\n\nИли боится. Принеси шесть порций синей пыли — я напою его.\n\n*Возвращает камень.* Не говоришь, чей он? Можешь не говорить. Я знаю.' },
+{ id: 'stone_bring', q: 'Вот синяя пыль для камня.', when: () => questNeedsReady('mentorStone'),
 act: () => mentorStoneCharged(),
-a: '*Лиэль кладёт сапфиры вокруг камня и что-то шепчет. Сапфиры тускнеют. Камень — разгорается.*\n\nВот. Отнеси хозяину.\n\n*Пауза.*\n\nИ скажи ему… нет. Ничего не говори. Он поймёт.' },
+a: '*Лиэль сыплет пыль вокруг камня и что-то шепчет. Пыль тускнеет. Камень — разгорается.*\n\nВот. Отнеси хозяину.\n\n*Пауза.*\n\nИ скажи ему… нет. Ничего не говори. Он поймёт.' },
 { id: 'home', q: 'Ты скучаешь по дому?', rapport: 2, lore: ['guildmage.home'], when: () => rapportStage('guildmage') >= 1,
 refuse: '*Поправляет очки.* Это вопрос для тех, кто приносит цветы.',
 a: () => '*Лиэль смотрит в окно — туда, где за лесом, далеко-далеко, эльфийские земли.*\n\nПо дому — нет. По библиотеке — каждый день. Там книги, которым тысяча лет, и никто их не читает. Все слишком заняты тем, чтобы быть мудрыми.\n\n*Пауза.*\n\nЗдесь книг меньше. Зато ответы ближе.' +
@@ -8203,7 +8218,7 @@ parts: [
 { key: 'alchemist.barrels', label: 'Бочки', byTalk: true, text: 'Остатки со дна ступки Ефим не выбрасывает: учитель велел беречь каждую крупинку. Почему — не сказал. Бочки с пылью стоят за сараем, и их всё больше.' },
 { key: 'alchemist.reroll', label: 'Переролл', byTalk: true, text: 'Вещь под пылью — как тесто: размял, и сила ложится по-новому. Как ляжет — не знает никто.' },
 { key: 'alchemist.ascend', label: 'Возвышение', byTalk: true, text: 'Вещь, которой скормили много её собственной пыли, поднимается на ступень. Почему от чужой пыли не растёт — знал только учитель.' },
-{ key: 'alchemist.smelt', label: 'Переплавка', byTalk: true, text: 'Четыре щепотки пыли сжимаются в одну, следующего цвета. Красную так не получить: она приходит сама, «когда ей вздумается».' },
+{ key: 'alchemist.smelt', label: 'Переплавка', byTalk: true, text: 'Четыре щепотки пыли сжимаются в одну, следующего цвета. Даже жёлтую можно переплавить в красную.' },
 { key: 'alchemist.souls', label: 'Камни душ', byTalk: true, text: 'Камни в тварях учитель называл душами — затвердевшей силой. Говорил, раньше таких не было. Ефим не любит, когда камень тёплый.' },
 { key: 'alchemist.letters', label: 'Письма', byTalk: true, text: 'От учителя раз в месяц приходили письма с обозами: «держись, Фимка, скоро буду». С начала осады писем нет.' },
 { key: 'alchemist.alone', label: 'Ученик', byTalk: true, text: 'Боится, что учитель не вернётся и он навсегда останется учеником. «Ученик без учителя — это кто?»' },
@@ -8544,7 +8559,7 @@ text: 'Копи живут ярусами, как дом с этажами. У �
 { key: 'place.mine.miners', label: 'Рудокопы', when: () => loreLocKills('mine') >= 250,
 text: 'Сто с лишним лет назад в Копях работала артель — три десятка рудокопов с семьями жили в посёлке у входа. Брали медь и олово, возили в Андервуд, оттуда — в Ильград. Посёлка давно нет: остались фундаменты, заросшие крапивой, и колодец, в который никто не советует заглядывать. Артель ушла, когда, по словам стариков, «камни начали ходить». Кузнец Андервуда о здешней руде невысокого мнения: «Люди её копали — люди и испортили». Гномы, по его словам, в эти Копи никогда не спускались. Почему — он не говорит.' },
 { key: 'place.mine.gems', label: 'Камни', when: () => !!(loreChronicle().firsts && loreChronicle().firsts['soul.taken']),
-text: 'В Копях иногда попадается тварь, в которой мерцает самоцвет — изумруд, сапфир, аметист, топаз, а изредка и рубин. Камень сидит там, где у зверя должно быть сердце, и пока он цел, тварь крепче и злее своих сородичей. Вынутый камень тёплый и мерцает в темноте — так же, как мерцают Оболы, только ярче. Рудокопы прошлого таких камней не находили ни разу: в их записях о самоцветах ни слова. Алхимик Андервуда растирает камни в пыль и уверяет, что ничего странного в них нет. Говорит он это слишком быстро.' },
+text: 'На охоте иногда попадается тварь, в которой мерцает самоцвет — изумруд, сапфир, аметист, топаз, а изредка и рубин. Камень сидит там, где у зверя должно быть сердце, и пока он цел, тварь крепче и злее своих сородичей. После гибели твари её душа рассыпается в пыль соответствующего цвета. Рудокопы прошлого таких камней не находили ни разу: в их записях о самоцветах ни слова. Алхимик Андервуда изучает эту пыль и уверяет, что ничего странного в них нет. Говорит он это слишком быстро.' },
 { key: 'place.mine.depth', label: 'Глубина', when: () => loreLocKills('mine') >= 1000,
 text: 'На нижних ярусах Копи меняются. Ходы становятся ровными, будто их не прорубили, а прорезали, стены — гладкими и чуть блестящими, как застывшее стекло. Подпорок нет: своды держатся сами. И здесь теплее, чем наверху, — хотя по всем законам должно быть наоборот. Тепло идёт не от земли, а откуда-то снизу и сбоку, будто за стеной кто-то дышит. Рудокопы туда не ходили. Те немногие Появленцы, что ходили, рассказывают, что на гладких стенах иногда видны знаки — тонкие, как волос, и что смотреть на них долго почему-то не хочется.' },
 { key: 'place.mine.shard', label: 'Черепок', when: () => typeof isQuestDone === 'function' && isQuestDone('lielShard'),
@@ -8737,12 +8752,12 @@ offer: 'Камень на шее наставника едва теплится.
 offered: () => ownerTopicAsked('mentor', 'stone'),
 rapport: { mentor: 10 },
 needs: [
-{ name: 'Сырой сапфир', qty: 2, loc: 'mine', where: 'из монстров с душой сапфира в Копях' },
+{ name: 'Синяя пыль', qty: 6, loc: 'mine', where: 'из монстров с душой сапфира в Копях' },
 ],
 steps: [
 { stage: 'to_liel',    text: 'Показать камень эльфийке в Гильдии магов' },
 { stage: 'need_items', text: () => questNeedText('mentorStone', 0), done: () => questNeedMet('mentorStone', 0) },
-{ stage: 'need_items', text: 'Отдать сапфиры эльфийке' },
+{ stage: 'need_items', text: 'Отдать синюю пыль эльфийке' },
 { stage: 'to_urdah',   text: 'Вернуть камень наставнику' },
 ],
 reward: 'Орки не говорят спасибо.',
@@ -8905,14 +8920,14 @@ nag: 'Ночь ещё не вся съедена.',
 give: 'Тридцать ночных. Чем пахнет ночь?',
 thanks: '*Сумка молчит — непривычно долго.*\n\nКострами. И чужими звёздами.\n\n*Пауза.*\n\nЗвёзды здесь неправильные. Ты тоже заметил{|а}? Я — да. Только не помню, какие правильные.' },
 { id: 'bag8', minLevel: 11, name: 'Камешек',
-needs: [{ name: 'Сырой изумруд', qty: 1, loc: 'mine', where: 'из монстров с душой изумруда в Копях' }],
-ask: 'Ты вынимаешь из тварей камни. Тёплые. Мерцают.\n\nДай мне один. Зелёный. Просто подержать.\n\n*Пауза.*\n\nНу, не просто.',
+needs: [{ name: 'Зелёная пыль', qty: 3, loc: 'mine', where: 'из монстров с душой изумруда в Копях' }],
+ask: 'Ты собираешь пыль душ тварей. Тёплая. Мерцает.\n\nДай мне немного. Зелёной.\n\n*Пауза.*\n\nНу, не просто.',
 yes: 'Зелёные — самые простые. Мне хватит простого. Для начала.',
-nag: 'Камешек. Зелёный. Я помню.',
-give: '[Отдать изумруд]',
+nag: 'Пыль. Зелёная. Я помню.',
+give: '[Отдать зелёную пыль]',
 refuse: '[Не отдавать]',
 refuseReply: 'Понимаю. Красивый. Я бы тоже не отдал.\n\n*Пауза.*\n\nЯ подожду. Я умею ждать. Это я точно умею.',
-thanks: '*Камень проваливается внутрь — и ничего не происходит. Потом сумка становится тёплой. Совсем чуть-чуть.*\n\nВот. Так лучше.\n\n*Пауза.*\n\nНе смотри так. Я его не съел. Я его… сохранил.' },
+thanks: '*Пыль проваливается внутрь — и ничего не происходит. Потом сумка становится тёплой. Совсем чуть-чуть.*\n\nВот. Так лучше.\n\n*Пауза.*\n\nНе смотри так. Я его не съел. Я его… сохранил.' },
 { id: 'bag9', minLevel: 14, name: 'Швы',
 needs: [
 { name: 'Хитин', qty: 10, loc: 'mine', where: 'с Арахнидов и Пещерных крыланов в Копях' },
@@ -10431,7 +10446,7 @@ setTimeout(() => el.classList.remove('flash-gold'), 1000);
 ;
 
 // ==== ФАЙЛ js/systems/save-migrate.js ====
-const SAVE_VERSION = 3;
+const SAVE_VERSION = 4;
 const SAVE_PLAYER_DEFAULTS = {
 name: 'Воич', classId: null, raceId: null, level: 1, xp: 0, xpNext: 100,
 hp: 0, maxHp: 0, mp: 0, maxMp: 0,
@@ -10550,6 +10565,17 @@ if (p.currentLocation === 'ravine') p.currentLocation = 'belly';
 if (typeof p.currentLocation !== 'string' || !p.currentLocation) p.currentLocation = 'town';
 }
 const SAVE_MIGRATIONS = {
+3: ({ player }) => {
+const lv = Number(player.level) || 1;
+const prev = Number(player.xpNext);
+const xp = Number(player.xp);
+const cap = player.ilgradOpen ? MAX_PLAYER_LEVEL : LEVEL_CAP_BEFORE_ILGRAD;
+if (lv < cap && Number.isFinite(prev) && prev > 0) {
+const next = getXpForLevel(lv + 1);
+player.xp = Math.min(next - 1, Math.max(0, Math.floor((Number.isFinite(xp) ? xp : 0) / prev * next)));
+player.xpNext = next;
+}
+},
 1: ({ player }) => {
 if (!saveIsPlainObject(player.huntPace)) return;
 for (const [casterId, summonId] of [['deathKnight', 'undeadMilitia'], ['lich', 'weeper']]) {
@@ -13558,6 +13584,12 @@ try { sessionStorage.removeItem(RESUME_SESSION_KEY); } catch (e) {}
 renderSlots();
 return;
 }
+if ((Number(saved.v) || 0) < 4) {
+try {
+const key = 'l2browser_pre_solo_' + (saved.uid || slotOwnerId() || 'local') + '_' + slotIndex;
+if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(saved));
+} catch (e) { console.warn('[save] не удалось сохранить дорелизную копию', e); }
+}
 migrateSavePayload(saved);
 if (saved.cloudSeen && typeof SLOT_CLOUD_SEEN !== 'undefined') SLOT_CLOUD_SEEN[slotIndex] = true;
 Object.assign(state.player, saved.player);
@@ -13586,10 +13618,10 @@ showToast('✨', 'Пыль пересчитана: всё ÷10, цены Алх�
 logLoot('✨ Пыль пересчитана: запасы, выход с распыления и цены Алхимика поделены на 10. Ценность пыли не изменилась — просто числа стали меньше.', 'log-info');
 }, 1900);
 }
-if (refineFlatChanged) setTimeout(() => logLoot('🔧 Бонусы подгонки HP, MP и реген пересчитаны: на вещах тира 2 и выше они теперь больше.', 'log-info'), 1700);
+if (refineFlatChanged) setTimeout(() => logLoot('🔧 Бонусы подгонки пересчитаны под новый баланс; уровни подгонки сохранены.', 'log-info'), 1700);
 if (jewelryChanged) setTimeout(() => {
 showToast('💍', 'Бижутерия пересчитана: вехи подгонки теперь дают опыт и мастерство');
-logLoot('💍 Вехи подгонки бижутерии теперь дают опыт (ожерелья), мастерство (кольца) и одно из двух (серьги) вместо маг. защиты.', 'log-info');
+logLoot('💍 Вехи подгонки бижутерии пересчитаны под новый баланс; выбранные бонусы сохранены.', 'log-info');
 }, 1500);
 if (typeof cloudIsAdmin === 'function' && !cloudIsAdmin()) {
 state.player.cheatRate = 1;
@@ -16633,8 +16665,8 @@ if (lockReason) {
 showToast('🔮', lockReason);
 return;
 }
-if (p.gold < buff.price) {
-showToast('🪙', `Недостаточно Оболов (нужно ${buff.price})`);
+if (p.gold < getScaledBuffPrice(buff.price)) {
+showToast('🪙', `Недостаточно Оболов (нужно ${getScaledBuffPrice(buff.price)})`);
 logLoot(`Недостаточно Оболов.`, 'log-info');
 return;
 }
@@ -16652,7 +16684,7 @@ showToast('🔮', `Не поместится: до потолка ${freeMin} м�
 logLoot(`Не поместится: до потолка ${freeMin} мин, а бафф даёт ${addMin} мин.`, 'log-info');
 return;
 }
-p.gold -= buff.price;
+p.gold -= getScaledBuffPrice(buff.price);
 if (buff.packRival && p.guildBuffs[buff.packRival]) p.guildBuffs[buff.packRival].timer = 0;
 p.guildBuffs[buffId].timer = addBuffTime(p.guildBuffs[buffId].timer, buff.duration);
 recalcStats();
@@ -16745,7 +16777,7 @@ const p = state.player;
 if (kind === 'guild') {
 return {
 kind, defs: Object.values(GUILD_BUFFS).filter(buff => isGuildBuffSoldInTown(buff, p.currentLocation)), store: p.guildBuffs,
-price: (b) => b.price,
+price: (b) => getScaledBuffPrice(b.price),
 icon: (b) => b.icon || '',
 emoji: '🔮', listId: 'guild-list', barId: 'guild-setbar',
 };
@@ -17535,7 +17567,7 @@ cover.oncancel = e => { e.preventDefault(); closeAlbum(); };
 draw();
 cover.showModal();
 }
-const ALBUM_DROP_RATE = { normal: 0.00005, ancient: 0.000065, bloody: 0.00008 };
+const ALBUM_DROP_RATE = { normal: 0.000077, ancient: 0.0001, bloody: 0.00013 };
 const ALBUM_CARD_IDS = Object.keys(ALBUM_EFFECTS);
 const ALBUM_DROP_ICON = `<svg class="svg-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
   <g transform="rotate(10 12 12)" stroke="#ffda88">
@@ -18334,6 +18366,13 @@ function refreshT5MaterialIcon(item) {
 const icon = item?.type === 'material' ? T5_MATERIALS[item.name]?.icon : null;
 if (icon) item.icon = normalizeIconHtml(icon);
 }
+function refreshFoodIcon(item) {
+if (item?.type !== 'food') return;
+const id = item.food?.dish || item.food?.kind;
+const recipe = RECIPES.consumables.find(r => r.result?.type === 'food' && r.id === id)
+|| RECIPES.consumables.find(r => r.result?.type === 'food' && r.result.name === item.name);
+if (recipe?.result.icon) item.icon = normalizeIconHtml(recipe.result.icon);
+}
 function addToInventory(drop) {
 const p = state.player;
 const STACKABLE_TYPES = ['material', 'consumable', 'food'];
@@ -18959,6 +18998,7 @@ item.stats = { pDef: 2, mpBonus: 10 };
 item.setId = 'patched';
 }
 refreshT5MaterialIcon(item);
+refreshFoodIcon(item);
 if (typeof item.icon === 'string' && item.icon.startsWith('img/')) {
 item.icon = `<img src="${item.icon}" alt="" style="width:100%;height:100%;object-fit:contain;">`;
 }
@@ -19486,7 +19526,7 @@ rarity: i.rarity || 'white',
 bonusStats: i.bonusStats || null,
 icon: i.icon,
 type: i.type,
-sellPrice: i.sellPrice,
+sellPrice: getVendorSellPrice(i),
 refineLevel: i.refineLevel || 0,
 sampleItem: i,
 totalQty: 0,
@@ -19539,7 +19579,7 @@ return getSellGroupKey(i) === groupKey;
 if (matching.length === 0) return;
 const totalAvailable = matching.reduce((s, i) => s + i.qty, 0);
 const remainingStart = Math.min(count, totalAvailable);
-const price = Math.max(1, Math.round(matching[0].sellPrice || 1));
+const price = getVendorSellPrice(matching[0]);
 let remaining = remainingStart;
 let totalSold = 0;
 for (const item of matching) {
@@ -19636,7 +19676,7 @@ const list = getTraderBuyback();
 const copy = JSON.parse(JSON.stringify(item));
 copy.qty = take;
 delete copy.equipped;
-const unit = price || item.sellPrice || 1;
+const unit = price || getVendorSellPrice(item);
 if (TRADER_STACKABLE_TYPES.includes(copy.type)) {
 const same = list.find(e => e.item.name === copy.name && e.item.type === copy.type && e.price === unit &&
 getSellGroupKey(e.item) === getSellGroupKey(copy));
@@ -19816,6 +19856,9 @@ const pngMap = {
 'Кожа':        'img/materials/leather.webp',
 'Шкура':       'img/materials/fur.webp',
 'Жареное мясо': 'img/materials/cooked_meat.webp',
+'Сытное рагу': 'img/materials/dish_hearty_ragout.webp',
+'Охотничий пир': 'img/materials/dish_hunter_feast.webp',
+'Грибная уха': 'img/materials/dish_mushroom_ukha.webp',
 'Уголь':       'img/materials/coal.webp',
 'Медь':              'img/materials/copper.webp',
 'Олово':             'img/materials/tin.webp',
@@ -20356,7 +20399,7 @@ showToast('📦', 'Инвентарь переполнен — крафт нев
 logLoot(`📦 Инвентарь переполнен — «${res.name}» не создан.`, 'log-info');
 return;
 }
-const scSaved = typeof subclassForgeSaveMaterials === 'function' && subclassForgeSaveMaterials();
+const scSaved = res.type !== 'material' && typeof subclassForgeSaveMaterials === 'function' && subclassForgeSaveMaterials();
 const cost = scSaved ? null : takeMaterials(recipe.materials, 1);
 if (!scSaved && !cost) return;
 if (scSaved) logLoot(`⚒ Рука мастера: материалы на «${res.name}» не потрачены.`, 'log-info');
@@ -20640,6 +20683,7 @@ writeStorageLocal(arr, getStorageLocalUpdatedAt() || undefined);
 }
 arr.forEach(syncArmorDefense);
 arr.forEach(refreshT5MaterialIcon);
+arr.forEach(refreshFoodIcon);
 const items = typeof isRetiredGem === 'function' ? arr.filter(i => !isRetiredGem(i)) : arr;
 storageReadFailed = false;
 return items;
@@ -21148,6 +21192,8 @@ const p = state.player;
 if (!item) {
 return { success: false, reason: 'Нет предмета', price: 0, bonus: null, isMilestone: false, newLevel: 0 };
 }
+migrateJewelryMilestones(item);
+migrateRefineFlatBonuses(item);
 const tier = getItemTier(item);
 const maxRefine = getMaxRefine(tier);
 const currentLevel = item.refineLevel || 0;
@@ -21203,6 +21249,8 @@ if (bonus.key) {
 const key = bonus.key;
 item.refineBonuses[key] = Math.round(((item.refineBonuses[key] || 0) + bonus.value) * 100) / 100;
 }
+item.soloRefineV = 1;
+item.soloJewelryV = 1;
 item.refineFlatV = REFINE_FLAT_VERSION;
 if (typeof annalsFirst === 'function') annalsFirst('refine');
 if (isMilestone && typeof markDeed === 'function') markDeed('refine.milestone');
@@ -21939,7 +21987,7 @@ const hasCut = typeof getTierGemName === 'function' &&
 ALCHEMY_DUST_ORDER.some(c => { const n = getTierGemName(gemTier, c); return n && getGemCount(n) > 0; });
 let gemRows = '';
 if (hasCut) {
-gemRows = `<div class="alchemist-smelt-note">Огранённые камни (тир 4) переплавляются так же: из ${rate} камней — 1 камень следующего цвета, до топаза.</div>` +
+gemRows = `<div class="alchemist-smelt-note">Огранённые камни (тир 4) переплавляются так же: из ${rate} камней — 1 камень следующего цвета, до рубина.</div>` +
 ALCHEMY_SMELT_STEPS.map(([from, to]) => {
 const fromName = getTierGemName(gemTier, from), toName = getTierGemName(gemTier, to);
 const max = getGemSmeltMax(fromName);
@@ -21960,7 +22008,7 @@ return `<div class="alchemist-smelt-row">
 }).join('');
 }
 pane.innerHTML = `
-    <div class="alchemist-smelt-note">Алхимик переплавляет пыль: из ${rate} пыли выходит 1 пыль следующего цвета. Выше жёлтой не переплавляет — «красная пыль сама приходит, когда ей вздумается».</div>
+    <div class="alchemist-smelt-note">Алхимик переплавляет пыль: из ${rate} пыли выходит 1 пыль следующего цвета. Включая жёлтую в красную.</div>
     ${rows}${gemRows}`;
 }
 function getGemSmeltMax(fromName) {
@@ -22037,7 +22085,7 @@ return [...gems, ...getAlchemistItems()];
 function disenchantYieldText(y, qty) {
 if (y.gem) return `${y.gem.toLowerCase()} ×${qty}`;
 const dust = ALCHEMY_DUST[y.color];
-return `${y.min * qty}–${y.max * qty} ${dust ? dust.name.toLowerCase() : y.color + ' пыль'}`;
+return `${y.min === y.max ? y.min * qty : (y.min * qty) + '–' + (y.max * qty)} ${dust ? dust.name.toLowerCase() : y.color + ' пыль'}`;
 }
 function renderAlchemistDisenchant() {
 const pane = document.getElementById('alchemist-pane-disenchant');
@@ -28982,8 +29030,8 @@ let chance = 0;
 if (hasRelaxBuff()) chance += TAVERN_PROF_BONUS_PERCENT;
 chance += (p.profBonusFromRefine || 0);
 chance += (p.profBonusFromSkill || 0);
-if (chance <= 0) return false;
-return Math.random() * 100 < chance;
+if (chance <= 0) return 0;
+return Math.floor(chance / 100) + (Math.random() * 100 < chance % 100 ? 1 : 0);
 }
 const WOUND_DAMAGE_PER_STACK = 8;
 const WOUND_MAX_STACKS = 5;
@@ -29204,26 +29252,26 @@ return;
 if (skill.id === 'powerStrike' || skill.id === 'doubleStrike' || skill.id === 'dwarfGreed') {
 if (weaponCategory) {
 addWeaponXP(weaponCategory);
-if (tryBonusProficiencyXP()) { addWeaponXP(weaponCategory); logCombat(`🍺 Бонусный опыт владения!`, 'log-entry levelup'); }
+for (let bonusXP = tryBonusProficiencyXP(); bonusXP > 0; bonusXP--) { addWeaponXP(weaponCategory); logCombat(`🍺 Бонусный опыт владения!`, 'log-entry levelup'); }
 }
 } else if (skill.id === 'orcRage') {
 if (weaponCategory) {
 addWeaponXP(weaponCategory);
-if (tryBonusProficiencyXP()) { addWeaponXP(weaponCategory); logCombat(`🍺 Бонусный опыт владения!`, 'log-entry levelup'); }
+for (let bonusXP = tryBonusProficiencyXP(); bonusXP > 0; bonusXP--) { addWeaponXP(weaponCategory); logCombat(`🍺 Бонусный опыт владения!`, 'log-entry levelup'); }
 }
 addElementXP('death');
-if (tryBonusProficiencyXP()) { addElementXP('death'); logCombat(`🍺 Бонусный опыт стихии!`, 'log-entry levelup'); }
+for (let bonusXP = tryBonusProficiencyXP(); bonusXP > 0; bonusXP--) { addElementXP('death'); logCombat(`🍺 Бонусный опыт стихии!`, 'log-entry levelup'); }
 } else if (skill.id === 'fireball' || skill.id === 'iceArrow' || skill.id === 'dwarfGreedMagic') {
 let elemId = (skill.id === 'iceArrow') ? 'ice' : 'fire';
 if (typeof subclassSpellElem === 'function') elemId = subclassSpellElem(skill.id, elemId);
 addElementXP(elemId);
-if (tryBonusProficiencyXP()) { addElementXP(elemId); logCombat(`🍺 Бонусный опыт стихии!`, 'log-entry levelup'); }
+for (let bonusXP = tryBonusProficiencyXP(); bonusXP > 0; bonusXP--) { addElementXP(elemId); logCombat(`🍺 Бонусный опыт стихии!`, 'log-entry levelup'); }
 } else if (skill.id === 'spiritWrath') {
 addElementXP('death');
-if (tryBonusProficiencyXP()) { addElementXP('death'); logCombat(`🍺 Бонусный опыт стихии!`, 'log-entry levelup'); }
+for (let bonusXP = tryBonusProficiencyXP(); bonusXP > 0; bonusXP--) { addElementXP('death'); logCombat(`🍺 Бонусный опыт стихии!`, 'log-entry levelup'); }
 } else if (skill.id === 'discharge') {
 addElementXP('lightning');
-if (tryBonusProficiencyXP()) { addElementXP('lightning'); logCombat(`🍺 Бонусный опыт стихии!`, 'log-entry levelup'); }
+for (let bonusXP = tryBonusProficiencyXP(); bonusXP > 0; bonusXP--) { addElementXP('lightning'); logCombat(`🍺 Бонусный опыт стихии!`, 'log-entry levelup'); }
 }
 if (skill.id === 'powerStrike' || skill.id === 'orcRage' || skill.id === 'doubleStrike' || skill.id === 'dwarfGreed') {
 const hits = skill.hits || 1;
@@ -29430,7 +29478,7 @@ return;
 }
 if (weaponCategory) {
 addWeaponXP(weaponCategory);
-if (tryBonusProficiencyXP()) { addWeaponXP(weaponCategory); logCombat(`🍺 Бонусный опыт владения!`, 'log-entry levelup'); }
+for (let bonusXP = tryBonusProficiencyXP(); bonusXP > 0; bonusXP--) { addWeaponXP(weaponCategory); logCombat(`🍺 Бонусный опыт владения!`, 'log-entry levelup'); }
 }
 const offhand = !isMage() ? getOffhandWeapon() : null;
 const swings = offhand ? 2 : 1;
@@ -29608,13 +29656,13 @@ const w = p.equipment.weapon;
 const cat = w ? getWeaponCategory(w.name) : null;
 if (cat) {
 addWeaponXP(cat);
-if (tryBonusProficiencyXP()) { addWeaponXP(cat); logCombat(`🍺 Бонусный опыт владения!`, 'log-entry levelup'); }
+for (let bonusXP = tryBonusProficiencyXP(); bonusXP > 0; bonusXP--) { addWeaponXP(cat); logCombat(`🍺 Бонусный опыт владения!`, 'log-entry levelup'); }
 }
 }
 const elems = extraElems || (skill.element ? [skill.element] : []);
 elems.forEach(e => {
 if (e === 'life') addLifeXP(); else addElementXP(e);
-if (tryBonusProficiencyXP()) { addElementXP(e); logCombat(`🍺 Бонусный опыт стихии!`, 'log-entry levelup'); }
+for (let bonusXP = tryBonusProficiencyXP(); bonusXP > 0; bonusXP--) { addElementXP(e); logCombat(`🍺 Бонусный опыт стихии!`, 'log-entry levelup'); }
 });
 }
 function aoeHeal(amount, opts) {
@@ -33266,7 +33314,7 @@ if (u) { p.maxHp = Math.floor(p.maxHp * (1 + u.hp / 100)); p.skillBonuses.push(`
 const l = scSkillData('prLode'); if (l) p.skillBonuses.push(`Жила (ур.${scSkillLvl('prLode')}): ресурсы +${l.pct}%`);
 const t = scSkillData('prThrift'); if (t) p.skillBonuses.push(`Скупой расчёт (ур.${scSkillLvl('prThrift')}): Оболы +${t.pct}%`);
 } else if (p.subclass === 'dwarf_forgemaster') {
-const s = scSkillData('fmSmith'); if (s) p.skillBonuses.push(`Рука мастера (ур.${scSkillLvl('fmSmith')}): двойной бросок редкости ${s.reroll}%, экономия материалов ${s.save}%`);
+const s = scSkillData('fmSmith'); if (s) p.skillBonuses.push(`Рука мастера (ур.${scSkillLvl('fmSmith')}): двойной бросок редкости ${s.reroll}%, экономия материалов ${s.save}% (кроме заготовок)`);
 } else if (p.subclass === 'dwarf_runemaster') {
 const s = scSkillData('rmSteady'); if (s) p.skillBonuses.push(`Твёрдая рука (ур.${scSkillLvl('rmSteady')}): подгонка +${s.chance}%, неудача за полцены`);
 }
@@ -33339,7 +33387,7 @@ function subclassBonusLoot(m, greedN) {
 const p = state.player;
 if (!scIsDwarf() || !m) return;
 const giveOre = (why) => {
-addToInventory({ name: 'Руда железа', icon: 'img/materials/iron_ore.webp', type: 'material', sellPrice: 3, qty: 1 });
+addToInventory({ name: 'Руда железа', icon: 'img/materials/iron_ore.webp', type: 'material', sellPrice: MATERIAL_SELL_PRICES.get('Руда железа'), qty: 1 });
 logLoot(`⛏ Руда железа`, 'log-loot', why);
 };
 if (p.subclass === 'dwarf_prospector' && greedN > 0 && Math.random() * 100 < 10 * greedN) giveOre(`метки Жадности ×${greedN}`);
@@ -33693,7 +33741,7 @@ for (const cat of Object.keys(RECIPES)) {
 const r = (RECIPES[cat] || []).find(x => x && x.result && x.result.name === name);
 if (r) return { name, icon: r.result.icon, type: r.result.type || 'material', sellPrice: r.result.sellPrice || 1 };
 }
-const pools = [typeof MONSTERS !== 'undefined' ? MONSTERS : [], typeof MINE_MONSTERS !== 'undefined' ? MINE_MONSTERS : [], typeof OUTSKIRTS_MONSTERS !== 'undefined' ? OUTSKIRTS_MONSTERS : []];
+const pools = [typeof MONSTERS !== 'undefined' ? MONSTERS : [], typeof MINE_MONSTERS !== 'undefined' ? MINE_MONSTERS : [], typeof OUTSKIRTS_MONSTERS !== 'undefined' ? OUTSKIRTS_MONSTERS : [], typeof BELLY_MONSTERS !== 'undefined' ? BELLY_MONSTERS : []];
 for (const pool of pools) {
 for (const mon of (Array.isArray(pool) ? pool : Object.values(pool))) {
 const dr = (mon.drops || []).find(x => x.name === name);
@@ -36178,12 +36226,12 @@ const t = SOUL_TYPES[id];
 const gemName = loc.gems[id];
 const def = SOUL_GEM_ITEMS[gemName];
 const on = i <= cap;
-const stones = Object.values(SOUL_STONES_BY_VARIANT);
-const tip = `Душа ${t.gemGen} (${gemName})\n` +
-`Шанс: до ${String(t.chance).replace('.', ',')}% на монстра — ${formatSoulFrequency(t.chance)}\n` +
+const stones = Object.values(SOUL_STONES_BY_VARIANT).map(n => n * SOLO_SOUL_DUST[state.player.currentLocation]);
+const tip = `Душа ${t.gemGen} (${ALCHEMY_DUST[id].name})\n` +
+`Шанс: до ${String(soulChance(t.id)).replace('.', ',')}% на монстра — ${formatSoulFrequency(soulChance(t.id))}\n` +
 `Столько у самой сильной твари локации, у слабых реже\n` +
 `Монстр: здоровье и мана ×${t.hpMult}, точность ×${String(t.accMult).replace('.', ',')}\n` +
-`Камней: ${stones.join(' / ')} (обычный / Древний / Кровавый)\n` +
+`Пыли: ${stones.join(' / ')} (обычный / Древний / Кровавый)\n` +
 (i === 0 ? 'Зелёные души встречаются всегда' : (on ? 'Нажмите, чтобы искать только до предыдущего камня' : 'Нажмите, чтобы искать и такие души'));
 const icon = def ? `<img src="${def.icon}" alt="" onerror="this.style.display='none'">` : '';
 return `<button type="button" class="soul-gem soul-${id}${on ? ' on' : ''}" style="--soul:${t.color}" ` +
@@ -36217,8 +36265,8 @@ const k = soulMonsterChanceMult(m);
 let r = Math.random() * 100;
 for (let i = 0; i <= cap; i++) {
 const t = SOUL_TYPES[SOUL_ORDER[i]];
-if (r < t.chance * k) return t.id;
-r -= t.chance * k;
+if (r < soulChance(t.id) * k) return t.id;
+r -= soulChance(t.id) * k;
 }
 return null;
 }
@@ -36287,20 +36335,24 @@ return count;
 }
 function soulsOnMonsterDeath(m) {
 if (!m || !m.soul) return;
-const loc = getSoulLocation();
-const name = loc && loc.gems[m.soul];
-if (!name) return;
-const count = SOUL_STONES_BY_VARIANT[m.variantId] || 1;
-const got = addSoulGems(name, count);
+const dust = ALCHEMY_DUST[m.soul];
+const base = SOLO_SOUL_DUST[state.player.currentLocation];
+if (!dust || !base) return;
+const count = base * (SOUL_STONES_BY_VARIANT[m.variantId] || 1);
+const before = getDustCount(m.soul);
+addDustToInventory(m.soul, count);
+const got = getDustCount(m.soul) - before;
 if (typeof bsessNoteLoot === 'function') {
-const def = SOUL_GEM_ITEMS[name];
-bsessNoteLoot({ name, icon: def.icon, rarity: def.color, type: 'material' }, count, got > 0);
+const loot = {name:dust.name, icon: SVG[dust.icon], rarity:m.soul, type:'material'};
+if (got > 0) bsessNoteLoot(loot, got, true);
+if (count > got) bsessNoteLoot(loot, count - got, false);
 }
-if (got <= 0) return;
+if (!got) return;
 const t = SOUL_TYPES[m.soul];
-logLoot(`💎 ${name}${got > 1 ? ' ×' + got : ''}`, 'log-loot soul-loot rarity-' + m.soul, `душа ${t.gemGen}`);
-showToast('💎', `${name}${got > 1 ? ' ×' + got : ''}`);
-if (typeof annalsFirst === 'function') annalsFirst('soul.taken', { gem: t.gem });
+renderInventory();
+logLoot(`💎 ${dust.name} ×${got}`, 'log-loot soul-loot rarity-' + m.soul, `душа ${t.gemGen}`);
+showToast('💎', `${dust.name} ×${got}`);
+if (typeof annalsFirst === 'function') annalsFirst('soul.taken', {gem:t.gem});
 if (typeof bumpChronicleCounter === 'function') bumpChronicleCounter('soulGems', got);
 }
 const SOUL_GEM_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true">

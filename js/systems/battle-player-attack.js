@@ -108,27 +108,27 @@ function performPlayerAttack() {
     if (skill.id === 'powerStrike' || skill.id === 'doubleStrike' || skill.id === 'dwarfGreed') {
       if (weaponCategory) {
         addWeaponXP(weaponCategory);
-        if (tryBonusProficiencyXP()) { addWeaponXP(weaponCategory); logCombat(`🍺 Бонусный опыт владения!`, 'log-entry levelup'); }
+        for (let bonusXP = tryBonusProficiencyXP(); bonusXP > 0; bonusXP--) { addWeaponXP(weaponCategory); logCombat(`🍺 Бонусный опыт владения!`, 'log-entry levelup'); }
       }
     } else if (skill.id === 'orcRage') {
       if (weaponCategory) {
         addWeaponXP(weaponCategory);
-        if (tryBonusProficiencyXP()) { addWeaponXP(weaponCategory); logCombat(`🍺 Бонусный опыт владения!`, 'log-entry levelup'); }
+        for (let bonusXP = tryBonusProficiencyXP(); bonusXP > 0; bonusXP--) { addWeaponXP(weaponCategory); logCombat(`🍺 Бонусный опыт владения!`, 'log-entry levelup'); }
       }
       addElementXP('death');
-      if (tryBonusProficiencyXP()) { addElementXP('death'); logCombat(`🍺 Бонусный опыт стихии!`, 'log-entry levelup'); }
+      for (let bonusXP = tryBonusProficiencyXP(); bonusXP > 0; bonusXP--) { addElementXP('death'); logCombat(`🍺 Бонусный опыт стихии!`, 'log-entry levelup'); }
     } else if (skill.id === 'fireball' || skill.id === 'iceArrow' || skill.id === 'dwarfGreedMagic') {
       let elemId = (skill.id === 'iceArrow') ? 'ice' : 'fire';
       if (typeof subclassSpellElem === 'function') elemId = subclassSpellElem(skill.id, elemId);   // v0.38: свет / Смерть
       addElementXP(elemId);
-      if (tryBonusProficiencyXP()) { addElementXP(elemId); logCombat(`🍺 Бонусный опыт стихии!`, 'log-entry levelup'); }
+      for (let bonusXP = tryBonusProficiencyXP(); bonusXP > 0; bonusXP--) { addElementXP(elemId); logCombat(`🍺 Бонусный опыт стихии!`, 'log-entry levelup'); }
     } else if (skill.id === 'spiritWrath') {
       addElementXP('death');
-      if (tryBonusProficiencyXP()) { addElementXP('death'); logCombat(`🍺 Бонусный опыт стихии!`, 'log-entry levelup'); }
+      for (let bonusXP = tryBonusProficiencyXP(); bonusXP > 0; bonusXP--) { addElementXP('death'); logCombat(`🍺 Бонусный опыт стихии!`, 'log-entry levelup'); }
     } else if (skill.id === 'discharge') {
       // Дроу: Разряд качает Молнию
       addElementXP('lightning');
-      if (tryBonusProficiencyXP()) { addElementXP('lightning'); logCombat(`🍺 Бонусный опыт стихии!`, 'log-entry levelup'); }
+      for (let bonusXP = tryBonusProficiencyXP(); bonusXP > 0; bonusXP--) { addElementXP('lightning'); logCombat(`🍺 Бонусный опыт стихии!`, 'log-entry levelup'); }
     }
 
     // ---- ВОИНСКИЕ СКИЛЛЫ ----
@@ -364,7 +364,7 @@ function performPlayerAttack() {
   // ---- ОБЫЧНЫЙ УДАР БЕЗ СКИЛЛА ----
   if (weaponCategory) {
     addWeaponXP(weaponCategory);
-    if (tryBonusProficiencyXP()) { addWeaponXP(weaponCategory); logCombat(`🍺 Бонусный опыт владения!`, 'log-entry levelup'); }
+    for (let bonusXP = tryBonusProficiencyXP(); bonusXP > 0; bonusXP--) { addWeaponXP(weaponCategory); logCombat(`🍺 Бонусный опыт владения!`, 'log-entry levelup'); }
   }
 
   // v0.27: парное оружие — второй рукой бьёт вместе с первой (v0.31: микстура тратит 2 заряда, в логе «a + b»)

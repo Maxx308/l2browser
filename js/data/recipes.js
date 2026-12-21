@@ -452,17 +452,17 @@ const RECIPES = {
       result: { name: 'Жареное мясо', icon: 'img/materials/cooked_meat.webp', type: 'food', sellPrice: 10,
         food: { healPerSec: 1, duration: FOOD_DURATION, kind: 'cookedMeat' } },
       materials: [{ name: 'Мясо', qty: 1 }, { name: 'Ветвь', qty: 1 }] },
-    // ---- v0.35.1: сытость сильнее — продукты уходят быстрее (FOOD_KINDS в config.js). Картинки — временно чужие. ----
-    { id: 'hearty', name: 'Сытное рагу', icon: 'img/materials/dish_wolf_stew.webp', price: CRAFT_PRICE_HEARTY,
-      result: { name: 'Сытное рагу', icon: 'img/materials/dish_wolf_stew.webp', type: 'food', sellPrice: 30,
+    // ---- v0.35.1: сытость сильнее — продукты уходят быстрее (FOOD_KINDS в config.js). У каждого вида еды своя иконка. ----
+    { id: 'hearty', name: 'Сытное рагу', icon: 'img/materials/dish_hearty_ragout.webp', price: CRAFT_PRICE_HEARTY,
+      result: { name: 'Сытное рагу', icon: 'img/materials/dish_hearty_ragout.webp', type: 'food', sellPrice: 30,
         food: { healPerSec: 2, duration: FOOD_DURATION, kind: 'hearty' } },
       materials: [{ name: 'Мясо', qty: 4 }, { name: 'Кости', qty: 3 }, { name: 'Ветвь', qty: 2 }, { name: 'Уголь', qty: 1 }] },
-    { id: 'feast', name: 'Охотничий пир', icon: 'img/materials/dish_mushroom_roast.webp', price: CRAFT_PRICE_FEAST,
-      result: { name: 'Охотничий пир', icon: 'img/materials/dish_mushroom_roast.webp', type: 'food', sellPrice: 120,
+    { id: 'feast', name: 'Охотничий пир', icon: 'img/materials/dish_hunter_feast.webp', price: CRAFT_PRICE_FEAST,
+      result: { name: 'Охотничий пир', icon: 'img/materials/dish_hunter_feast.webp', type: 'food', sellPrice: 120,
         food: { healPerSec: 2, duration: FOOD_DURATION, kind: 'feast' } },
       materials: [{ name: 'Мясо', qty: 12 }, { name: 'Кости', qty: 8 }, { name: 'Пещерный гриб', qty: 6 }, { name: 'Уголь', qty: 4 }, { name: 'Клык', qty: 2 }] },
-    { id: 'ukha', name: 'Грибная уха', icon: 'img/materials/dish_mushroom_brew.webp', price: CRAFT_PRICE_UKHA,
-      result: { name: 'Грибная уха', icon: 'img/materials/dish_mushroom_brew.webp', type: 'food', sellPrice: 100,
+    { id: 'ukha', name: 'Грибная уха', icon: 'img/materials/dish_mushroom_ukha.webp', price: CRAFT_PRICE_UKHA,
+      result: { name: 'Грибная уха', icon: 'img/materials/dish_mushroom_ukha.webp', type: 'food', sellPrice: 100,
         food: { healPerSec: 2, duration: FOOD_DURATION, kind: 'ukha' } },
       materials: [{ name: 'Мясо', qty: 6 }, { name: 'Пещерный гриб', qty: 12 }, { name: 'Жабья шкура', qty: 4 }, { name: 'Уголь', qty: 4 }] },
     // ---- v0.20: блюда — сытность + бонус на DISH_DURATION (одно блюдо за раз) ----
@@ -940,6 +940,36 @@ T5_SETS.forEach(set => {
     });
   });
 });
+
+// Соло-экономика: единая цена продажи материалов, включая старые сохранения.
+// Цена заготовки = цена всех компонентов + половина платы за изготовление.
+// Компоненты-заготовки считаются рекурсивно.
+const MATERIAL_SELL_PRICES = (() => {
+  const prices = new Map();
+  ALL_HUNT_MONSTERS.forEach(m => m.drops.forEach(d => {
+    if (d.type === 'material') prices.set(d.name, d.sellPrice);
+  }));
+  const recipes = new Map(RECIPES.resources.map(r => [r.result.name, r]));
+  function resolve(name, path = new Set()) {
+    if (prices.has(name)) return prices.get(name);
+    const recipe = recipes.get(name);
+    if (!recipe || path.has(name)) throw new Error('Неизвестный материал или цикл рецептов: ' + name);
+    const next = new Set(path).add(name);
+    const price = recipe.materials.reduce((sum, m) => sum + resolve(m.name, next) * m.qty, 0)
+      + Math.floor((recipe.price || 0) / 2);
+    prices.set(name, price);
+    recipe.result.sellPrice = price;
+    return price;
+  }
+  recipes.forEach((_, name) => resolve(name));
+  return prices;
+})();
+
+// Цена у торговца определяется по актуальной таблице, а не сохранённой стопке.
+function getVendorSellPrice(item) {
+  const current = item?.type === 'material' ? MATERIAL_SELL_PRICES.get(item.name) : undefined;
+  return Math.max(1, Math.round(current ?? (item?.sellPrice || 1)));
+}
 
 // ========================================================
 //  ТОВАРЫ ТОРГОВЦА

@@ -130,14 +130,14 @@ function aoeGiveXp(skill, extraElems) {
     const cat = w ? getWeaponCategory(w.name) : null;
     if (cat) {
       addWeaponXP(cat);
-      if (tryBonusProficiencyXP()) { addWeaponXP(cat); logCombat(`🍺 Бонусный опыт владения!`, 'log-entry levelup'); }
+      for (let bonusXP = tryBonusProficiencyXP(); bonusXP > 0; bonusXP--) { addWeaponXP(cat); logCombat(`🍺 Бонусный опыт владения!`, 'log-entry levelup'); }
     }
   }
   const elems = extraElems || (skill.element ? [skill.element] : []);
   elems.forEach(e => {
     // v0.35: Жизнь — с «Благословением Леса» (Терновый вихрь, Похищение жизни)
     if (e === 'life') addLifeXP(); else addElementXP(e);
-    if (tryBonusProficiencyXP()) { addElementXP(e); logCombat(`🍺 Бонусный опыт стихии!`, 'log-entry levelup'); }
+    for (let bonusXP = tryBonusProficiencyXP(); bonusXP > 0; bonusXP--) { addElementXP(e); logCombat(`🍺 Бонусный опыт стихии!`, 'log-entry levelup'); }
   });
 }
 

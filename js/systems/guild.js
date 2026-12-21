@@ -53,8 +53,8 @@ function buyGuildBuff(buffId) {
     showToast('🔮', lockReason);
     return;
   }
-  if (p.gold < buff.price) {
-    showToast('🪙', `Недостаточно Оболов (нужно ${buff.price})`);
+  if (p.gold < getScaledBuffPrice(buff.price)) {
+    showToast('🪙', `Недостаточно Оболов (нужно ${getScaledBuffPrice(buff.price)})`);
     logLoot(`Недостаточно Оболов.`, 'log-info');
     return;
   }
@@ -75,7 +75,7 @@ function buyGuildBuff(buffId) {
     return;
   }
 
-  p.gold -= buff.price;
+  p.gold -= getScaledBuffPrice(buff.price);
   if (buff.packRival && p.guildBuffs[buff.packRival]) p.guildBuffs[buff.packRival].timer = 0;   // v0.29
   p.guildBuffs[buffId].timer = addBuffTime(p.guildBuffs[buffId].timer, buff.duration);
 

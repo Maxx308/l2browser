@@ -60,6 +60,8 @@
 //    Не указан — обычный. Правила стай — в battle-pack.js.
 // ========================================================
 
+// Соло-баланс: базовые шансы материалов экипировки Поляны, Копей и Окраин ×3; Чрева ×4.
+// Особые материалы Т4/Т5 — 2%; ингредиенты только для еды и готовые предметы без изменений.
 // Подтипы: общие множители.
 const MONSTER_VARIANTS = {
   normal: {
@@ -108,7 +110,7 @@ const MONSTERS = [
       webAtbMult: 0.5,
     },
     drops: [
-      { name: 'Нить', icon: 'img/materials/thread.webp', chance: 30, type: 'material', sellPrice: 2 },
+      { name: 'Нить', icon: 'img/materials/thread.webp', chance: 90, type: 'material', sellPrice: 10 },
 
       // ---- СЕТ «ПОТРЁПАННЫЙ»: ШЛЕМ (тир 1) ----
       { name: 'Потрёпанный шлем', icon: 'img/armor/patched_helm.webp',
@@ -130,8 +132,8 @@ const MONSTERS = [
       stunTurns: 1,
     },
     drops: [
-      { name: 'Ветвь', icon: 'img/materials/branch.webp', chance: 5, type: 'material', sellPrice: 1 },
-      { name: 'Руда железа', icon: 'img/materials/iron_ore.webp', chance: 5, type: 'material', sellPrice: 3 },
+      { name: 'Ветвь', icon: 'img/materials/branch.webp', chance: 15, type: 'material', sellPrice: 5 },
+      { name: 'Руда железа', icon: 'img/materials/iron_ore.webp', chance: 15, type: 'material', sellPrice: 15 },
 
       // ---- СЕТ «ПОТРЁПАННЫЙ»: ПЕРЧАТКИ (тир 1) ----
       { name: 'Потрёпанные перчатки', icon: 'img/armor/patched_gloves.webp',
@@ -155,7 +157,7 @@ const MONSTERS = [
     },
     drops: [
       // ---- УГОЛЬ ----
-      { name: 'Уголь', icon: 'img/materials/coal.webp', chance: 5, type: 'material', sellPrice: 3 },
+      { name: 'Уголь', icon: 'img/materials/coal.webp', chance: 15, type: 'material', sellPrice: 15 },
 
       // ---- СЕТ «ПОТРЁПАННЫЙ»: ВЕРХ (тир 1) ----
       { name: 'Потрёпанная куртка', icon: 'img/armor/patched_top.webp',
@@ -184,7 +186,7 @@ const MONSTERS = [
       elementBonusPercent: 30,
     },
     drops: [
-      { name: 'Жабья шкура', icon: 'img/materials/frog.webp', chance: 5, type: 'material', sellPrice: 4 },
+      { name: 'Жабья шкура', icon: 'img/materials/frog.webp', chance: 15, type: 'material', sellPrice: 20 },
 
       // ---- ЮВЕЛИРКА (v0.12c): PNG ----
       { name: 'Кольцо', icon: 'img/jewelry/ring.webp', chance: 2, type: 'ring', sellPrice: 20, tier: 1, stats: { mDef: 1 } },
@@ -207,10 +209,10 @@ const MONSTERS = [
       bleedDamageDivisor: 6,
     },
     drops: [
-      { name: 'Шкура волка', icon: 'img/materials/pelt.webp', chance: 5, type: 'material', sellPrice: 4 },
-      { name: 'Кости', icon: 'img/materials/bone.webp', chance: 10, type: 'material', sellPrice: 3 },
-      { name: 'Мясо', icon: 'img/materials/meat.webp', chance: 5, type: 'material', sellPrice: 3 },
-      { name: 'Клык', icon: 'img/materials/fang.webp', chance: 1, type: 'material', sellPrice: 8 },
+      { name: 'Шкура волка', icon: 'img/materials/pelt.webp', chance: 15, type: 'material', sellPrice: 20 },
+      { name: 'Кости', icon: 'img/materials/bone.webp', chance: 30, type: 'material', sellPrice: 15 },
+      { name: 'Мясо', icon: 'img/materials/meat.webp', chance: 5, type: 'material', sellPrice: 15 },
+      { name: 'Клык', icon: 'img/materials/fang.webp', chance: 3, type: 'material', sellPrice: 40 },
 
       // ---- СЕТ «ПОТРЁПАННЫЙ»: БОТИНКИ (тир 1) ----
       { name: 'Потрёпанные ботинки', icon: 'img/armor/patched_boots.webp',
@@ -257,12 +259,12 @@ const MINE_MONSTERS = [
     goldMin: 40, goldMax: 60, goldChance: 80,   // v0.25: 0.21 Обола на 1 HP (было 30–60)
     art: 'img/monsters/goblin.webp',
     drops: [
-      { name: 'Медь', icon: 'img/materials/copper.webp', chance: 5, type: 'material', sellPrice: 5 },
+      { name: 'Медь', icon: 'img/materials/copper.webp', chance: 15, type: 'material', sellPrice: 50 },
       // v0.20: Копи стали богаче (rare — редкие; подтипы и так дают дроп ×3 / ×10)
-      { name: 'Уголь', icon: 'img/materials/coal.webp', chance: 4, type: 'material', sellPrice: 3 },
-      { name: 'Пещерный гриб', icon: 'img/materials/cave_mushroom.webp', chance: 5, type: 'material', sellPrice: 4 },
+      { name: 'Уголь', icon: 'img/materials/coal.webp', chance: 12, type: 'material', sellPrice: 15 },
+      { name: 'Пещерный гриб', icon: 'img/materials/cave_mushroom.webp', chance: 5, type: 'material', sellPrice: 40 },
       // v0.33: рубин теперь только из душ (souls.js); вместо него — гранат для поручения Хильды
-      { name: 'Сырой гранат', icon: 'img/materials/raw_garnet.webp', chance: 1, type: 'material', sellPrice: 25, rare: true },
+      { name: 'Сырой гранат', icon: 'img/materials/raw_garnet.webp', chance: 3, type: 'material', sellPrice: 250, rare: true },
     ],
   },
   {
@@ -274,9 +276,9 @@ const MINE_MONSTERS = [
     goldMin: 65, goldMax: 95, goldChance: 80,   // v0.33: 0.24 Обола на 1 HP — по новому уровню (было 50–80)
     art: 'img/monsters/kobold.webp',
     drops: [
-      { name: 'Олово', icon: 'img/materials/tin.webp', chance: 5, type: 'material', sellPrice: 7 },
-      { name: 'Руда железа', icon: 'img/materials/iron_ore.webp', chance: 4, type: 'material', sellPrice: 3 },
-      { name: 'Пещерный гриб', icon: 'img/materials/cave_mushroom.webp', chance: 5, type: 'material', sellPrice: 4 },
+      { name: 'Олово', icon: 'img/materials/tin.webp', chance: 15, type: 'material', sellPrice: 70 },
+      { name: 'Руда железа', icon: 'img/materials/iron_ore.webp', chance: 12, type: 'material', sellPrice: 15 },
+      { name: 'Пещерный гриб', icon: 'img/materials/cave_mushroom.webp', chance: 5, type: 'material', sellPrice: 40 },
       // v0.33: Сырой сапфир убран — теперь только из душ самоцветов (souls.js)
     ],
   },
@@ -290,10 +292,10 @@ const MINE_MONSTERS = [
     art: 'img/monsters/arachnid.webp',
     poison: true,
     drops: [
-      { name: 'Хитин', icon: 'img/materials/chitin.webp', chance: 5, type: 'material', sellPrice: 6 },
-      { name: 'Нить', icon: 'img/materials/thread.webp', chance: 15, type: 'material', sellPrice: 2 },
-      { name: 'Паучий шёлк', icon: 'img/materials/spider_silk.webp', chance: 3, type: 'material', sellPrice: 12, rare: true },
-      { name: 'Ядовитая железа', icon: 'img/materials/venom_gland.webp', chance: 1, type: 'material', sellPrice: 20, rare: true },
+      { name: 'Хитин', icon: 'img/materials/chitin.webp', chance: 15, type: 'material', sellPrice: 60 },
+      { name: 'Нить', icon: 'img/materials/thread.webp', chance: 45, type: 'material', sellPrice: 10 },
+      { name: 'Паучий шёлк', icon: 'img/materials/spider_silk.webp', chance: 9, type: 'material', sellPrice: 120, rare: true },
+      { name: 'Ядовитая железа', icon: 'img/materials/venom_gland.webp', chance: 3, type: 'material', sellPrice: 200, rare: true },
     ],
   },
   // v0.33: крылатая тварь с хитиновым панцирем — живёт под сводами штолен, нападает стаей сверху.
@@ -311,10 +313,10 @@ const MINE_MONSTERS = [
       bleedDamageDivisor: 6,
     },
     drops: [
-      { name: 'Хитин', icon: 'img/materials/chitin.webp', chance: 4, type: 'material', sellPrice: 6 },
-      { name: 'Клык', icon: 'img/materials/fang.webp', chance: 2, type: 'material', sellPrice: 8 },
-      { name: 'Мясо', icon: 'img/materials/meat.webp', chance: 5, type: 'material', sellPrice: 3 },   // v0.35.1: чтобы и в Копях было из чего готовить
-      { name: 'Ядовитая железа', icon: 'img/materials/venom_gland.webp', chance: 1, type: 'material', sellPrice: 20, rare: true },
+      { name: 'Хитин', icon: 'img/materials/chitin.webp', chance: 12, type: 'material', sellPrice: 60 },
+      { name: 'Клык', icon: 'img/materials/fang.webp', chance: 6, type: 'material', sellPrice: 40 },
+      { name: 'Мясо', icon: 'img/materials/meat.webp', chance: 5, type: 'material', sellPrice: 15 },   // v0.35.1: чтобы и в Копях было из чего готовить
+      { name: 'Ядовитая железа', icon: 'img/materials/venom_gland.webp', chance: 3, type: 'material', sellPrice: 200, rare: true },
     ],
   },
   {
@@ -326,9 +328,9 @@ const MINE_MONSTERS = [
     goldMin: 170, goldMax: 240, goldChance: 85,   // v0.33: 0.30 Обола на 1 HP — по новому уровню (было 110–160)
     art: 'img/monsters/golem.webp',
     drops: [
-      { name: 'Каменные пластины', icon: 'img/materials/stone_plates.webp', chance: 5, type: 'material', sellPrice: 8 },
-      { name: 'Руда железа', icon: 'img/materials/iron_ore.webp', chance: 6, type: 'material', sellPrice: 3 },
-      { name: 'Ядро голема', icon: 'img/materials/golem_core.webp', chance: 0.5, type: 'material', sellPrice: 60, rare: true },
+      { name: 'Каменные пластины', icon: 'img/materials/stone_plates.webp', chance: 15, type: 'material', sellPrice: 80 },
+      { name: 'Руда железа', icon: 'img/materials/iron_ore.webp', chance: 18, type: 'material', sellPrice: 15 },
+      { name: 'Ядро голема', icon: 'img/materials/golem_core.webp', chance: 1.5, type: 'material', sellPrice: 600, rare: true },
     ],
   },
 ];
@@ -421,8 +423,8 @@ const OUTSKIRTS_MONSTERS = [
     goldMin: 210, goldMax: 250, goldChance: 85,
     art: 'img/monsters/undead_militia.webp',
     drops: [
-      { name: 'Ржавый доспех', icon: 'img/materials/rust_armor.webp', chance: 5, type: 'material', sellPrice: 10 },
-      { name: 'Потемневший медальон', icon: 'img/materials/dark_medallion.webp', chance: 3, type: 'material', sellPrice: 14 },
+      { name: 'Ржавый доспех', icon: 'img/materials/rust_armor.webp', chance: 15, type: 'material', sellPrice: 150 },
+      { name: 'Потемневший медальон', icon: 'img/materials/dark_medallion.webp', chance: 9, type: 'material', sellPrice: 210 },
     ],
   },
   {
@@ -434,8 +436,8 @@ const OUTSKIRTS_MONSTERS = [
     goldMin: 220, goldMax: 270, goldChance: 85,
     art: 'img/monsters/bone_hound.webp',
     drops: [
-      { name: 'Звонкая кость', icon: 'img/materials/ringing_bone.webp', chance: 5, type: 'material', sellPrice: 10 },
-      { name: 'Костяной клык', icon: 'img/materials/bone_fang.webp', chance: 4, type: 'material', sellPrice: 12 },
+      { name: 'Звонкая кость', icon: 'img/materials/ringing_bone.webp', chance: 15, type: 'material', sellPrice: 150 },
+      { name: 'Костяной клык', icon: 'img/materials/bone_fang.webp', chance: 12, type: 'material', sellPrice: 180 },
     ],
   },
   {
@@ -446,8 +448,8 @@ const OUTSKIRTS_MONSTERS = [
     goldMin: 270, goldMax: 340, goldChance: 85,
     art: 'img/monsters/ghoul.webp',
     drops: [
-      { name: 'Мёртвая шкура', icon: 'img/materials/dead_hide.webp', chance: 5, type: 'material', sellPrice: 12 },
-      { name: 'Крепкая жила', icon: 'img/materials/tough_sinew.webp', chance: 4, type: 'material', sellPrice: 12 },
+      { name: 'Мёртвая шкура', icon: 'img/materials/dead_hide.webp', chance: 15, type: 'material', sellPrice: 180 },
+      { name: 'Крепкая жила', icon: 'img/materials/tough_sinew.webp', chance: 12, type: 'material', sellPrice: 180 },
     ],
   },
   {
@@ -459,9 +461,9 @@ const OUTSKIRTS_MONSTERS = [
     goldMin: 260, goldMax: 320, goldChance: 85,
     art: 'img/monsters/weeper.webp',
     drops: [
-      { name: 'Саван', icon: 'img/materials/shroud.webp', chance: 7, type: 'material', sellPrice: 12 },
-      { name: 'Застывший вздох', icon: 'img/materials/frozen_sigh.webp', chance: 3, type: 'material', sellPrice: 16 },
-      { name: 'Слеза плакальщицы', icon: 'img/materials/weeper_tear.webp', chance: 0.7, type: 'material', sellPrice: 90, rare: true },
+      { name: 'Саван', icon: 'img/materials/shroud.webp', chance: 21, type: 'material', sellPrice: 180 },
+      { name: 'Застывший вздох', icon: 'img/materials/frozen_sigh.webp', chance: 9, type: 'material', sellPrice: 240 },
+      { name: 'Слеза плакальщицы', icon: 'img/materials/weeper_tear.webp', chance: 2, type: 'material', sellPrice: 1350, rare: true },
     ],
   },
   {
@@ -473,10 +475,10 @@ const OUTSKIRTS_MONSTERS = [
     goldMin: 410, goldMax: 510, goldChance: 85,
     art: 'img/monsters/bone_colossus.webp',
     drops: [
-      { name: 'Звонкая кость', icon: 'img/materials/ringing_bone.webp', chance: 4, type: 'material', sellPrice: 10 },
-      { name: 'Ржавый доспех', icon: 'img/materials/rust_armor.webp', chance: 4, type: 'material', sellPrice: 10 },
-      { name: 'Обломок дубины', icon: 'img/materials/club_shard.webp', chance: 3, type: 'material', sellPrice: 14 },
-      { name: 'Сердце колосса', icon: 'img/materials/colossus_heart.webp', chance: 0.7, type: 'material', sellPrice: 100, rare: true },
+      { name: 'Звонкая кость', icon: 'img/materials/ringing_bone.webp', chance: 12, type: 'material', sellPrice: 150 },
+      { name: 'Ржавый доспех', icon: 'img/materials/rust_armor.webp', chance: 12, type: 'material', sellPrice: 150 },
+      { name: 'Обломок дубины', icon: 'img/materials/club_shard.webp', chance: 9, type: 'material', sellPrice: 210 },
+      { name: 'Сердце колосса', icon: 'img/materials/colossus_heart.webp', chance: 2, type: 'material', sellPrice: 1500, rare: true },
     ],
   },
 ];
@@ -486,7 +488,7 @@ const BELLY_COMMON_STATS = {
   pack: 'solo', drops: [],
 };
 
-// Базовые шансы добычи — половина шансов сопоставимых материалов Окраин.
+// Соло-баланс: базовые шансы крафтовых материалов Чрева ×4 от прежних; редкие печати/страницы — 2%.
 const BELLY_MONSTERS = [
   {
     id: 'melkari', name: 'Мелкари', level: 30,
@@ -498,11 +500,11 @@ const BELLY_MONSTERS = [
     goldMin: 360, goldMax: 440, goldChance: 85,
     art: 'img/monsters/melkari-bonecarvers.webp',
     drops: [
-      { name: 'Роговая скоба', icon: 'img/materials/horn_clamp.webp', chance: 2.5, type: 'material', sellPrice: 10 },
-      { name: 'Пластина бурового панциря', icon: 'img/materials/burrow_shell_plate.webp', chance: 2.5, type: 'material', sellPrice: 10 },
-      { name: 'Резная кость', icon: 'img/materials/carved_bone.webp', chance: 1.5, type: 'material', sellPrice: 10 },
-      { name: 'Очажный корень', icon: 'img/materials/hearth_root.webp', chance: 1, type: 'material', sellPrice: 10 },
-      { name: 'Грибная закваска', icon: 'img/materials/mushroom_starter.webp', chance: 1, type: 'material', sellPrice: 10 },
+      { name: 'Роговая скоба', icon: 'img/materials/horn_clamp.webp', chance: 10, type: 'material', sellPrice: 250 },
+      { name: 'Пластина бурового панциря', icon: 'img/materials/burrow_shell_plate.webp', chance: 10, type: 'material', sellPrice: 250 },
+      { name: 'Резная кость', icon: 'img/materials/carved_bone.webp', chance: 6, type: 'material', sellPrice: 250 },
+      { name: 'Очажный корень', icon: 'img/materials/hearth_root.webp', chance: 1, type: 'material', sellPrice: 250 },
+      { name: 'Грибная закваска', icon: 'img/materials/mushroom_starter.webp', chance: 1, type: 'material', sellPrice: 250 },
     ],
   },
   {
@@ -515,11 +517,11 @@ const BELLY_MONSTERS = [
     hp: 2000, atk: 100, pDef: 124, mDef: 77,
     art: 'img/monsters/sinew-weaver.webp',
     drops: [
-      { name: 'Шовная нить', icon: 'img/materials/suture_thread.webp', chance: 3.5, type: 'material', sellPrice: 12 },
-      { name: 'Крыловое сухожилие', icon: 'img/materials/wing_sinew.webp', chance: 2, type: 'material', sellPrice: 12 },
-      { name: 'Серповидный коготь', icon: 'img/materials/crescent_claw.webp', chance: 1.5, type: 'material', sellPrice: 12 },
-      { name: 'Росный лишайник', icon: 'img/materials/dewy_lichen.webp', chance: 1, type: 'material', sellPrice: 12 },
-      { name: 'Коконный мёд', icon: 'img/materials/cocoon_honey.webp', chance: 1, type: 'material', sellPrice: 12 },
+      { name: 'Шовная нить', icon: 'img/materials/suture_thread.webp', chance: 14, type: 'material', sellPrice: 300 },
+      { name: 'Крыловое сухожилие', icon: 'img/materials/wing_sinew.webp', chance: 8, type: 'material', sellPrice: 300 },
+      { name: 'Серповидный коготь', icon: 'img/materials/crescent_claw.webp', chance: 6, type: 'material', sellPrice: 300 },
+      { name: 'Росный лишайник', icon: 'img/materials/dewy_lichen.webp', chance: 1, type: 'material', sellPrice: 300 },
+      { name: 'Коконный мёд', icon: 'img/materials/cocoon_honey.webp', chance: 1, type: 'material', sellPrice: 300 },
     ],
   },
   {
@@ -530,11 +532,11 @@ const BELLY_MONSTERS = [
     hp: 2200, atk: 115, pDef: 144, mDef: 90,
     art: 'img/monsters/shapeshifter.webp',
     drops: [
-      { name: 'Многоликая кожа', icon: 'img/materials/manyfaced_hide.webp', chance: 2.5, type: 'material', sellPrice: 12 },
-      { name: 'Сгусток личин', icon: 'img/materials/mask_clot.webp', chance: 1.5, type: 'material', sellPrice: 16 },
-      { name: 'Пружинный хрящ', icon: 'img/materials/spring_cartilage.webp', chance: 1.25, type: 'material', sellPrice: 16 },
-      { name: 'Двуликий гриб', icon: 'img/materials/two_faced_mushroom.webp', chance: 1, type: 'material', sellPrice: 12 },
-      { name: 'Переливчатая ягода', icon: 'img/materials/iridescent_berry.webp', chance: 1, type: 'material', sellPrice: 12 },
+      { name: 'Многоликая кожа', icon: 'img/materials/manyfaced_hide.webp', chance: 10, type: 'material', sellPrice: 300 },
+      { name: 'Сгусток личин', icon: 'img/materials/mask_clot.webp', chance: 6, type: 'material', sellPrice: 400 },
+      { name: 'Пружинный хрящ', icon: 'img/materials/spring_cartilage.webp', chance: 5, type: 'material', sellPrice: 400 },
+      { name: 'Двуликий гриб', icon: 'img/materials/two_faced_mushroom.webp', chance: 1, type: 'material', sellPrice: 300 },
+      { name: 'Переливчатая ягода', icon: 'img/materials/iridescent_berry.webp', chance: 1, type: 'material', sellPrice: 300 },
     ],
   },
   {
@@ -547,12 +549,12 @@ const BELLY_MONSTERS = [
     hp: 2500, atk: 130, pDef: 168, mDef: 85,
     art: 'img/monsters/death-knight.webp',
     drops: [
-      { name: 'Осколок клятвенных лат', icon: 'img/materials/sworn_armor_shard.webp', chance: 1.5, type: 'material', sellPrice: 14 },
-      { name: 'Роговая скоба', icon: 'img/materials/horn_clamp.webp', chance: 2, type: 'material', sellPrice: 10 },
-      { name: 'Клятвенная заклёпка', icon: 'img/materials/oath_rivet.webp', chance: 1.2, type: 'material', sellPrice: 14 },
-      { name: 'Печать присяги', icon: 'img/materials/oath_seal.webp', chance: 0.35, type: 'material', sellPrice: 100, rare: true },
-      { name: 'Караульный сухарь', icon: 'img/materials/watch_rusk.webp', chance: 1, type: 'material', sellPrice: 14 },
-      { name: 'Дозорная соль', icon: 'img/materials/watch_salt.webp', chance: 1, type: 'material', sellPrice: 14 },
+      { name: 'Осколок клятвенных лат', icon: 'img/materials/sworn_armor_shard.webp', chance: 6, type: 'material', sellPrice: 350 },
+      { name: 'Роговая скоба', icon: 'img/materials/horn_clamp.webp', chance: 8, type: 'material', sellPrice: 250 },
+      { name: 'Клятвенная заклёпка', icon: 'img/materials/oath_rivet.webp', chance: 4.8, type: 'material', sellPrice: 350 },
+      { name: 'Печать присяги', icon: 'img/materials/oath_seal.webp', chance: 2, type: 'material', sellPrice: 2500, rare: true },
+      { name: 'Караульный сухарь', icon: 'img/materials/watch_rusk.webp', chance: 1, type: 'material', sellPrice: 350 },
+      { name: 'Дозорная соль', icon: 'img/materials/watch_salt.webp', chance: 1, type: 'material', sellPrice: 350 },
     ],
   },
   {
@@ -564,12 +566,12 @@ const BELLY_MONSTERS = [
     hp: 2800, atk: 140, pDef: 124, mDef: 116,
     art: 'img/monsters/lich.webp',
     drops: [
-      { name: 'Накладка гримуара', icon: 'img/materials/grimoire_mount.webp', chance: 1.5, type: 'material', sellPrice: 14 },
-      { name: 'Застывшие чернила', icon: 'img/materials/solidified_ink.webp', chance: 1.5, type: 'material', sellPrice: 16 },
-      { name: 'Осколок руны Лича', icon: 'img/materials/lich_rune_fragment.webp', chance: 1, type: 'material', sellPrice: 16 },
-      { name: 'Живая страница', icon: 'img/materials/living_page.webp', chance: 0.35, type: 'material', sellPrice: 90, rare: true },
-      { name: 'Пепельный лист', icon: 'img/materials/ashen_leaf.webp', chance: 1, type: 'material', sellPrice: 14 },
-      { name: 'Чёрный мак', icon: 'img/materials/black_poppy.webp', chance: 1, type: 'material', sellPrice: 14 },
+      { name: 'Накладка гримуара', icon: 'img/materials/grimoire_mount.webp', chance: 6, type: 'material', sellPrice: 350 },
+      { name: 'Застывшие чернила', icon: 'img/materials/solidified_ink.webp', chance: 6, type: 'material', sellPrice: 400 },
+      { name: 'Осколок руны Лича', icon: 'img/materials/lich_rune_fragment.webp', chance: 4, type: 'material', sellPrice: 400 },
+      { name: 'Живая страница', icon: 'img/materials/living_page.webp', chance: 2, type: 'material', sellPrice: 2250, rare: true },
+      { name: 'Пепельный лист', icon: 'img/materials/ashen_leaf.webp', chance: 1, type: 'material', sellPrice: 350 },
+      { name: 'Чёрный мак', icon: 'img/materials/black_poppy.webp', chance: 1, type: 'material', sellPrice: 350 },
     ],
   },
 ];

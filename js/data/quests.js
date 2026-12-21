@@ -130,12 +130,12 @@ const QUESTS = {
     offered: () => ownerTopicAsked('mentor', 'stone'),
     rapport: { mentor: 10 },
     needs: [
-      { name: 'Сырой сапфир', qty: 2, loc: 'mine', where: 'из монстров с душой сапфира в Копях' },   // v0.33: был дроп Кобольдов
+      { name: 'Синяя пыль', qty: 6, loc: 'mine', where: 'из монстров с душой сапфира в Копях' },   // v0.33: был дроп Кобольдов
     ],
     steps: [
       { stage: 'to_liel',    text: 'Показать камень эльфийке в Гильдии магов' },
       { stage: 'need_items', text: () => questNeedText('mentorStone', 0), done: () => questNeedMet('mentorStone', 0) },
-      { stage: 'need_items', text: 'Отдать сапфиры эльфийке' },
+      { stage: 'need_items', text: 'Отдать синюю пыль эльфийке' },
       { stage: 'to_urdah',   text: 'Вернуть камень наставнику' },
     ],
     reward: 'Орки не говорят спасибо.',

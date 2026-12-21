@@ -60,7 +60,7 @@ const ALCHEMY_GEM_ASCEND = 5;
 const ALCHEMY_T4_GEM_ASCEND = 10;
 const ALCHEMY_T5_GEM_ASCEND = 30;
 
-function isGemTier(tier) { return (tier || 1) >= ALCHEMY_GEM_TIER; }
+function isGemTier(tier) { return false; }
 
 // ---- v0.36.3: ДЕНОМИНАЦИЯ ЗАПАСОВ ----
 // Каждая стопка пыли в новом масштабе помечена dustV = 2. Стопку без метки делим на 10
@@ -117,34 +117,12 @@ const ALCHEMY_RARITY_MULT = {
 // sample — уже случайное число (можно использовать сразу).
 function getDisenchantYield(item) {
   if (!item) return null;
-  // v0.33: камень души — пыль своего цвета, как с вещи своего тира (Сырые — тир 3)
-  const gem = (typeof getSoulGemDef === 'function') ? getSoulGemDef(item) : null;
-  if (gem && gem.cut) return null;   // v0.37: Огранённый камень — плата, а не сырьё
+  const gem = typeof getSoulGemDef === 'function' ? getSoulGemDef(item) : null;
   const rarity = gem ? gem.color : item.rarity;
-  if (!rarity || rarity === 'white') return null;
-
+  if (!ALCHEMY_DUST[rarity]) return null;
   const tier = gem ? gem.tier : (item.tier || 1);
-  // v0.37: вещь тира 4+ распыляется в 1 Огранённый камень своего цвета
-  if (!gem && isGemTier(tier)) {
-    const gemName = typeof getTierGemName === 'function' ? getTierGemName(tier, rarity) : null;
-    if (!gemName) return null;
-    return { color: rarity, gem: gemName, min: 1, max: 1, sample: 1, tier, qtyMultiplier: item.qty || 1 };
-  }
-  const base = ALCHEMY_TIER_BASE[tier] || ALCHEMY_TIER_BASE[1];
-  const mult = ALCHEMY_RARITY_MULT[rarity] || 1;
-
-  // Диапазон: 1-3 от базы × mult, вверх до целого (у тира 1 база 0.1 — иначе вышел бы 0).
-  // Math.round внутри — от дробного хвоста вида 3.0000000000000004.
-  const min = Math.ceil(Math.round(base * mult * 100) / 100);
-  const max = Math.ceil(Math.round(base * mult * 3 * 100) / 100);
-  const sample = Math.floor(min + Math.random() * (max - min + 1));
-
-  return {
-    color: rarity,          // green / blue / purple / yellow / red
-    min, max, sample,
-    tier,
-    qtyMultiplier: item.qty || 1,
-  };
+  const sample = [0,1,2,3,5,5][Math.min(5, Math.max(1,tier))];
+  return { color: rarity, min: sample, max: sample, sample, tier, qtyMultiplier: item.qty || 1 };
 }
 
 // ========================================================
@@ -156,17 +134,16 @@ function getDisenchantYield(item) {
 // ========================================================
 
 const ALCHEMY_REROLL_PRICE_BY_TIER = {
-  1: 3,
-  2: 15,
-  3: 50,
+  1: 2,
+  2: 4,
+  3: 6,
 };
 
 // Цена в «единицах платы»: пыль для тиров 1–3, камни для 4+ (см. getAlchemyPay в alchemist.js).
 function getRerollPrice(item) {
   if (!item) return 0;
   const tier = item.tier || 1;
-  if (isGemTier(tier)) return ALCHEMY_GEM_REROLL[item.rarity] || 1;   // v0.37: красная — 1 рубин
-  return ALCHEMY_REROLL_PRICE_BY_TIER[tier] || ALCHEMY_REROLL_PRICE_BY_TIER[1];
+  return tier >= 4 ? (item.rarity === 'green' ? 10 : 5) : ALCHEMY_REROLL_PRICE_BY_TIER[tier];
 }
 
 // Сумма очков bonusStats по редкости предмета.
@@ -219,12 +196,8 @@ function getAscendGemTier(tier) {
 
 function getAscendPrice(item) {
   if (!getAscendTarget(item)) return 0;
-  if (Number(item.tier) === 4) return ALCHEMY_T4_GEM_ASCEND;
-  if (Number(item.tier) === 5) return ALCHEMY_T5_GEM_ASCEND;
-  if (isGemTier(item.tier)) return ALCHEMY_GEM_ASCEND;
-  const base = ALCHEMY_TIER_BASE[item.tier || 1] || ALCHEMY_TIER_BASE[1];
-  const mult = ALCHEMY_RARITY_MULT[item.rarity] || 1;
-  return Math.max(1, Math.round(ALCHEMY_ASCEND_ITEMS * base * mult * 2));   // round — база тира 1 дробная (0.1)
+  const prices = [[1,1,2,3],[4,6,8,10],[9,12,18,24],[20,30,40,50],[40,60,90,120]];
+  return prices[Math.min(5, Math.max(1,item.tier || 1))-1][ALCHEMY_DUST_ORDER.indexOf(item.rarity)];
 }
 
 // ========================================================
@@ -234,7 +207,7 @@ function getAscendPrice(item) {
 //  По симулятору без переплавки зелёной/синей/фиолетовой копилось по 99 999, а жёлтой не хватало.
 // ========================================================
 const ALCHEMY_SMELT_RATE = 4;
-const ALCHEMY_SMELT_STEPS = [['green', 'blue'], ['blue', 'purple'], ['purple', 'yellow']];
+const ALCHEMY_SMELT_STEPS = [['green', 'blue'], ['blue', 'purple'], ['purple', 'yellow'], ['yellow', 'red']];
 
 // Сколько пыли следующего цвета можно получить сейчас.
 // v0.35.1: полная стопка начинает новую — упираемся только в ячейки сумки.

@@ -110,6 +110,9 @@ function getMatIcon(name) {
     'Кожа':        'img/materials/leather.webp',
     'Шкура':       'img/materials/fur.webp',
     'Жареное мясо': 'img/materials/cooked_meat.webp',
+    'Сытное рагу': 'img/materials/dish_hearty_ragout.webp',
+    'Охотничий пир': 'img/materials/dish_hunter_feast.webp',
+    'Грибная уха': 'img/materials/dish_mushroom_ukha.webp',
     'Уголь':       'img/materials/coal.webp',
     // ---- НОВОЕ (v0.12e): материалы Копи + слитки ----
     'Медь':              'img/materials/copper.webp',
@@ -732,7 +735,8 @@ function craftItem(category, recipeId) {
 
   // ---- Списываем материалы (инвентарь, потом склад) ----
   // v0.38: Рука мастера — с шансом материалы не тратятся
-  const scSaved = typeof subclassForgeSaveMaterials === 'function' && subclassForgeSaveMaterials();
+  // Материалы обрабатываются за полную цену и в одиночном, и в пакетном крафте.
+  const scSaved = res.type !== 'material' && typeof subclassForgeSaveMaterials === 'function' && subclassForgeSaveMaterials();
   const cost = scSaved ? null : takeMaterials(recipe.materials, 1);
   if (!scSaved && !cost) return;
   if (scSaved) logLoot(`⚒ Рука мастера: материалы на «${res.name}» не потрачены.`, 'log-info');

@@ -193,8 +193,8 @@ function tryBonusProficiencyXP() {
   chance += (p.profBonusFromRefine || 0);
   chance += (p.profBonusFromSkill || 0);   // v0.35: «Опыт» человека
 
-  if (chance <= 0) return false;
-  return Math.random() * 100 < chance;
+  if (chance <= 0) return 0;
+  return Math.floor(chance / 100) + (Math.random() * 100 < chance % 100 ? 1 : 0);
 }
 
 // --------------------------------------------------------

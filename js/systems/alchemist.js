@@ -144,7 +144,7 @@ function renderAlchemistSmelt() {
     ALCHEMY_DUST_ORDER.some(c => { const n = getTierGemName(gemTier, c); return n && getGemCount(n) > 0; });
   let gemRows = '';
   if (hasCut) {
-    gemRows = `<div class="alchemist-smelt-note">Огранённые камни (тир 4) переплавляются так же: из ${rate} камней — 1 камень следующего цвета, до топаза.</div>` +
+    gemRows = `<div class="alchemist-smelt-note">Огранённые камни (тир 4) переплавляются так же: из ${rate} камней — 1 камень следующего цвета, до рубина.</div>` +
       ALCHEMY_SMELT_STEPS.map(([from, to]) => {
         const fromName = getTierGemName(gemTier, from), toName = getTierGemName(gemTier, to);
         const max = getGemSmeltMax(fromName);
@@ -166,7 +166,7 @@ function renderAlchemistSmelt() {
   }
 
   pane.innerHTML = `
-    <div class="alchemist-smelt-note">Алхимик переплавляет пыль: из ${rate} пыли выходит 1 пыль следующего цвета. Выше жёлтой не переплавляет — «красная пыль сама приходит, когда ей вздумается».</div>
+    <div class="alchemist-smelt-note">Алхимик переплавляет пыль: из ${rate} пыли выходит 1 пыль следующего цвета. Включая жёлтую в красную.</div>
     ${rows}${gemRows}`;
 }
 
@@ -264,7 +264,7 @@ function getDisenchantItems() {
 function disenchantYieldText(y, qty) {
   if (y.gem) return `${y.gem.toLowerCase()} ×${qty}`;
   const dust = ALCHEMY_DUST[y.color];
-  return `${y.min * qty}–${y.max * qty} ${dust ? dust.name.toLowerCase() : y.color + ' пыль'}`;
+  return `${y.min === y.max ? y.min * qty : (y.min * qty) + '–' + (y.max * qty)} ${dust ? dust.name.toLowerCase() : y.color + ' пыль'}`;
 }
 
 // ========================================================

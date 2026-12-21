@@ -128,7 +128,7 @@ function renderTraderSell() {
         bonusStats: i.bonusStats || null,
         icon: i.icon,
         type: i.type,
-        sellPrice: i.sellPrice,
+        sellPrice: getVendorSellPrice(i),
         refineLevel: i.refineLevel || 0,
         // Для тултипа — храним «эталонный» предмет группы.
         sampleItem: i,
@@ -200,7 +200,7 @@ function sellItemByKey(groupKey, count) {
   const remainingStart = Math.min(count, totalAvailable);
   // v0.29.2: у части кованого оружия sellPrice был дробный (31.5, 18.9…) — Оболы получали хвост после точки.
   // Округляем здесь, чтобы и уже выкованные вещи продавались за целые Оболы.
-  const price = Math.max(1, Math.round(matching[0].sellPrice || 1));
+  const price = getVendorSellPrice(matching[0]);
   let remaining = remainingStart;
   let totalSold = 0;
 
@@ -331,7 +331,7 @@ function addToTraderBuyback(item, take, price) {
   const copy = JSON.parse(JSON.stringify(item));
   copy.qty = take;
   delete copy.equipped;
-  const unit = price || item.sellPrice || 1;
+  const unit = price || getVendorSellPrice(item);
 
   if (TRADER_STACKABLE_TYPES.includes(copy.type)) {
     const same = list.find(e => e.item.name === copy.name && e.item.type === copy.type && e.price === unit &&

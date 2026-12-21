@@ -56,6 +56,18 @@ const SOUL_LOCATIONS = {
   } },
 };
 
+SOUL_LOCATIONS.field = { ...SOUL_LOCATIONS.mine, tier: 1 };
+SOUL_LOCATIONS.belly = { ...SOUL_LOCATIONS.outskirts, tier: 5 };
+const SOLO_SOUL_CHANCES = {
+  field: [2.5, 0.75, 0.25, 0.075, 0.015],
+  mine: [7, 2, 0.7, 0.2, 0.04],
+  outskirts: [10, 3, 1, 0.3, 0.06],
+  belly: [12, 3.6, 1.2, 0.36, 0.072],
+};
+const SOLO_SOUL_DUST = { field: 1, mine: 3, outskirts: 5, belly: 5 };
+function soulChance(id) {
+  return SOLO_SOUL_CHANCES[state.player.currentLocation]?.[SOUL_ORDER.indexOf(id)] || 0;
+}
 // Камни как предметы. tier — как вещь какого тира распыляется (Сырые) или какой тир обслуживают (Огранённые).
 // Иконки Огранённых — свои (cut_*.webp, 15.11.2026). Т5+ должны выглядеть богаче: Т4 нарочно скромный.
 const SOUL_GEM_ITEMS = {
