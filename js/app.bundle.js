@@ -1,4 +1,4 @@
-// L2 BROWSER — СБОРКА v0.52 (build.js; правки — в js/**, а не сюда). Файлов: 117
+// L2 BROWSER — СБОРКА v0.52.1 (build.js; правки — в js/**, а не сюда). Файлов: 117
 // ==== ФАЙЛ js/data/config.js ====
 const CHEAT_MULTIPLIER = 10;
 const PROFICIENCY_MAX_LEVEL = 100;
@@ -6097,6 +6097,15 @@ return Math.min(50, total);
 
 // ==== ФАЙЛ js/data/changelog.js ====
 const CHANGELOG = [
+{
+version: 'v0.52.1',
+date: '21.12.2026',
+title: 'Окно алхимика',
+changes: [
+{ icon: '🧪', text: 'Исправлено переполнение сетки карточек алхимика на ПК и телефонах. Длинные названия и параметры переносятся, лишняя горизонтальная прокрутка убрана.' },
+{ icon: '💎', text: 'Обновлено описание возвышения: для всех тиров используется пыль.' },
+],
+},
 {
 version: 'v0.52',
 date: '21.12.2026',
@@ -22358,7 +22367,7 @@ const pane = document.getElementById('alchemist-pane-ascend');
 if (!pane) return;
 const list = getAscendItems();
 const intro = `<div class="alchemist-ascend-intro">Возвышение поднимает редкость на ступень: 🟢→🔵→🟣→🟡→🔴. ` +
-`Т1–Т3 оплачиваются пылью текущего цвета. Т4 — ${ALCHEMY_T4_GEM_ASCEND}, Т5 — ${ALCHEMY_T5_GEM_ASCEND} огранённых камней текущего цвета. ` +
+`Все тиры (Т1–Т5) оплачиваются пылью текущего цвета вещи. Цена зависит от тира и редкости. ` +
 `Бонусы и подгонка сохраняются, добавляются новые очки.</div>`;
 if (list.length === 0) {
 pane.innerHTML = intro + `<div class="alchemist-empty">Нечего возвышать.<br><span class="alchemist-empty-sub">Нужны вещи от зелёной до жёлтой — в сумке или надетые.</span></div>`;

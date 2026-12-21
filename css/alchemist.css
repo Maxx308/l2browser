@@ -27,6 +27,8 @@
   width: 100%;
   max-width: calc(1100 * var(--u));
   max-height: 92vh;
+  min-width: 0;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   box-shadow: 0 0 calc(50 * var(--u)) rgba(184,148,90,0.4);
@@ -66,6 +68,8 @@
 
 .alchemist-tab {
   flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
   padding: calc(12 * var(--u)) calc(8 * var(--u));
   text-align: center;
   font-family: 'Cinzel', serif;
@@ -87,6 +91,9 @@
 /* ---------- КОНТЕНТ ---------- */
 .alchemist-content {
   flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow-x: hidden;
   overflow-y: auto;
   padding: calc(16 * var(--u));
 }
@@ -189,13 +196,18 @@
 
 .alchemist-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(290 * var(--u))), 1fr));
+  min-width: 0;
+  width: 100%;
   gap: calc(10 * var(--u));
 }
 
 /* ---------- КАРТОЧКА ---------- */
 .alchemist-card {
   display: flex;
+  min-width: 0;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
   gap: calc(10 * var(--u));
   padding: calc(10 * var(--u));
   background: linear-gradient(180deg, #15151a, #0d0d10);
@@ -252,9 +264,8 @@
   font-family: 'Cinzel', serif;
   font-size: var(--fs-small);
   color: var(--gold-bright);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 /* Цвет имени по редкости. */
@@ -306,9 +317,8 @@
   font-family: 'Cinzel', serif;
   letter-spacing: calc(0.3 * var(--u));
   margin-top: calc(2 * var(--u));
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .alchemist-card-stock {
@@ -376,9 +386,6 @@
     font-size: calc(12.5 * var(--u));
     padding: calc(10 * var(--u)) calc(6 * var(--u));
   }
-  .alchemist-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
 }
 
 @media (max-width: 600px) {
@@ -388,7 +395,7 @@
   .alchemist-tab { font-size: calc(11 * var(--u)); padding: calc(8 * var(--u)) calc(4 * var(--u)); letter-spacing: 0; }
   .alchemist-content { padding: calc(10 * var(--u)); }
   .alchemist-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: calc(6 * var(--u));
   }
   .alchemist-card {
