@@ -1,4 +1,4 @@
-// L2 BROWSER — СБОРКА v0.52.2 (build.js; правки — в js/**, а не сюда). Файлов: 117
+// L2 BROWSER — СБОРКА v0.52.3 (build.js; правки — в js/**, а не сюда). Файлов: 117
 // ==== ФАЙЛ js/data/config.js ====
 const CHEAT_MULTIPLIER = 10;
 const PROFICIENCY_MAX_LEVEL = 100;
@@ -96,6 +96,14 @@ const TRAVEL_TIMES = {
 'outskirts->belly': 90,
 'belly->outskirts': 90,
 };
+const KILL_THRESHOLDS = Object.freeze({ hp: 0, atk: 20, drop: 50, gold: 150, title: 400 });
+const HUNT_REWARD_KILLS = 4000;
+const LORE_BEAST_KILL_STEPS = Object.freeze([1, 5, KILL_THRESHOLDS.atk, KILL_THRESHOLDS.drop, KILL_THRESHOLDS.gold, KILL_THRESHOLDS.title]);
+const LORE_LOCATION_KILL_STEPS = Object.freeze({
+field: Object.freeze([10, 40, 200, 400, 1000]),
+mine: Object.freeze([20, 100, 400, 1000, 2000]),
+outskirts: Object.freeze([20, 80, 300, 800, 1500]),
+});
 const LOCATION_NAMES = {
 town:  'Город Андервуд',
 field: 'Зелёная поляна',
@@ -6459,6 +6467,15 @@ return Math.min(50, total);
 // ==== ФАЙЛ js/data/changelog.js ====
 const CHANGELOG = [
 {
+version: 'v0.52.3',
+date: '21.12.2026',
+title: 'Путь охотника',
+changes: [
+{ icon: '📖', text: 'Изучение монстров: атака и физическая защита с 20 побед, шансы добычи и магическая защита с 50, Оболы и уворот со 150. Истории монстров и локаций открываются быстрее.' },
+{ icon: '🏅', text: 'Титул Охотник — за 400 побед над подтипом. Живые портреты и награды за охоту — за 4 000 вместо 10 000. Накопленные убийства и выбранные награды сохраняются, эффекты титулов прежние.' },
+],
+},
+{
 version: 'v0.52.2',
 date: '21.12.2026',
 title: 'Восстановление пассивных навыков',
@@ -8356,9 +8373,9 @@ death: 'Очнул{ся|ась} в Андервуде. Как вернул{ся|
 'loc.field': 'Выш{ел|ла} за ворота, на Зелёную поляну. Трава по пояс, и в ней всё время кто-то шуршит.',
 'loc.mine':  'Спустил{ся|ась} в Копи. Темно, сыро, и камни здесь, кажется, умеют ходить.',
 camp:        'Пришлось встать на привал прямо посреди охоты. Костёр, тишина, твари где-то рядом. Отдышаться — и снова в бой.',
-'title.hunter':      'Тысячный раз — %monster%. Сбил{ся|ась} со счёта где-то на шестой сотне, но меня теперь зовут Охотником. Добыча с них валится охотнее — или это я научил{ся|ась} её находить.',
-'title.glorious':    '%loc%: каждая тварь, что там водится, — по тысяче раз. Прославленный охотник. Звучит громко, а руки просто болят.',
-'title.magnificent': '%loc%: до последней твари, всех мастей, по тысяче раз. Великолепный охотник. Кажется, здешние твари теперь сами отдают всё, что у них есть.',
+'title.hunter':      'Четыре сотни побед — %monster%. Сбил{ся|ась} со счёта задолго до этого, но меня теперь зовут Охотником. Добыча с них валится охотнее — или это я научил{ся|ась} её находить.',
+'title.glorious':    '%loc%: каждая тварь, что там водится, — по четыре сотни раз. Прославленный охотник. Звучит громко, а руки просто болят.',
+'title.magnificent': '%loc%: до последней твари, всех мастей, по четыре сотни раз. Великолепный охотник. Кажется, здешние твари теперь сами отдают всё, что у них есть.',
 'expedition.hunt': 'Ушёл{|ла} охотиться надолго — на несколько часов, без спешки и без города за спиной. Вернул{ся|ась} с полной сумкой и гудящими руками.',
 'expedition.underwood': 'Под Андервудом целая сеть старых подвалов. Из некоторых можно подняться прямо в жилые дома, если убрать доски или разобрать кладку. Мы с Лиэль дважды прошли мимо одной и той же меловой стрелки, а потом нашли под соседским домом мощёную улицу. На каменной чаше там такой же узор, как на черепке из Копей. Лиэль отметила чашу на карте. Хочет узнать, куда уходили канавки под дверями.',
 'soul.seen':  'В твари мерцал камень — %gem%. Будто у неё вместо сердца самоцвет. Билась она за него злее обычного.',
@@ -8804,7 +8821,7 @@ function loreBeastArticle(id, labels, texts, extra) {
 const loc = loreBeastLoc(id);
 const m = loreLocMonsters(loc).find(x => x.id === id);
 const k = (n) => () => loreBeastKills(id) >= n;
-const steps = [1, 10, 50, 150, 400, 1000];
+const steps = LORE_BEAST_KILL_STEPS;
 const parts = texts.main.map((text, i) => ({
 key: `beast.${id}${i ? '.' + i : ''}`,
 label: labels[i] || '',
@@ -8828,17 +8845,17 @@ rows: [
 ['Ночные', MONSTERS.filter(m => m.night).map(m => m.name).join(', ') || '—'],
 ['Дорога', `из Андервуда пешком — ${TRAVEL_TIMES['town->field']} сек`],
 ] },
-{ key: 'place.field.grass', label: 'Трава', when: () => loreLocKills('field') >= 25,
+{ key: 'place.field.grass', label: 'Трава', when: () => loreLocKills('field') >= LORE_LOCATION_KILL_STEPS.field[0],
 text: 'Траву на Поляне никто не косит уже лет сто. Пробовали — коса тупится за утро, а к вечеру скошенное снова стоит стеной. Старики говорят, что трава пьёт то, что проливается на этой земле. Охотники говорят проще: на Поляне всегда есть кому пролиться.' },
-{ key: 'place.field.trails', label: 'Тропы', when: () => loreLocKills('field') >= 100,
+{ key: 'place.field.trails', label: 'Тропы', when: () => loreLocKills('field') >= LORE_LOCATION_KILL_STEPS.field[1],
 text: 'Через траву ведут тропы, и протоптали их не путники. Узкие и петляющие — звериные. Широкие и прямые, с примятыми до земли краями, — следы энтов, что раз в несколько дней переходят луг от рощи к роще. Опытный охотник по тропе скажет, кто прошёл и давно ли. Неопытный обычно узнаёт это сам.' },
 { key: 'place.field.night', label: 'Ночью', when: () => !!(loreChronicle().nightKills && loreChronicle().nightKills.field),
 text: 'Ночью Поляна меняется. Шелкопряды прячутся в коконы, энты замирают и становятся просто деревьями, зато из леса выходят волки, а из низин — жабы. Бандиты тоже любят темноту: в траве не видно ни костра, ни ножа. В Андервуде после заката ворота запирают, и стучать бесполезно — Старейшина велел не открывать, кто бы ни просился. Даже если голос знакомый.' },
-{ key: 'place.field.stones', label: 'Камни', when: () => loreLocKills('field') >= 500,
+{ key: 'place.field.stones', label: 'Камни', when: () => loreLocKills('field') >= LORE_LOCATION_KILL_STEPS.field[2],
 text: 'Если долго бродить по Поляне, можно наткнуться на камни — тёсаные, ровные, ушедшие в землю почти целиком. Кто-то находил в траве ступени, ведущие в никуда, кто-то — обломок колонны с узором, похожим на письмена по краю Обола. Летописцы спорят, что здесь стояло до Андервуда. Эльфийка из Гильдии магов в спорах не участвует, но, говорят, сама ходит на Поляну с лопатой.' },
-{ key: 'place.field.missing', label: 'Пропавшие', when: () => loreLocKills('field') >= 1000,
+{ key: 'place.field.missing', label: 'Пропавшие', when: () => loreLocKills('field') >= LORE_LOCATION_KILL_STEPS.field[3],
 text: 'Поляна забирает живых. Не часто — раз в несколько лет, — но забирает. Ушёл за ворота лесоруб, ушёл охотник, ушёл мальчишка искать отбившуюся козу. Обычно находят хоть что-то: топор, сапог, обрывок плаща. Иногда не находят ничего. Двадцать лет назад так ушёл муж хозяйки «Козьего вымени». Марфа до сих пор держит на полке его кружку и протирает её каждое утро.' },
-{ key: 'place.field.century', label: 'Сто лет назад', when: () => loreLocKills('field') >= 2500,
+{ key: 'place.field.century', label: 'Сто лет назад', when: () => loreLocKills('field') >= LORE_LOCATION_KILL_STEPS.field[4],
 text: 'Сто лет назад Поляна была пастбищем. Сюда гоняли коров, на опушке стояли ульи, а дети бегали за ворота без спросу. Потом звери начали меняться — не разом, а год за годом: шелкопряды выросли до размеров собаки, жабы научились плеваться чарами, волки перестали бояться огня. Пастухи ушли с Поляны первыми. Пчёлы — последними. Старые ульи до сих пор стоят у кромки леса, пустые и тихие, и в них никто не селится. Даже твари.' },
 ],
 };
@@ -8933,19 +8950,19 @@ rows: [
 ['Души', 'в тварях встречаются сырые самоцветы'],
 ['Дорога', `из Андервуда пешком — ${TRAVEL_TIMES['town->mine']} сек`],
 ] },
-{ key: 'place.mine.tiers', label: 'Ярусы', when: () => loreLocKills('mine') >= 50,
+{ key: 'place.mine.tiers', label: 'Ярусы', when: () => loreLocKills('mine') >= LORE_LOCATION_KILL_STEPS.mine[0],
 text: 'Копи живут ярусами, как дом с этажами. У самого входа хозяйничают гоблины — им всё равно, где копать, лишь бы поближе к свету и к чужому добру. Ниже, в узких ходах, гнездятся кобольды. Боковые штольни затянуты паутиной: там арахниды. Под сводами больших залов, где когда-то сгружали руду, висят крыланы. А в самом низу, куда не доходит ни один ход, прорубленный кайлом, бродят каменные големы. Охотники говорят: в Копях не нужно спрашивать, далеко ли ты зашёл, — достаточно посмотреть, кто на тебя напал.' },
-{ key: 'place.mine.miners', label: 'Рудокопы', when: () => loreLocKills('mine') >= 250,
+{ key: 'place.mine.miners', label: 'Рудокопы', when: () => loreLocKills('mine') >= LORE_LOCATION_KILL_STEPS.mine[1],
 text: 'Сто с лишним лет назад в Копях работала артель — три десятка рудокопов с семьями жили в посёлке у входа. Брали медь и олово, возили в Андервуд, оттуда — в Ильград. Посёлка давно нет: остались фундаменты, заросшие крапивой, и колодец, в который никто не советует заглядывать. Артель ушла, когда, по словам стариков, «камни начали ходить». Кузнец Андервуда о здешней руде невысокого мнения: «Люди её копали — люди и испортили». Гномы, по его словам, в эти Копи никогда не спускались. Почему — он не говорит.' },
 { key: 'place.mine.gems', label: 'Камни', when: () => !!(loreChronicle().firsts && loreChronicle().firsts['soul.taken']),
 text: 'На охоте иногда попадается тварь, в которой мерцает самоцвет — изумруд, сапфир, аметист, топаз, а изредка и рубин. Камень сидит там, где у зверя должно быть сердце, и пока он цел, тварь крепче и злее своих сородичей. После гибели твари её душа рассыпается в пыль соответствующего цвета. Рудокопы прошлого таких камней не находили ни разу: в их записях о самоцветах ни слова. Алхимик Андервуда изучает эту пыль и уверяет, что ничего странного в них нет. Говорит он это слишком быстро.' },
-{ key: 'place.mine.depth', label: 'Глубина', when: () => loreLocKills('mine') >= 1000,
+{ key: 'place.mine.depth', label: 'Глубина', when: () => loreLocKills('mine') >= LORE_LOCATION_KILL_STEPS.mine[2],
 text: 'На нижних ярусах Копи меняются. Ходы становятся ровными, будто их не прорубили, а прорезали, стены — гладкими и чуть блестящими, как застывшее стекло. Подпорок нет: своды держатся сами. И здесь теплее, чем наверху, — хотя по всем законам должно быть наоборот. Тепло идёт не от земли, а откуда-то снизу и сбоку, будто за стеной кто-то дышит. Рудокопы туда не ходили. Те немногие Появленцы, что ходили, рассказывают, что на гладких стенах иногда видны знаки — тонкие, как волос, и что смотреть на них долго почему-то не хочется.' },
 { key: 'place.mine.shard', label: 'Черепок', when: () => typeof isQuestDone === 'function' && isQuestDone('lielShard'),
 text: 'Черепок, который эльфийка из Гильдии магов хранит в шкатулке, нашли в Копях — среди обычного щебня, будто его обронили вчера. Лиэль говорит, что он старше Андервуда, а может, и старше любого народа в этих краях. С тех пор она расспрашивает каждого, кто спускается вниз: видели ли гладкие стены, слышали ли тепло, находили ли ещё что-нибудь «не наше». Сама она в Копи не ходит. Говорит, ей там «слишком громко», хотя в Копях тише, чем где-либо ещё.' },
-{ key: 'place.mine.silence', label: 'Тишина', when: () => loreLocKills('mine') >= 2500,
+{ key: 'place.mine.silence', label: 'Тишина', when: () => loreLocKills('mine') >= LORE_LOCATION_KILL_STEPS.mine[3],
 text: 'Иногда Копи замолкают. Разом, на всех ярусах: гоблины перестают скрести, кобольды — свистеть, крыланы не шелестят крыльями, и даже вода перестаёт капать. Тишина длится вдох или два, а потом всё возвращается, будто ничего не было. Старые рудокопы называли это «Копи слушают» и в такие мгновения клали кайло и не шевелились. Что именно слушают Копи, не знал никто. Но после такой тишины, говорят, внизу всегда находили новый ход, которого вчера ещё не было.' },
-{ key: 'place.mine.lastshift', label: 'Последняя смена', when: () => loreLocKills('mine') >= 5000,
+{ key: 'place.mine.lastshift', label: 'Последняя смена', when: () => loreLocKills('mine') >= LORE_LOCATION_KILL_STEPS.mine[4],
 text: 'У входа в Копи до сих пор висит сигнальный колокол — по нему рудокопы звали подмогу снизу. Сто лет назад, в год, когда артель ушла, двенадцать рудокопов спустились в ночную смену на нижний ярус. На рассвете колокол ударил двенадцать раз — ровно, неторопливо, как по счёту. Никто из двенадцати не поднялся, а спускаться за ними не решились. Посёлок опустел за неделю. Колокол и сейчас иногда звонит сам, глубокой ночью, — охотники клянутся, что слышали. Всегда меньше двенадцати раз. И с каждым годом, говорят, на один удар меньше.' },
 ],
 };
@@ -14606,7 +14623,7 @@ weaponHtml += cheatTierRows('Оружие', cheatGearGroups('weapons'));
 weaponHtml += cheatTierRows('Щиты', cheatGearGroups('shields'));
 weaponHtml += '</div>';
 let titleHtml = '<div class="cheat-block"><div class="cheat-block-title">ТИТУЛЫ</div>';
-titleHtml += '<div class="cheat-block-desc">Открыть все титулы всем монстрам (1000 убийств каждому).</div>';
+titleHtml += `<div class="cheat-block-desc">Открыть все титулы всем монстрам (${KILL_THRESHOLDS.title} убийств каждому).</div>`;
 titleHtml += '<div class="cheat-btn-row">';
 titleHtml += `<button class="cheat-rate-btn" onclick="cheatUnlockAllTitles()">🌟 Открыть все титулы</button>`;
 titleHtml += `<button class="cheat-rate-btn" onclick="cheatResetKills()">🗑 Сбросить счётчики</button>`;
@@ -14836,17 +14853,17 @@ const threshold = KILL_THRESHOLDS.title;
 MONSTERS.forEach(m => {
 ['normal', 'ancient', 'bloody'].forEach(v => {
 const key = m.id + '_' + v;
-p.monsterKills[key] = threshold;
+p.monsterKills[key] = Math.max(p.monsterKills[key] || 0, threshold);
 });
 });
 MINE_MONSTERS.forEach(m => {
 ['normal', 'ancient', 'bloody'].forEach(v => {
 const key = m.id + '_' + v;
-p.monsterKills[key] = threshold;
+p.monsterKills[key] = Math.max(p.monsterKills[key] || 0, threshold);
 });
 });
 markCheatUsed();
-logLoot(`🌟 ЧИТ: все титулы открыты (1000 убийств каждому)`, 'log-craft');
+logLoot(`🌟 ЧИТ: все титулы открыты (${threshold} убийств каждому)`, 'log-craft');
 showToast('🌟', 'Все титулы открыты!');
 renderMonsters();
 saveCurrentSlot();
@@ -17614,14 +17631,14 @@ const badges = [];
 const chip = (cls, label, tip) =>
 `<span class="map-title ${cls}" title="${tip}" onclick="event.stopPropagation(); showToast('${cls === 'magnificent' ? '🌟' : '👑'}', this.title)">${label}</span>`;
 if (s && s.magnificent) {
-badges.push(chip('magnificent', '🌟 ×3', 'Великолепный охотник: все монстры всех подтипов — по 1000+ убийств. Дроп и Оболы ×3'));
+badges.push(chip('magnificent', '🌟 ×3', `Великолепный охотник: все монстры всех подтипов — по ${KILL_THRESHOLDS.title}+ убийств. Дроп и Оболы ×3`));
 } else if (s) {
 if (s.glorious.length) {
 const names = s.glorious.map(getVariantDisplayName).join(', ');
-badges.push(chip('glorious', '👑 ×2', `Прославленный охотник: все ${names} — по 1000+ убийств. Дроп и Оболы ×2`));
+badges.push(chip('glorious', '👑 ×2', `Прославленный охотник: все ${names} — по ${KILL_THRESHOLDS.title}+ убийств. Дроп и Оболы ×2`));
 }
 if (s.hunters > 0) {
-badges.push(chip('hunter', `🎯 ${s.hunters}/${s.total}`, `Титул «Охотник» (1000+ убийств): ${s.hunters} из ${s.total} — монстр × подтип`));
+badges.push(chip('hunter', `🎯 ${s.hunters}/${s.total}`, `Титул «Охотник» (${KILL_THRESHOLDS.title}+ убийств): ${s.hunters} из ${s.total} — монстр × подтип`));
 }
 }
 if (Object.hasOwn(HUNT_REWARD_LOCATIONS, loc) && huntRewardLocationDone(loc)) {
@@ -25467,13 +25484,6 @@ return turns >= 2 && turns <= 4 ? 'хода' : 'ходов';
 ;
 
 // ==== ФАЙЛ js/systems/monster-kills.js ====
-const KILL_THRESHOLDS = {
-hp:      10,
-atk:     50,
-drop:    150,
-gold:    400,
-title:   1000,
-};
 function killKey(monsterId, variantId) {
 return monsterId + '_' + variantId;
 }
@@ -25566,7 +25576,6 @@ return getMonsterTitle(monsterId, variantId) !== 'none';
 ;
 
 // ==== ФАЙЛ js/systems/hunt-rewards.js ====
-const HUNT_REWARD_KILLS = 10000;
 const HUNT_REWARD_STATS = {
 STR: 'Сила', DEX: 'Ловкость', CON: 'Телосложение',
 INT: 'Интеллект', WIT: 'Мудрость', MEN: 'Дух',
@@ -25616,6 +25625,8 @@ button.textContent = pending ? `Награды за охоту · +${pending} н
 function openHuntRewards() {
 const dialog = document.getElementById('hunt-reward-dialog');
 if (!dialog || !state.player.classId) return;
+const threshold = document.getElementById('hunt-reward-threshold');
+if (threshold) threshold.textContent = HUNT_REWARD_KILLS.toLocaleString('ru-RU');
 const rows = document.getElementById('hunt-reward-rows');
 rows.replaceChildren();
 for (const monster of huntRewardCompleted()) {
@@ -25664,7 +25675,7 @@ function huntRewardOnKill(id, variant) {
 if (getMonsterKills(id, variant) !== HUNT_REWARD_KILLS) return;
 const loc = getMonsterLocation(id);
 if (!loc) return;
-if (HUNT_REWARD_PORTRAITS.has(id)) showToast('✦', 'Открыт живой портрет за 10 000 убийств');
+if (HUNT_REWARD_PORTRAITS.has(id)) showToast('✦', `Открыт живой портрет за ${HUNT_REWARD_KILLS.toLocaleString('ru-RU')} убийств`);
 if (huntRewardMonsterDone(id)) {
 showToast('✦', 'Доступно +1 к характеристике. Выбор — в окне персонажа');
 }
@@ -28876,8 +28887,8 @@ titleOverlay(`
     <div class="title-sub">Лестница титулов</div>
     ${titleLadderHtml(monsterId, variantId)}
     <div class="title-sub">Награды за охоту</div>
-    <div class="title-note">${HUNT_REWARD_PORTRAITS.has(monsterId) ? 'Живой портрет — за 10 000 убийств этого подтипа. ' : ''}+1 к характеристике на выбор — за 10 000 убийств каждого из трёх подтипов.</div>
-    <div class="title-note">${ALL_VARIANTS.map(v => `${HUNT_TAB_NAMES[v]}: ${Math.min(getMonsterKills(monsterId, v), HUNT_REWARD_KILLS).toLocaleString('ru-RU')} / 10 000`).join(' · ')}</div>
+    <div class="title-note">${HUNT_REWARD_PORTRAITS.has(monsterId) ? `Живой портрет — за ${HUNT_REWARD_KILLS.toLocaleString('ru-RU')} убийств этого подтипа. ` : ''}+1 к характеристике на выбор — за ${HUNT_REWARD_KILLS.toLocaleString('ru-RU')} убийств каждого из трёх подтипов.</div>
+    <div class="title-note">${ALL_VARIANTS.map(v => `${HUNT_TAB_NAMES[v]}: ${Math.min(getMonsterKills(monsterId, v), HUNT_REWARD_KILLS).toLocaleString('ru-RU')} / ${HUNT_REWARD_KILLS.toLocaleString('ru-RU')}`).join(' · ')}</div>
     <div class="title-note">Для этой твари действует лучший местный титул. Общий бонус добычи применяется вместе с ним в боях и экспедициях.</div>
     <div class="title-actions"><button type="button" class="title-btn" onclick="closeTitleInfo()">Понятно</button></div>
   `);
@@ -41174,15 +41185,15 @@ rows: [
 ['Души', 'в тварях встречаются огранённые самоцветы'],
 ['Дорога', `из Ильграда пешком — ${TRAVEL_TIMES['ilgrad->outskirts']} сек`],
 ] },
-{ key: 'place.outskirts.ring', label: 'Кольцо', when: () => loreLocKills('outskirts') >= 50,
+{ key: 'place.outskirts.ring', label: 'Кольцо', when: () => loreLocKills('outskirts') >= LORE_LOCATION_KILL_STEPS.outskirts[0],
 text: 'Мёртвые стоят вокруг города кольцом — не плотным, не ровным, но без единой прорехи. Со стен их видно хорошо: серые фигуры в тумане, неподвижные, как вехи. Днём и ночью, в дождь и в редкое солнце. Кто уходит за кольцо, возвращается редко. Кто возвращается — молчит о том, что видел дальше, или говорит так, что лучше бы молчал.' },
-{ key: 'place.outskirts.slobody', label: 'Слободы', when: () => loreLocKills('outskirts') >= 200,
+{ key: 'place.outskirts.slobody', label: 'Слободы', when: () => loreLocKills('outskirts') >= LORE_LOCATION_KILL_STEPS.outskirts[1],
 text: 'Слободы за стенами брошены так, будто люди вышли на минуту. На столах миски, в хлевах сбруя, на верёвках бельё, сгнившее до ниток. Уходили, надеясь вернуться, и потому ничего не взяли. Двери не заперты: запирать было не от кого — мёртвые в дома не заходят. Им там нечего делать. Им нужно что-то другое.' },
-{ key: 'place.outskirts.pyres', label: 'Костры', when: () => loreLocKills('outskirts') >= 800,
+{ key: 'place.outskirts.pyres', label: 'Костры', when: () => loreLocKills('outskirts') >= LORE_LOCATION_KILL_STEPS.outskirts[2],
 text: 'Огонь на Окраинах только один — на стенах. Каждый вечер с северной башни поднимается дым: горожане жгут своих мёртвых, чтобы те не встали. Жгут всех — стариков, детей, павших на стене, умерших в лазарете. Пепел ветер сносит за кольцо, на тех, кого сжечь не успели. От этого запаха в городе никуда не деться. Привыкнуть к нему за три года так никто и не смог.' },
-{ key: 'place.outskirts.fog', label: 'Туман', when: () => loreLocKills('outskirts') >= 2000,
+{ key: 'place.outskirts.fog', label: 'Туман', when: () => loreLocKills('outskirts') >= LORE_LOCATION_KILL_STEPS.outskirts[3],
 text: 'Туман на Окраинах не похож на обычный. Он не рассеивается от ветра, не садится росой и пахнет мокрой землёй — свежей, будто её только что вывернули. Охотники, уходившие далеко, рассказывают, что туман гуще всего в низинах, и что иногда из глубины его доносится звук, похожий на долгий вдох. А потом земля под ногами едва заметно дрожит.' },
-{ key: 'place.outskirts.line', label: 'Двести шагов', when: () => loreLocKills('outskirts') >= 4000,
+{ key: 'place.outskirts.line', label: 'Двести шагов', when: () => loreLocKills('outskirts') >= LORE_LOCATION_KILL_STEPS.outskirts[4],
 text: 'Есть вещь, которую не пишут в рапортах. Мёртвые не подходят к стенам Ильграда ближе двухсот шагов. Ни один — ни ополченец, ни гончая, ни колосс. Дойдя до незримой черты, они останавливаются, поворачиваются и уходят обратно в туман, будто наткнулись на то, чего не видно. Стрелки на стенах давно отметили эту черту вешками. Спрашивать, почему так, в городе не принято. Это нельзя посчитать.' },
 ],
 };
@@ -41270,7 +41281,7 @@ rows: [
 text: 'Черви не пожирают. Червь — это ход, тоннель из глубины, и пасть у него — выход. Из пасти выходят мёртвые: ополченцы, гончие, гули — всё то, что потом бредёт к стенам Ильграда. В городе этого не знали три года. Знали, что мёртвые приходят из тумана, но откуда — разведчики не доносили: не возвращались. Комендант, услышав про пасть, долго смотрел на карту и спросил одно: сколько их всего.' },
 { key: 'beast.worms.count', label: 'Сколько', when: () => typeof isQuestDone === 'function' && isQuestDone('ilgradCount'),
 text: 'Если мёртвые приходят быстрее, чем их убивают, значит, ход открыт не один. Комендант посчитал это по-своему — убитых против пришедших — и вышло, что пастей больше, чем видели. Где остальные, неизвестно. Где-то в тумане, далеко, там, где земля дрожит, а туман пахнет свежевывороченной землёй.' },
-{ key: 'beast.worms.tremor', label: 'Дрожь', when: () => loreLocKills('outskirts') >= 1000,
+{ key: 'beast.worms.tremor', label: 'Дрожь', when: () => loreLocKills('outskirts') >= KILL_THRESHOLDS.title,
 text: 'Иногда, глубокой ночью, земля на Окраинах вздрагивает — едва-едва, как вздрагивает спящий. Кружки на столах в Ильграде звенят, а мёртвые за кольцом на миг замирают и поворачиваются все в одну сторону. Горожане говорят, что это оседает скала. Те, кто был в Андервуде в последний день, ничего не говорят. Они узнают эту дрожь.' },
 ],
 };

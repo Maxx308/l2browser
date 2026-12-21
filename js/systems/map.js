@@ -225,7 +225,7 @@ function updateMapMeta() {
 
 // ========================================================
 //  v0.31: ЗНАЧКИ ТИТУЛОВ НА КАРТОЧКЕ ЛОКАЦИИ (левый верхний угол)
-//  «Охотник» — сколько пар монстр × подтип набили 1000+ (👑 5/27),
+//  «Охотник» — сколько пар монстр × подтип достигли порога (👑 5/27),
 //  «Прославленный» — все монстры одного подтипа, «Великолепный» — все подтипы.
 //  Пока ни одного титула нет — угол пустой.
 // ========================================================
@@ -260,14 +260,14 @@ function updateMapTitles(loc) {
   const chip = (cls, label, tip) =>
     `<span class="map-title ${cls}" title="${tip}" onclick="event.stopPropagation(); showToast('${cls === 'magnificent' ? '🌟' : '👑'}', this.title)">${label}</span>`;
   if (s && s.magnificent) {
-    badges.push(chip('magnificent', '🌟 ×3', 'Великолепный охотник: все монстры всех подтипов — по 1000+ убийств. Дроп и Оболы ×3'));
+    badges.push(chip('magnificent', '🌟 ×3', `Великолепный охотник: все монстры всех подтипов — по ${KILL_THRESHOLDS.title}+ убийств. Дроп и Оболы ×3`));
   } else if (s) {
     if (s.glorious.length) {
       const names = s.glorious.map(getVariantDisplayName).join(', ');
-      badges.push(chip('glorious', '👑 ×2', `Прославленный охотник: все ${names} — по 1000+ убийств. Дроп и Оболы ×2`));
+      badges.push(chip('glorious', '👑 ×2', `Прославленный охотник: все ${names} — по ${KILL_THRESHOLDS.title}+ убийств. Дроп и Оболы ×2`));
     }
     if (s.hunters > 0) {
-      badges.push(chip('hunter', `🎯 ${s.hunters}/${s.total}`, `Титул «Охотник» (1000+ убийств): ${s.hunters} из ${s.total} — монстр × подтип`));
+      badges.push(chip('hunter', `🎯 ${s.hunters}/${s.total}`, `Титул «Охотник» (${KILL_THRESHOLDS.title}+ убийств): ${s.hunters} из ${s.total} — монстр × подтип`));
     }
   }
   if (Object.hasOwn(HUNT_REWARD_LOCATIONS, loc) && huntRewardLocationDone(loc)) {

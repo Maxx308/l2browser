@@ -10,9 +10,9 @@
 //  + В строке статов показываем урон, атаку, ФИЗ. ЗАЩИТУ,
 //    МАГ. ЗАЩИТУ и УВОРОТ.
 //  + Всё в одну строку (flex-wrap: wrap).
-//  + pDef открывается вместе с atk (50 убийств).
-//  + mDef открывается вместе с drop (150).
-//  + evasion открывается вместе с gold (400).
+//  + pDef открывается вместе с atk (20 убийств).
+//  + mDef открывается вместе с drop (50).
+//  + evasion открывается вместе с gold (150).
 //
 //  НОВОЕ (v0.29):
 //  + В углу портрета — следы лап: стайность монстра (1–3, battle-pack.js).
@@ -532,7 +532,7 @@ function buildMonsterCard(template, variantId, fromMine = false, { preview = fal
 
   // ---- СТАТЫ: значок сверху, число снизу ----
   // data-stat / data-val — для подсказки «+N / −N» при смене подтипа в стопке (только у открытых статов).
-  // HP видно сразу (v0.34.1). Пороги: атака и физ. защита 50, маг. защита 150, уворот 400.
+  // HP видно сразу (v0.34.1). Пороги: атака и физ. защита 20, маг. защита 50, уворот 150.
   const statHtml = (key, open, val, dataStat) => {
     const def = MONSTER_STAT_ICONS[key];
     const icon = `<img class="stat-ico" src="img/tags/${def.img}.webp" alt="${def.name}" title="${def.name}">`;
@@ -739,8 +739,8 @@ function openTitleInfo(monsterId, variantId) {
     <div class="title-sub">Лестница титулов</div>
     ${titleLadderHtml(monsterId, variantId)}
     <div class="title-sub">Награды за охоту</div>
-    <div class="title-note">${HUNT_REWARD_PORTRAITS.has(monsterId) ? 'Живой портрет — за 10 000 убийств этого подтипа. ' : ''}+1 к характеристике на выбор — за 10 000 убийств каждого из трёх подтипов.</div>
-    <div class="title-note">${ALL_VARIANTS.map(v => `${HUNT_TAB_NAMES[v]}: ${Math.min(getMonsterKills(monsterId, v), HUNT_REWARD_KILLS).toLocaleString('ru-RU')} / 10 000`).join(' · ')}</div>
+    <div class="title-note">${HUNT_REWARD_PORTRAITS.has(monsterId) ? `Живой портрет — за ${HUNT_REWARD_KILLS.toLocaleString('ru-RU')} убийств этого подтипа. ` : ''}+1 к характеристике на выбор — за ${HUNT_REWARD_KILLS.toLocaleString('ru-RU')} убийств каждого из трёх подтипов.</div>
+    <div class="title-note">${ALL_VARIANTS.map(v => `${HUNT_TAB_NAMES[v]}: ${Math.min(getMonsterKills(monsterId, v), HUNT_REWARD_KILLS).toLocaleString('ru-RU')} / ${HUNT_REWARD_KILLS.toLocaleString('ru-RU')}`).join(' · ')}</div>
     <div class="title-note">Для этой твари действует лучший местный титул. Общий бонус добычи применяется вместе с ним в боях и экспедициях.</div>
     <div class="title-actions"><button type="button" class="title-btn" onclick="closeTitleInfo()">Понятно</button></div>
   `);

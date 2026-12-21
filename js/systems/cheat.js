@@ -4,7 +4,7 @@
 //   - РЕЙТЫ (×1 / ×10 / ×100 / ×1000) — опыт, золото, дроп
 //   - РЕСУРСЫ (+100 / +500 / +1000 каждого материала)
 //   - ОБОЛЫ (+10К / +100К / +1М)
-//   - ТИТУЛЫ (открыть все титулы — всем монстрам × 1000 убийств)
+//   - ТИТУЛЫ (открыть все титулы — всем монстрам × порог титула)
 //
 //  Рейт хранится в state.player.cheatRate (1 по умолчанию).
 //  Старое поле state.cheat (bool) сохранено для совместимости:
@@ -123,7 +123,7 @@ function renderCheatMenu() {
 
   // ---- Блок ТИТУЛЫ ----
   let titleHtml = '<div class="cheat-block"><div class="cheat-block-title">ТИТУЛЫ</div>';
-  titleHtml += '<div class="cheat-block-desc">Открыть все титулы всем монстрам (1000 убийств каждому).</div>';
+  titleHtml += `<div class="cheat-block-desc">Открыть все титулы всем монстрам (${KILL_THRESHOLDS.title} убийств каждому).</div>`;
   titleHtml += '<div class="cheat-btn-row">';
   titleHtml += `<button class="cheat-rate-btn" onclick="cheatUnlockAllTitles()">🌟 Открыть все титулы</button>`;
   titleHtml += `<button class="cheat-rate-btn" onclick="cheatResetKills()">🗑 Сбросить счётчики</button>`;
@@ -415,29 +415,29 @@ function cheatGrantSet(setId) {
 }
 
 // ---------- ТИТУЛЫ ----------
-// Ставим всем монстрам × всем подтипам счётчик = 1000.
+// Ставим всем монстрам × всем подтипам счётчик не ниже порога титула.
 function cheatUnlockAllTitles() {
   const p = state.player;
   if (!p.monsterKills) p.monsterKills = {};
 
-  const threshold = KILL_THRESHOLDS.title; // 1000
+  const threshold = KILL_THRESHOLDS.title;
 
   MONSTERS.forEach(m => {
     ['normal', 'ancient', 'bloody'].forEach(v => {
       const key = m.id + '_' + v;
-      p.monsterKills[key] = threshold;
+      p.monsterKills[key] = Math.max(p.monsterKills[key] || 0, threshold);
     });
   });
 
   MINE_MONSTERS.forEach(m => {
     ['normal', 'ancient', 'bloody'].forEach(v => {
       const key = m.id + '_' + v;
-      p.monsterKills[key] = threshold;
+      p.monsterKills[key] = Math.max(p.monsterKills[key] || 0, threshold);
     });
   });
 
   markCheatUsed();
-  logLoot(`🌟 ЧИТ: все титулы открыты (1000 убийств каждому)`, 'log-craft');
+  logLoot(`🌟 ЧИТ: все титулы открыты (${threshold} убийств каждому)`, 'log-craft');
   showToast('🌟', 'Все титулы открыты!');
 
   renderMonsters();

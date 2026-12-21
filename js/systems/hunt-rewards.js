@@ -1,5 +1,5 @@
 // Награды за охоту читают те же счётчики, что и титулы.
-const HUNT_REWARD_KILLS = 10000;
+// HUNT_REWARD_KILLS — общий порог в config.js.
 const HUNT_REWARD_STATS = {
   STR: 'Сила', DEX: 'Ловкость', CON: 'Телосложение',
   INT: 'Интеллект', WIT: 'Мудрость', MEN: 'Дух',
@@ -57,6 +57,8 @@ function updateHuntRewardButton() {
 function openHuntRewards() {
   const dialog = document.getElementById('hunt-reward-dialog');
   if (!dialog || !state.player.classId) return;
+  const threshold = document.getElementById('hunt-reward-threshold');
+  if (threshold) threshold.textContent = HUNT_REWARD_KILLS.toLocaleString('ru-RU');
   const rows = document.getElementById('hunt-reward-rows');
   rows.replaceChildren();
   for (const monster of huntRewardCompleted()) {
@@ -107,7 +109,7 @@ function huntRewardOnKill(id, variant) {
   if (getMonsterKills(id, variant) !== HUNT_REWARD_KILLS) return;
   const loc = getMonsterLocation(id);
   if (!loc) return;
-  if (HUNT_REWARD_PORTRAITS.has(id)) showToast('✦', 'Открыт живой портрет за 10 000 убийств');
+  if (HUNT_REWARD_PORTRAITS.has(id)) showToast('✦', `Открыт живой портрет за ${HUNT_REWARD_KILLS.toLocaleString('ru-RU')} убийств`);
   if (huntRewardMonsterDone(id)) {
     showToast('✦', 'Доступно +1 к характеристике. Выбор — в окне персонажа');
   }

@@ -155,6 +155,17 @@ const TRAVEL_TIMES = {
   'belly->outskirts': 90,
 };
 
+// ==== ИЗУЧЕНИЕ МОНСТРОВ И НАГРАДЫ (v0.52.3) ====
+// Единые пороги — карточки, титулы, энциклопедия, карта и награды.
+const KILL_THRESHOLDS = Object.freeze({ hp: 0, atk: 20, drop: 50, gold: 150, title: 400 });
+const HUNT_REWARD_KILLS = 4000;
+const LORE_BEAST_KILL_STEPS = Object.freeze([1, 5, KILL_THRESHOLDS.atk, KILL_THRESHOLDS.drop, KILL_THRESHOLDS.gold, KILL_THRESHOLDS.title]);
+const LORE_LOCATION_KILL_STEPS = Object.freeze({
+  field: Object.freeze([10, 40, 200, 400, 1000]),
+  mine: Object.freeze([20, 100, 400, 1000, 2000]),
+  outskirts: Object.freeze([20, 80, 300, 800, 1500]),
+});
+
 // ==== НАЗВАНИЯ ЛОКАЦИЙ ====
 const LOCATION_NAMES = {
   town:  'Город Андервуд',
