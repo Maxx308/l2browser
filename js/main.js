@@ -53,6 +53,7 @@ function openSettings() {
   if (typeof renderTodButtons === 'function') renderTodButtons();   // v0.32: время суток
   if (typeof renderHuntLayoutButtons === 'function') renderHuntLayoutButtons();   // раскладка карточек монстров
   updateHuntMotionSetting();
+  syncAudioSettings();
   overlay.classList.add('active');
 }
 
@@ -61,12 +62,36 @@ function closeSettings() {
   if (overlay) overlay.classList.remove('active');
 }
 
-// v0.32: вкладки настроек — Экран · Игра · Чат · Аккаунт (последняя открытая запоминается до перезагрузки)
+// v0.32: вкладки настроек — Экран · Игра · Звук · Чат · Аккаунт (последняя открытая запоминается до перезагрузки)
 function switchSettingsTab(id) {
   document.querySelectorAll('.settings-tab').forEach(t => t.classList.toggle('active', t.dataset.stab === id));
   document.querySelectorAll('.settings-pane').forEach(p => p.classList.toggle('active', p.dataset.spane === id));
   const box = document.querySelector('.settings-box');
   if (box) box.scrollTop = 0;
+}
+
+function syncAudioSettings() {
+  const tab = document.querySelector('[data-stab="audio"]');
+  if (!tab) return;
+  tab.disabled = typeof gameAudio === 'undefined';
+  if (tab.disabled) return;
+  const values = gameAudio.get();
+  document.querySelectorAll('#settings-overlay [data-volume]').forEach(input => {
+    const value = values[input.dataset.volume];
+    input.value = value;
+    input.setAttribute('aria-valuetext', value + '%');
+    document.getElementById(input.id + '-value').textContent = value + '%';
+  });
+  document.getElementById('audio-background').checked = values.background;
+  const mute = document.getElementById('audio-mute');
+  mute.textContent = values.muted ? 'Включить звук' : 'Выключить всё';
+  mute.classList.toggle('active', values.muted);
+  document.getElementById('audio-test').disabled = values.muted || values.master === 0;
+}
+
+function setAudioOption(key, value) {
+  gameAudio.set({ [key]: value });
+  syncAudioSettings();
 }
 
 function renderSettingsButtons() {
@@ -512,6 +537,7 @@ function closeSoon() { document.getElementById('soon-overlay').classList.remove(
 // ========================================================
 
 function initGame() {
+  gameAudio.enter();
   vipPickingSeal = false;
   vipRefreshTrial(true);
   recalcStats();

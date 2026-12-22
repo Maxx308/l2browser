@@ -32,6 +32,7 @@ function regenShowTick(dt) {
 }
 
 function gameLoop() {
+  gameAudio.sync();
   const now = performance.now();
   const dt = Math.min(0.1, (now - state.lastTick) / 1000);
   state.lastTick = now;

@@ -337,5 +337,6 @@ function rollAlbumCard(monster, expedition = false) {
   entry.count++;
   // Сохраняем место встречи с Перевёртышем, даже если карта из другой локации.
   state.player.cardFinds.push({ id, loc: getMonsterLocation(monster.id), expedition, repeat });
+  window.gameSfx?.('rare_card');
   return card;
 }

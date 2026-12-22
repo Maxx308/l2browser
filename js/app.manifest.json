@@ -36,6 +36,7 @@
     "js/data/bag-quests.js",
     "js/data/tutorial.js",
     "js/state.js",
+    "js/systems/audio.js",
     "js/core/helpers.js",
     "js/systems/chat-filter.js",
     "js/systems/card-effects.js",

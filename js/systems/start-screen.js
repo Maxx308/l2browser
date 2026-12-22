@@ -18,6 +18,7 @@ let selectedStartSlot = null;
 // ========================================================
 
 function showStartScreen() {
+  gameAudio.leave();
   const meals = document.getElementById('meal-dialog');
   if (meals?.open) meals.close();
   if (document.getElementById('equip-compare')?.open) closeEquipmentComparison();

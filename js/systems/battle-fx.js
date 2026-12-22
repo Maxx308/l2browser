@@ -713,6 +713,45 @@ function bxEventNumber(cardEl, ev, isHeroSide) {
   return bxNum(cardEl, isHeroSide ? `-${n}` : `${n}`, cls);
 }
 
+// Один акцент на действие, даже если урон разбит на несколько цифр.
+// Привязываем звук к событию попадания, чтобы выдержать время полёта.
+const BX_WEAPON_SOUND = {
+  swords: 'sword_hit', axes: 'axe_hit', maces: 'mace_hit', daggers: 'dagger_hit',
+  spears: 'spear_hit', bows: 'bow_release', crossbows: 'crossbow_release',
+};
+function bxActionSound(ctx, look) {
+  const player = ctx.actor === 'player';
+  const hits = ctx.events.filter(ev => ev.side === (player ? 'mon' : 'hero') &&
+    !ev.sourceAlly && (!ev.text || ['ПАРИР','ПАРИРОВАЛ','ЗАЩИТА','ЩИТ ЛОПНУЛ'].includes(ev.text)) && !['heal', 'food', 'mana', 'poison'].includes(ev.type));
+  const hit = hits.find(ev => ev.type === 'crit') ||
+    hits.find(ev => ev.type !== 'miss' && ev.type !== 'dodge') || hits[0];
+  if (!hit) {
+    const heal = ctx.events.find(ev => ev.type === 'heal' && ev.dmg > 0);
+    if (heal) heal.sound = 'magic_heal';
+    else {
+      const cast = ctx.events.find(ev => ev.fx === 'rune' || ev.fx === 'toxic');
+      if (cast) cast.sound = cast.fx === 'rune' ? 'magic_ice' : 'magic_death';
+    }
+    return;
+  }
+  if (hit.type === 'crit') hit.sound = 'critical';
+  else if (hit.type === 'block') hit.sound = 'shield_block';
+  else if (hit.type === 'miss' || hit.type === 'dodge') hit.sound = 'miss';
+  else if (look.proj === 'arrow') {
+    // Щелчок тетивы в начале полёта.
+    window.gameSfx?.(look.flat ? 'crossbow_release' : 'bow_release');
+  } else if (hit.type === 'fire' || hit.fx === 'proj:fire' || look.proj === 'fire') hit.sound = 'magic_fire';
+  else if (hit.fx === 'ice' || hit.fx === 'proj:ice' || look.proj === 'ice') hit.sound = 'magic_ice';
+  else if (look.proj === 'dark' || look.proj === 'toxic' || hit.fx === 'proj:life') hit.sound = 'magic_death';
+  else if (hit.type === 'magic' || hit.fx === 'bolt' || hit.fx === 'slash-blue' || look.mode === 'bolt') hit.sound = 'magic_lightning';
+  else if (!player) hit.sound = 'sword_slash';
+  else {
+    const weapon = state.player.equipment?.weapon;
+    const cat = weapon && getWeaponCategory(weapon.name);
+    hit.sound = BX_WEAPON_SOUND[cat] || 'mace_hit';
+  }
+}
+
 // Проиграть список событий (цифры + вспышки).
 // look — как выглядит атака (для эффекта попадания по противнику).
 function bxPlayEvents(events, delay, look, attackerCard) {
@@ -744,6 +783,7 @@ function bxPlayEvents(events, delay, look, attackerCard) {
       if (!bxOn()) return;
       const cardEl = isHero ? bxHeroCard() : bxMonCard(ev.mon);
       if (!cardEl) return;
+      if (ev.sound) window.gameSfx?.(ev.sound);
       const t = ev.type;
       if (ev.fx) bxEventFx(cardEl, ev.fx, t !== 'miss');
       if (ev.text) { if (t === 'block') bxRetrig(cardEl, 'bx-block'); bxEventNumber(cardEl, ev, isHero); return; }
@@ -816,6 +856,14 @@ function bxEventFx(cardEl, fx, hit) {
 // v0.23: эффекты не рисуем (окно скрыто), но карты убитых гасим всё равно.
 function bxSilentKills(ctx) {
   if (!ctx || !ctx.kills) return;
+  // В фоне нет кадров анимации. При явном разрешении играем звук сразу.
+  if (document.hidden && window.gameSfx && gameAudio.get().background && ctx.actor !== 'tick') {
+    bxActionSound(ctx, ctx.actor === 'player' ? bxPlayerActionLook(ctx.skill) : bxMonsterActionLook(ctx.actor));
+    const ev = ctx.events.find(e => e.sound);
+    if (ev) window.gameSfx(ev.sound);
+    if (ctx.levelUp) window.gameSfx('level_up');
+    if (ctx.kills.some(k => k.gold > 0)) window.gameSfx('coin');
+  }
   ctx.kills.forEach(k => { const c = BX.cards.get(k.mon); if (c) bxKillCard(c); });
 }
 
@@ -865,6 +913,7 @@ function bxPlayPlayerAction(ctx) {
     if (targetCard && look.imgEach) setTimeout(() => { if (bxOn()) bxProjectile(look.proj, hero, targetCard, look.ms, look.flat); }, 260);
   }
 
+  bxActionSound(ctx, look);
   bxPlayEvents(ctx.events, delay, look, hero);
   // Для массовых цифры идут по очереди — смерть показываем после последнего попадания.
   const monEvents = ctx.events.filter(ev => ev.side === 'mon').length;
@@ -917,6 +966,7 @@ function bxPlayMonsterActionNow(ctx) {
   // ответка Грозы — чуть позже удара
   const heroEv = ctx.events.filter(ev => ev.side === 'hero');
   const monEv = ctx.events.filter(ev => ev.side !== 'hero');
+  bxActionSound(ctx, look);
   bxPlayEvents(heroEv, delay, look, attacker);
   ctx.allyHits.forEach((hit, index) => {
     setTimeout(() => {
@@ -933,6 +983,8 @@ function bxPlayKill(kill, delay) {
   setTimeout(() => {
     if (c) bxKillCard(c);
     if (!bxOn()) return;
+    if (!kill.mon.fled) window.gameSfx?.('monster_defeat');
+    if (kill.gold > 0) setTimeout(() => { if (bxOn()) window.gameSfx?.('coin'); }, 220);
     const card = c ? c.card : null;
     if (card) {
       const pos = bxCenter(card);
@@ -1001,6 +1053,7 @@ function bxPlayVictory() {
 }
 
 function bxPlayLevelUp() {
+  window.gameSfx?.('level_up');
   if (!bxOn()) return;
   const hero = bxHeroCard();
   if (!hero) return;
@@ -1037,7 +1090,7 @@ function bxPlayDefeat() {
   const origFloat = spawnFloatDamage;
   spawnFloatDamage = function (elementId, dmg, type, opts) {
     const ours = elementId === 'fighter-player' || elementId === 'fighter-monster';
-    if (!ours || !bxOn()) {
+    if (!ours || (!bxOn() && !(document.hidden && BX.ctx && window.gameSfx && gameAudio.get().background))) {
       if (!ours) return origFloat.apply(this, arguments);
       return; // окно боя скрыто/вкладка в фоне — цифры не нужны
     }

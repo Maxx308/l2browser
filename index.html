@@ -109,40 +109,40 @@ applyTextFont(getSavedTextFont());
 <!-- v0.36.2: библиотека облака (Supabase, 213 КБ) переехала вниз, к остальным скриптам:
      в шапке она задерживала показ страницы, пока не скачается целиком. -->
 
-<link rel="stylesheet" href="css/base.css?v=0.52.5">
-<link rel="stylesheet" href="css/effects.css?v=0.52.5">
-<link rel="stylesheet" href="css/monsters.css?v=0.52.5">
-<link rel="stylesheet" href="css/city-map.css?v=0.52.5">
-<link rel="stylesheet" href="css/battle.css?v=0.52.5">
-<link rel="stylesheet" href="css/debuffs.css?v=0.52.5">
-<link rel="stylesheet" href="css/battle-autostop.css?v=0.52.5">
-<link rel="stylesheet" href="css/battle-arena.css?v=0.52.5">
-<link rel="stylesheet" href="css/underwood-fall.css?v=0.52.5">
-<link rel="stylesheet" href="css/battle-session.css?v=0.52.5">
-<link rel="stylesheet" href="css/battle-rest.css?v=0.52.5">
-<link rel="stylesheet" href="css/battle-layout.css?v=0.52.5">
-<link rel="stylesheet" href="css/inventory.css?v=0.52.5">
-<link rel="stylesheet" href="css/inventory-equip.css?v=0.52.5">
-<link rel="stylesheet" href="css/inventory-slots.css?v=0.52.5">
-<link rel="stylesheet" href="css/windows.css?v=0.52.5">
-<link rel="stylesheet" href="css/screens.css?v=0.52.5">
-<link rel="stylesheet" href="css/patches.css?v=0.52.5">
-<link rel="stylesheet" href="css/settings.css?v=0.52.5">
-<link rel="stylesheet" href="css/hunt-rewards.css?v=0.52.5">
-<link rel="stylesheet" href="css/cheat.css?v=0.52.5">
-<link rel="stylesheet" href="css/overlays.css?v=0.52.5">
-<link rel="stylesheet" href="css/dialogue.css?v=0.52.5">
-<link rel="stylesheet" href="css/storage.css?v=0.52.5">
-<link rel="stylesheet" href="css/refine.css?v=0.52.5">
-<link rel="stylesheet" href="css/alchemist.css?v=0.52.5">
-<link rel="stylesheet" href="css/leaderboard.css?v=0.52.5">
-<link rel="stylesheet" href="css/hero-inspect.css?v=0.52.5">
-<link rel="stylesheet" href="css/chronicle.css?v=0.52.5">
-<link rel="stylesheet" href="css/daynight.css?v=0.52.5">
-<link rel="stylesheet" href="css/expeditions.css?v=0.52.5">
-<link rel="stylesheet" href="css/subclass.css?v=0.52.5">
-<link rel="stylesheet" href="css/vip.css?v=0.52.5">
-<link rel="stylesheet" href="css/tutorial.css?v=0.52.5">
+<link rel="stylesheet" href="css/base.css?v=0.52.6">
+<link rel="stylesheet" href="css/effects.css?v=0.52.6">
+<link rel="stylesheet" href="css/monsters.css?v=0.52.6">
+<link rel="stylesheet" href="css/city-map.css?v=0.52.6">
+<link rel="stylesheet" href="css/battle.css?v=0.52.6">
+<link rel="stylesheet" href="css/debuffs.css?v=0.52.6">
+<link rel="stylesheet" href="css/battle-autostop.css?v=0.52.6">
+<link rel="stylesheet" href="css/battle-arena.css?v=0.52.6">
+<link rel="stylesheet" href="css/underwood-fall.css?v=0.52.6">
+<link rel="stylesheet" href="css/battle-session.css?v=0.52.6">
+<link rel="stylesheet" href="css/battle-rest.css?v=0.52.6">
+<link rel="stylesheet" href="css/battle-layout.css?v=0.52.6">
+<link rel="stylesheet" href="css/inventory.css?v=0.52.6">
+<link rel="stylesheet" href="css/inventory-equip.css?v=0.52.6">
+<link rel="stylesheet" href="css/inventory-slots.css?v=0.52.6">
+<link rel="stylesheet" href="css/windows.css?v=0.52.6">
+<link rel="stylesheet" href="css/screens.css?v=0.52.6">
+<link rel="stylesheet" href="css/patches.css?v=0.52.6">
+<link rel="stylesheet" href="css/settings.css?v=0.52.6">
+<link rel="stylesheet" href="css/hunt-rewards.css?v=0.52.6">
+<link rel="stylesheet" href="css/cheat.css?v=0.52.6">
+<link rel="stylesheet" href="css/overlays.css?v=0.52.6">
+<link rel="stylesheet" href="css/dialogue.css?v=0.52.6">
+<link rel="stylesheet" href="css/storage.css?v=0.52.6">
+<link rel="stylesheet" href="css/refine.css?v=0.52.6">
+<link rel="stylesheet" href="css/alchemist.css?v=0.52.6">
+<link rel="stylesheet" href="css/leaderboard.css?v=0.52.6">
+<link rel="stylesheet" href="css/hero-inspect.css?v=0.52.6">
+<link rel="stylesheet" href="css/chronicle.css?v=0.52.6">
+<link rel="stylesheet" href="css/daynight.css?v=0.52.6">
+<link rel="stylesheet" href="css/expeditions.css?v=0.52.6">
+<link rel="stylesheet" href="css/subclass.css?v=0.52.6">
+<link rel="stylesheet" href="css/vip.css?v=0.52.6">
+<link rel="stylesheet" href="css/tutorial.css?v=0.52.6">
 </head>
 <body>
 
@@ -1308,10 +1308,11 @@ applyTextFont(getSavedTextFont());
   <div class="settings-box">
     <div class="settings-title">⚙ НАСТРОЙКИ</div>
 
-    <!-- v0.32: настройки по вкладкам: Экран · Игра · Чат · Аккаунт -->
+    <!-- v0.32: настройки по вкладкам: Экран · Игра · Звук · Чат · Аккаунт -->
     <div class="settings-tabs">
       <button class="settings-tab active" data-stab="screen" onclick="switchSettingsTab('screen')">Экран</button>
       <button class="settings-tab" data-stab="game" onclick="switchSettingsTab('game')">Игра</button>
+      <button class="settings-tab" data-stab="audio" onclick="switchSettingsTab('audio')">Звук</button>
       <button class="settings-tab" data-stab="chat" onclick="switchSettingsTab('chat')">Чат</button>
       <button class="settings-tab" data-stab="account" onclick="switchSettingsTab('account')">Аккаунт</button>
     </div>
@@ -1417,6 +1418,38 @@ applyTextFont(getSavedTextFont());
     <div class="settings-label" style="margin-top: 12px;">ПОДСКАЗКИ У НОВЫХ ОКОН</div>
     <div class="settings-buttons" id="tutorial-tips-buttons"></div>
     <div class="settings-hint" id="tutorial-tips-hint"></div>
+    </div>
+
+    <div class="settings-pane" data-spane="audio">
+      <div class="settings-section-title">ГРОМКОСТЬ</div>
+      <div class="audio-level">
+        <label for="audio-master">Общая громкость</label>
+        <span id="audio-master-value" aria-hidden="true"></span>
+        <input id="audio-master" type="range" min="0" max="100" data-volume="master" oninput="setAudioOption(this.dataset.volume, this.valueAsNumber)">
+      </div>
+      <div class="audio-level">
+        <label for="audio-music">Музыка</label>
+        <span id="audio-music-value" aria-hidden="true"></span>
+        <input id="audio-music" type="range" min="0" max="100" data-volume="music" oninput="setAudioOption(this.dataset.volume, this.valueAsNumber)">
+      </div>
+      <div class="audio-level">
+        <label for="audio-battle">Эффекты боя</label>
+        <span id="audio-battle-value" aria-hidden="true"></span>
+        <input id="audio-battle" type="range" min="0" max="100" data-volume="battle" oninput="setAudioOption(this.dataset.volume, this.valueAsNumber)">
+      </div>
+      <div class="audio-level">
+        <label for="audio-reward">Награды</label>
+        <span id="audio-reward-value" aria-hidden="true"></span>
+        <input id="audio-reward" type="range" min="0" max="100" data-volume="reward" oninput="setAudioOption(this.dataset.volume, this.valueAsNumber)">
+      </div>
+      <label class="audio-background">
+        <input id="audio-background" type="checkbox" onchange="setAudioOption('background', this.checked)">
+        Звук в фоне
+      </label>
+      <div class="audio-actions">
+        <button class="settings-btn" id="audio-mute" onclick="setAudioOption('muted', !gameAudio.get().muted)">Выключить всё</button>
+        <button class="settings-btn" id="audio-test" onclick="gameAudio.test()">Проверить звук</button>
+      </div>
     </div>
 
     <div class="settings-pane" data-spane="chat">
@@ -1637,7 +1670,7 @@ applyTextFont(getSavedTextFont());
      v0.36.2: подключается здесь, а не в шапке (должна стоять раньше js/systems/cloud.js). -->
 <script src="js/vendor/supabase-2.118.0.js" defer></script>
 
-<script src="js/app.bundle.js?v=0.52.5" defer></script>
+<script src="js/app.bundle.js?v=0.52.6" defer></script>
 
 </body>
 </html>
