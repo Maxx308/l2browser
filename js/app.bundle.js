@@ -1,4 +1,4 @@
-// L2 BROWSER — СБОРКА v0.53.2 (build.js; правки — в js/**, а не сюда). Файлов: 120
+// L2 BROWSER — СБОРКА v0.53.3 (build.js; правки — в js/**, а не сюда). Файлов: 120
 // ==== ФАЙЛ js/data/config.js ====
 const CHEAT_MULTIPLIER = 10;
 const PROFICIENCY_MAX_LEVEL = 100;
@@ -6466,6 +6466,12 @@ return Math.min(50, total);
 
 // ==== ФАЙЛ js/data/changelog.js ====
 const CHANGELOG = [
+{
+version: "v0.53.3", date: "22.12.2026", title: "Усиление Матки",
+changes: [
+{ icon: "⚔", text: "У Матки и Древнего Паразита вдвое выросла физическая и магическая защита. Дополнительный урон от критических ударов по ним уменьшен вдвое." },
+],
+},
 {
 version: "v0.53.2", date: "22.12.2026", title: "Панцирь Матки",
 changes: [
@@ -29604,9 +29610,13 @@ function applyWoundMult(m, dmg) {
 const mult = getWoundDamageMult(m);
 return mult > 1 ? Math.ceil(dmg * mult) : dmg;
 }
-function getCritMultiplier(weaponCategory) {
-return Math.round(((weaponCategory === 'daggers' ? 2.2 : 1.8) + (state.player.critMultBonus || 0)
+function getCritMultiplier(weaponCategory, target) {
+const mult = Math.round(((weaponCategory === 'daggers' ? 2.2 : 1.8) + (state.player.critMultBonus || 0)
 + (typeof subclassCritMultBonus === 'function' ? subclassCritMultBonus(weaponCategory) : 0)) * 10000) / 10000;
+if (target?.part === 'queen' || target?.part === 'parasite') {
+return Math.round((1 + mult) * 10000) / 20000;
+}
+return mult;
 }
 function getCritChance(weaponCategory) {
 const base = state.player.critChance || 10;
@@ -29786,7 +29796,7 @@ const monsterPDef = m.pDef || 0;
 const monsterMDef = m.mDef || 0;
 const mixtureAtkMult = getMixtureAtkMult();
 const critChance = getCritChance(weaponCategory);
-const critMult = getCritMultiplier(weaponCategory);
+const critMult = getCritMultiplier(weaponCategory, m);
 const playerAcc = getPlayerAccuracy();
 let monsterEva = getMonsterEvasion(m);
 const confused = getDebuff('monster', 'confused', idx);
@@ -30157,7 +30167,7 @@ if (maceBonus > 0) dmg = Math.floor(dmg * (1 + maceBonus / 100));
 const grip = getTwoHandGripBonus();
 if (grip > 0) dmg = Math.floor(dmg * (1 + grip / 100));
 const crit = Math.random() * 100 < getCritChance(cat);
-if (crit) dmg = Math.floor(dmg * getCritMultiplier(cat));
+if (crit) dmg = Math.floor(dmg * getCritMultiplier(cat, m));
 if (crit && typeof subclassOnCrit === 'function') subclassOnCrit(m);
 const light = typeof subclassOnWeaponHit === 'function' ? subclassOnWeaponHit(m) : 0;
 const hit = applyT5HitDamage(m, applyWoundMult(m, withSkillFlat(Math.max(1, dmg)) + light), false);
@@ -35999,13 +36009,13 @@ logCombat(`⏹ Ожидание отменено: ${reason}.`, 'log-entry');
 
 // ==== ФАЙЛ js/systems/matriarch.js ====
 const MAT_PARTS = {
-queen: ['Матка', 12000, 185, 140, 110, 0],
+queen: ['Матка', 12000, 185, 280, 190, 0],
 blood: ['Левое сердце', 1700, 0, 75, 65, 3],
 shell: ['Правое сердце', 1900, 0, 95, 75, 4],
 nest: ['Выводковая железа', 1400, 0, 60, 55, 5],
 larva: ['Личинка', 720, 105, 50, 45, 7],
 elite: ['Гвардеец Матки', 1550, 155, 110, 85, 7],
-parasite: ['Древний Паразит', 4400, 205, 135, 80, 6],
+parasite: ['Древний Паразит', 4400, 205, 270, 160, 6],
 };
 function matTemplate(part) {
 const [name,hp,atk,pDef,mDef,pic] = MAT_PARTS[part];
@@ -36040,7 +36050,7 @@ if (!d.open) d.showModal();
 }
 function matOffer() {
 matDialog('Прародительница Бездны',
-'Под Ильградом роют последний ход. Останови Матку, пока он не вышел под дома.\n\nЛевое сердце лечит её, правое укрепляет панцирь. Железа рождает личинок. В ручном бою нажми на орган, чтобы выбрать цель. При угрозе «Схлопывания» выбери «Защиту».\n\nПанцирь Матки пропускает до 15% её здоровья за ход героя. Смена фазы останавливает удар.\n\nРекомендуется Т5. При поражении опыт сохраняется, потраченные зелья не возвращаются.',
+'Под Ильградом роют последний ход. Останови Матку, пока он не вышел под дома.\n\nЛевое сердце лечит её, правое укрепляет панцирь. Железа рождает личинок. В ручном бою нажми на орган, чтобы выбрать цель. При угрозе «Схлопывания» выбери «Защиту».\n\nПанцирь Матки пропускает до 15% её здоровья за ход героя. Смена фазы останавливает удар. Матка и Древний Паразит вдвое снижают дополнительный урон критов.\n\nРекомендуется Т5. При поражении опыт сохраняется, потраченные зелья не возвращаются.',
 'Войти в логово',matStart);
 }
 function matStart() {
@@ -36145,8 +36155,8 @@ matMessage('Стены сходятся! На следующем ходу вст
 }
 }
 const armor=matFind('shell')?90:0;
-q.pDef=140+armor;
-q.mDef=95+Math.round(armor*.65);
+q.pDef=MAT_PARTS.queen[3]+2*armor;
+q.mDef=MAT_PARTS.queen[4]+2*Math.round(armor*.65);
 }
 const status=document.getElementById('mat-status');
 const label=['','I · Пробуждение','II · Голод','III · Агония','Матка повержена','IV · Древний Паразит'][f.phase];

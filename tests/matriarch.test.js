@@ -11,7 +11,7 @@ const ctx = vm.createContext({
   document:{getElementById:()=>({classList:{toggle(){}}})},
   setText(){}, logCombat(){}, spawnFloatDamage(){}, onMonsterDeath(m){m.dead=true},
 });
-for (const name of ['matriarch','battle-aoe']) {
+for (const name of ['matriarch','battle-aoe','battle-skills']) {
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../js/systems',name+'.js'),'utf8'),ctx);
 }
 ctx.matSpawn = part => b.monsters.push({part,hp:100});
@@ -21,6 +21,32 @@ function hit(m,...numbers) {
   ctx.matUpdate();
   return result.total;
 }
+ctx.BELLY_COMMON_STATS={};
+ctx.state.player={equipment:{},pAtk:960,mAtk:960,critChance:100};
+Object.assign(ctx,{
+  getMonsterEvasion:()=>0, getDebuff:()=>null, getPlayerAccuracy:()=>100,
+  rollHit:()=>true, monsterTrueDodge:()=>false, getMixtureAtkMult:()=>1,
+  getTwoHandGripBonus:()=>0, applyT5HitDamage:(m,d)=>d, applyWoundMult:(m,d)=>d,
+  withSkillFlat:d=>d, monsterTagDmg:(m,d)=>d, heroPhysKinds:()=>[],
+});
+vm.runInContext('Math.random=()=>0.5',ctx);
+const shell={...ctx.matTemplate('shell'),part:'shell'};
+b.monsters.push(shell);
+ctx.matUpdate();
+assert.deepEqual([q.pDef,q.mDef],[460,308]);
+assert.equal(ctx.aoePhysHit(q,1,0).dmg,700);
+assert.equal(ctx.aoeMagHit(q,1).dmg,652);
+assert.equal(ctx.getCritMultiplier('daggers',q),1.6);
+assert.equal(ctx.getCritMultiplier('daggers',shell),2.2);
+assert.equal(ctx.getCritMultiplier('swords'),1.8);
+const finalBoss={...ctx.matTemplate('parasite'),part:'parasite'};
+assert.deepEqual([finalBoss.pDef,finalBoss.mDef],[270,160]);
+ctx.state.player.critMultBonus=0.4;
+assert.equal(ctx.getCritMultiplier('daggers',finalBoss),1.8);
+ctx.state.player.critMultBonus=0;
+b.monsters.pop();
+ctx.matUpdate();
+assert.deepEqual([q.pDef,q.mDef],[280,190]);
 assert.equal(hit(q,9000),1800);
 assert.equal(hit(q,3500),0);
 f.hero++;

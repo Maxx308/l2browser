@@ -55,7 +55,7 @@ function aoePhysHit(m, mult, elemBonusPct) {
   if (grip > 0) dmg = Math.floor(dmg * (1 + grip / 100));
 
   const crit = Math.random() * 100 < getCritChance(cat);
-  if (crit) dmg = Math.floor(dmg * getCritMultiplier(cat));
+  if (crit) dmg = Math.floor(dmg * getCritMultiplier(cat, m));
   if (crit && typeof subclassOnCrit === 'function') subclassOnCrit(m);   // v0.38: Азарт / Метка Егеря
   // v0.38: Печать света, Равновесие (Храмовник)
   const light = typeof subclassOnWeaponHit === 'function' ? subclassOnWeaponHit(m) : 0;

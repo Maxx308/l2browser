@@ -83,7 +83,7 @@ function performPlayerAttack() {
   const mixtureAtkMult = getMixtureAtkMult();
 
   const critChance = getCritChance(weaponCategory);
-  const critMult = getCritMultiplier(weaponCategory);
+  const critMult = getCritMultiplier(weaponCategory, m);
 
   const playerAcc = getPlayerAccuracy();
   let monsterEva = getMonsterEvasion(m);

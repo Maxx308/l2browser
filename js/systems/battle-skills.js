@@ -230,9 +230,14 @@ function applyWoundMult(m, dmg) {
   return mult > 1 ? Math.ceil(dmg * mult) : dmg;
 }
 
-function getCritMultiplier(weaponCategory) {
-  return Math.round(((weaponCategory === 'daggers' ? 2.2 : 1.8) + (state.player.critMultBonus || 0)   // v0.37: сила крита от сета
+function getCritMultiplier(weaponCategory, target) {
+  const mult = Math.round(((weaponCategory === 'daggers' ? 2.2 : 1.8) + (state.player.critMultBonus || 0)   // v0.37: сила крита от сета
     + (typeof subclassCritMultBonus === 'function' ? subclassCritMultBonus(weaponCategory) : 0)) * 10000) / 10000;   // v0.38: Глаз егеря
+  // Сопротивление панциря действует только на прибавку от крита.
+  if (target?.part === 'queen' || target?.part === 'parasite') {
+    return Math.round((1 + mult) * 10000) / 20000;
+  }
+  return mult;
 }
 
 function getCritChance(weaponCategory) {
