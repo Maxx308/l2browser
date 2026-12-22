@@ -1,12 +1,12 @@
 // Финал первой главы. Участники не входят в справочник охоты и не дают обычной добычи.
 const MAT_PARTS = {
-  queen: ['Матка', 12000, 185, 280, 190, 0],
+  queen: ['Матка', 120000, 185, 560, 380, 0],
   blood: ['Левое сердце', 1700, 0, 75, 65, 3],
   shell: ['Правое сердце', 1900, 0, 95, 75, 4],
   nest: ['Выводковая железа', 1400, 0, 60, 55, 5],
   larva: ['Личинка', 720, 105, 50, 45, 7],
   elite: ['Гвардеец Матки', 1550, 155, 110, 85, 7],
-  parasite: ['Древний Паразит', 4400, 205, 270, 160, 6],
+  parasite: ['Древний Паразит', 44000, 205, 540, 320, 6],
 };
 function matTemplate(part) {
   const [name,hp,atk,pDef,mDef,pic] = MAT_PARTS[part];
@@ -149,9 +149,9 @@ function matUpdate() {
         }
       }
     }
-    const armor=matFind('shell')?90:0;
-    q.pDef=MAT_PARTS.queen[3]+2*armor;
-    q.mDef=MAT_PARTS.queen[4]+2*Math.round(armor*.65);
+    const shell=matFind('shell');
+    q.pDef=MAT_PARTS.queen[3]+(shell?360:0);
+    q.mDef=MAT_PARTS.queen[4]+(shell?236:0);
   }
   const status=document.getElementById('mat-status');
   const label=['','I · Пробуждение','II · Голод','III · Агония','Матка повержена','IV · Древний Паразит'][f.phase];

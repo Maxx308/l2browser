@@ -4,7 +4,7 @@ const gameAudio = (() => {
   const cfg = { master:80, music:30, battle:50, reward:65, background:false, muted:false };
   const battle = ('sword_slash sword_hit axe_hit mace_hit dagger_hit spear_hit bow_release crossbow_release ' +
     'shield_block miss critical magic_fire magic_ice magic_lightning magic_heal magic_death monster_defeat').split(' ');
-  const reward = ['coin','level_up','rare_card'];
+  const reward = ['loot_chord','level_up','rare_card'];
   const buffers = new Map(), voices = new Set(), last = new Map(), buses = {};
   let ctx, music, offset = 0, entered = false, away = false, wanted = false;
   let generation = 0, nextHit = 0, quietUntil = 0;
@@ -105,7 +105,7 @@ const gameAudio = (() => {
     const important = id === 'mat_warn' || id === 'mat_roar' || id === 'level_up' || id === 'rare_card';
     if (!test) {
       if (now-time > (important ? 1600 : 240)) return;
-      const gap = important ? 1100 : id === 'coin' ? 850 : id === 'monster_defeat' ? 440 : 165;
+      const gap = important ? 1100 : id === 'loot_chord' ? 850 : id === 'monster_defeat' ? 440 : 165;
       if (now-(last.get(id) ?? -Infinity) < gap) return;
       if (!important && (now < quietUntil || voices.size >= 4)) return;
       if (!important && group === 'battle' && id !== 'monster_defeat' && now < nextHit) return;
@@ -142,7 +142,7 @@ const gameAudio = (() => {
     test() {
       unlock();
       if (cfg.battle) play('sword_hit',true);
-      if (cfg.reward) setTimeout(()=>play('coin',true),cfg.battle ? 430 : 0);
+      if (cfg.reward) setTimeout(()=>play('loot_chord',true),cfg.battle ? 430 : 0);
     }
   };
 })();

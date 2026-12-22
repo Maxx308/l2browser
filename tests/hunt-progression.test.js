@@ -90,3 +90,25 @@ run("state.player.quests.bag30.killTargets.bloodyLich++; bagSyncSavedKillQuests(
 assert.deepEqual(json("state.player.quests.bag30"),{stage:'ready',n:2000,eliteKills:200,killTargets:{bloodyKnight:12,bloodyLich:10}});
 console.log('Поручения Заплечника: новые пороги и совместимость сохранений — OK');
 console.log('Пороги охоты: карточки, титулы, награды, энциклопедия — OK');
+
+// Проверяем пороги в бою и экспедиции, включая повторные находки.
+load('js/systems/card-album.js');
+Object.assign(context, {startBattle(){}, onMonsterDeath(){}, closeBattle(){}, onPlayerDeath(){},
+  toggleAuto(){}, checkHealPotion(){}, tickMixtureCharge(){}, setInterval(){}});
+load('js/systems/expeditions.js');
+context.state.player.cardFinds = [];
+for (const [variantId, rate, label] of [
+  ['normal', 0.000231, '0,0231%'], ['ancient', 0.0003, '0,03%'], ['bloody', 0.00039, '0,039%']
+]) {
+  const mob = {id:'wolf', variantId};
+  assert(context.albumDropRow(mob, true).includes(label));
+  run('Math.random = () => ' + rate);
+  assert.equal(context.rollAlbumCard(mob), null);
+  assert.equal(context.expAwardCards(mob, variantId, 1).length, 0);
+  run('Math.random = () => ' + (rate - 1e-10));
+  assert.equal(context.rollAlbumCard(mob).id, mob.id);
+  assert.equal(context.expAwardCards(mob, variantId, 1).length, 1);
+}
+assert.equal(context.state.player.cardAlbum.wolf.count, 6);
+assert.equal(context.state.player.cardFinds.length, 6);
+console.log('Шансы карт в бою, экспедициях и карточках — OK');

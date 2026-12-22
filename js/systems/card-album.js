@@ -302,7 +302,7 @@ function openMonsterAlbum(picker = null) {
 
 // Один независимый бросок на убийство. В обычный список drops карты
 // не попадают: там действуют множители, дополнительные броски и фильтры.
-const ALBUM_DROP_RATE = { normal: 0.000077, ancient: 0.0001, bloody: 0.00013 };
+const ALBUM_DROP_RATE = { normal: 0.000231, ancient: 0.0003, bloody: 0.00039 };
 const ALBUM_CARD_IDS = Object.keys(ALBUM_EFFECTS);
 const ALBUM_DROP_ICON = `<svg class="svg-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
   <g transform="rotate(10 12 12)" stroke="#ffda88">

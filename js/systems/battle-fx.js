@@ -862,7 +862,7 @@ function bxSilentKills(ctx) {
     const ev = ctx.events.find(e => e.sound);
     if (ev) window.gameSfx(ev.sound);
     if (ctx.levelUp) window.gameSfx('level_up');
-    if (ctx.kills.some(k => k.gold > 0)) window.gameSfx('coin');
+    if (ctx.kills.some(k => k.gold > 0)) window.gameSfx('loot_chord');
   }
   ctx.kills.forEach(k => { const c = BX.cards.get(k.mon); if (c) bxKillCard(c); });
 }
@@ -984,7 +984,7 @@ function bxPlayKill(kill, delay) {
     if (c) bxKillCard(c);
     if (!bxOn()) return;
     if (!kill.mon.fled) window.gameSfx?.('monster_defeat');
-    if (kill.gold > 0) setTimeout(() => { if (bxOn()) window.gameSfx?.('coin'); }, 220);
+    if (kill.gold > 0) setTimeout(() => { if (bxOn()) window.gameSfx?.('loot_chord'); }, 220);
     const card = c ? c.card : null;
     if (card) {
       const pos = bxCenter(card);

@@ -1,4 +1,4 @@
-// L2 BROWSER — СБОРКА v0.53.3 (build.js; правки — в js/**, а не сюда). Файлов: 120
+// L2 BROWSER — СБОРКА v0.53.4 (build.js; правки — в js/**, а не сюда). Файлов: 120
 // ==== ФАЙЛ js/data/config.js ====
 const CHEAT_MULTIPLIER = 10;
 const PROFICIENCY_MAX_LEVEL = 100;
@@ -6467,6 +6467,14 @@ return Math.min(50, total);
 // ==== ФАЙЛ js/data/changelog.js ====
 const CHANGELOG = [
 {
+version: "v0.53.4", date: "22.12.2026", title: "Логово Матки",
+changes: [
+{ icon: "🃏", text: "Шанс выпадения карт вырос втрое в бою и экспедициях. Обычные монстры — 0,0231%, древние — 0,03%, кровавые — 0,039%." },
+{ icon: "♫", text: "При выпадении оболов слышен короткий приглушённый гитарный аккорд." },
+{ icon: "⚔", text: "У Матки и Древнего Паразита в 10 раз больше здоровья. Физическая и магическая защита удвоены, включая усиление от правого сердца." },
+],
+},
+{
 version: "v0.53.3", date: "22.12.2026", title: "Усиление Матки",
 changes: [
 { icon: "⚔", text: "У Матки и Древнего Паразита вдвое выросла физическая и магическая защита. Дополнительный урон от критических ударов по ним уменьшен вдвое." },
@@ -9753,7 +9761,7 @@ const key = 'underwood.audio.v1';
 const cfg = { master:80, music:30, battle:50, reward:65, background:false, muted:false };
 const battle = ('sword_slash sword_hit axe_hit mace_hit dagger_hit spear_hit bow_release crossbow_release ' +
 'shield_block miss critical magic_fire magic_ice magic_lightning magic_heal magic_death monster_defeat').split(' ');
-const reward = ['coin','level_up','rare_card'];
+const reward = ['loot_chord','level_up','rare_card'];
 const buffers = new Map(), voices = new Set(), last = new Map(), buses = {};
 let ctx, music, offset = 0, entered = false, away = false, wanted = false;
 let generation = 0, nextHit = 0, quietUntil = 0;
@@ -9854,7 +9862,7 @@ if (!buffer || stamp !== generation || !audible() || !cfg[group] || ctx.state !=
 const important = id === 'mat_warn' || id === 'mat_roar' || id === 'level_up' || id === 'rare_card';
 if (!test) {
 if (now-time > (important ? 1600 : 240)) return;
-const gap = important ? 1100 : id === 'coin' ? 850 : id === 'monster_defeat' ? 440 : 165;
+const gap = important ? 1100 : id === 'loot_chord' ? 850 : id === 'monster_defeat' ? 440 : 165;
 if (now-(last.get(id) ?? -Infinity) < gap) return;
 if (!important && (now < quietUntil || voices.size >= 4)) return;
 if (!important && group === 'battle' && id !== 'monster_defeat' && now < nextHit) return;
@@ -9891,7 +9899,7 @@ refresh();
 test() {
 unlock();
 if (cfg.battle) play('sword_hit',true);
-if (cfg.reward) setTimeout(()=>play('coin',true),cfg.battle ? 430 : 0);
+if (cfg.reward) setTimeout(()=>play('loot_chord',true),cfg.battle ? 430 : 0);
 }
 };
 })();
@@ -18108,7 +18116,7 @@ cover.oncancel = e => { e.preventDefault(); closeAlbum(); };
 draw();
 cover.showModal();
 }
-const ALBUM_DROP_RATE = { normal: 0.000077, ancient: 0.0001, bloody: 0.00013 };
+const ALBUM_DROP_RATE = { normal: 0.000231, ancient: 0.0003, bloody: 0.00039 };
 const ALBUM_CARD_IDS = Object.keys(ALBUM_EFFECTS);
 const ALBUM_DROP_ICON = `<svg class="svg-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
   <g transform="rotate(10 12 12)" stroke="#ffda88">
@@ -36009,13 +36017,13 @@ logCombat(`⏹ Ожидание отменено: ${reason}.`, 'log-entry');
 
 // ==== ФАЙЛ js/systems/matriarch.js ====
 const MAT_PARTS = {
-queen: ['Матка', 12000, 185, 280, 190, 0],
+queen: ['Матка', 120000, 185, 560, 380, 0],
 blood: ['Левое сердце', 1700, 0, 75, 65, 3],
 shell: ['Правое сердце', 1900, 0, 95, 75, 4],
 nest: ['Выводковая железа', 1400, 0, 60, 55, 5],
 larva: ['Личинка', 720, 105, 50, 45, 7],
 elite: ['Гвардеец Матки', 1550, 155, 110, 85, 7],
-parasite: ['Древний Паразит', 4400, 205, 270, 160, 6],
+parasite: ['Древний Паразит', 44000, 205, 540, 320, 6],
 };
 function matTemplate(part) {
 const [name,hp,atk,pDef,mDef,pic] = MAT_PARTS[part];
@@ -36154,9 +36162,9 @@ matMessage('Стены сходятся! На следующем ходу вст
 }
 }
 }
-const armor=matFind('shell')?90:0;
-q.pDef=MAT_PARTS.queen[3]+2*armor;
-q.mDef=MAT_PARTS.queen[4]+2*Math.round(armor*.65);
+const shell=matFind('shell');
+q.pDef=MAT_PARTS.queen[3]+(shell?360:0);
+q.mDef=MAT_PARTS.queen[4]+(shell?236:0);
 }
 const status=document.getElementById('mat-status');
 const label=['','I · Пробуждение','II · Голод','III · Агония','Матка повержена','IV · Древний Паразит'][f.phase];
@@ -38589,7 +38597,7 @@ bxActionSound(ctx, ctx.actor === 'player' ? bxPlayerActionLook(ctx.skill) : bxMo
 const ev = ctx.events.find(e => e.sound);
 if (ev) window.gameSfx(ev.sound);
 if (ctx.levelUp) window.gameSfx('level_up');
-if (ctx.kills.some(k => k.gold > 0)) window.gameSfx('coin');
+if (ctx.kills.some(k => k.gold > 0)) window.gameSfx('loot_chord');
 }
 ctx.kills.forEach(k => { const c = BX.cards.get(k.mon); if (c) bxKillCard(c); });
 }
@@ -38695,7 +38703,7 @@ setTimeout(() => {
 if (c) bxKillCard(c);
 if (!bxOn()) return;
 if (!kill.mon.fled) window.gameSfx?.('monster_defeat');
-if (kill.gold > 0) setTimeout(() => { if (bxOn()) window.gameSfx?.('coin'); }, 220);
+if (kill.gold > 0) setTimeout(() => { if (bxOn()) window.gameSfx?.('loot_chord'); }, 220);
 const card = c ? c.card : null;
 if (card) {
 const pos = bxCenter(card);
