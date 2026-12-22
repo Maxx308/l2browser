@@ -19,6 +19,7 @@ let selectedStartSlot = null;
 
 function showStartScreen() {
   gameAudio.leave();
+  if (state.battle.matka) matClear();
   const meals = document.getElementById('meal-dialog');
   if (meals?.open) meals.close();
   if (document.getElementById('equip-compare')?.open) closeEquipmentComparison();
@@ -334,6 +335,7 @@ function loadSlotAndStart(slotIndex, opts) {
   }
   migrateSavePayload(saved);
   if (saved.cloudSeen && typeof SLOT_CLOUD_SEEN !== 'undefined') SLOT_CLOUD_SEEN[slotIndex] = true;   // v0.36.4
+  state.player.matriarchSlain = false;
   Object.assign(state.player, saved.player);
   // v0.29.2: дробные цены продажи оставляли хвост в Оболах (34500.199999997)
   state.player.gold = Math.max(0, Math.round(Number(state.player.gold) || 0));
@@ -775,6 +777,7 @@ function resetStateToFresh() {
   state.player.expeditionKillRemainders = {};
   state.player.huntPace = {};
   state.player.huntVariant = {};
+  state.player.matriarchSlain = false;
   state.player.breakthroughResult = 0;
   state.player.soulHuntCap = 0;
   state.player.hideProfile = false;

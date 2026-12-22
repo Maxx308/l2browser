@@ -145,7 +145,7 @@ function checkHealPotion(force) {
     if (idx >= 0) p.inventory.splice(idx, 1);
   }
 
-  const amount = restoresMana ? Math.floor(max * def.mpPercent / 100) : def.heal;
+  const amount = restoresMana ? Math.floor(max * def.mpPercent / 100) : matHealing(def.heal);
   const restored = Math.min(amount, Math.max(0, max - current));
   if (restoresMana) {
     p.mp = current + restored;

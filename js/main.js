@@ -404,6 +404,7 @@ function syncCharGroups() {
 window.addEventListener('resize', syncCharGroups);
 
 function updateCharacterPanel() {
+  document.getElementById('mat-title-earned').hidden = !state.player.matriarchSlain;
   renderInventoryHero();
   const p = state.player;
   const has = !!p.classId;

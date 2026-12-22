@@ -143,7 +143,7 @@ function aoeGiveXp(skill, extraElems) {
 
 function aoeHeal(amount, opts) {
   const p = state.player;
-  const want = Math.max(0, Math.floor(amount * (1 + (p.t5SetEffects?.healPct || 0) / 100)));
+  const want = Math.max(0, Math.floor((state.battle.matka?.hunger ? amount / 2 : amount) * (1 + (p.t5SetEffects?.healPct || 0) / 100)));
   const heal = Math.min(want, p.maxHp - p.hp);
   const action = state.battle.t5Action;
   if (heal > 0 && action?.skill && !opts?.sourceAlly) action.support = true;

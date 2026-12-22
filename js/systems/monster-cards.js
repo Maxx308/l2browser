@@ -29,6 +29,11 @@ function renderMonsters() {
   const loc = state.player.currentLocation;
   if (typeof renderSoulHuntBar === 'function') renderSoulHuntBar();   // v0.33: какие души искать
 
+  const entrance = document.getElementById('mat-entry');
+  if (entrance) {
+    entrance.hidden = loc !== 'belly';
+    entrance.textContent = state.player.matriarchSlain ? '✦ Глава I пройдена · Повторить бой' : 'Логово Матки · Финал главы I';
+  }
   const list = getMonstersByLocation(loc);
 
   const layout = getHuntLayout();

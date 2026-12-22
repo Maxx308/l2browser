@@ -1159,6 +1159,7 @@ function bxPlayDefeat() {
   const origMonDeath = onMonsterDeath;
   onMonsterDeath = function (deadMonster) {
     const m = deadMonster || (typeof getCurrentMonster === 'function' ? getCurrentMonster() : null);
+    if (m?.part) return origMonDeath.call(this,m);
     if (!m || m._deathProcessed) return origMonDeath.apply(this, arguments);
     const c = BX.cards.get(m);
     if (c && !c.dead) { c.pendingDeath = true; c.pendingSince = performance.now(); }

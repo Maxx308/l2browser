@@ -96,6 +96,7 @@ function performPlayerAttack() {
   const skill = tryUseActiveSkill();
   if (typeof subclassOnHeroAction === 'function') subclassOnHeroAction(skill ? 'skill' : 'weapon', skill);   // v0.38: Песнь (Певец клинка)
   const data = skill ? getSkillData(skill.id) : null;
+  if (state.battle.matka) matRemember(skill,data);
   beginT5Action(m, skill, data);
   beginHeroCardAction();
   if (skill) {

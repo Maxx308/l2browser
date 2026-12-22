@@ -20,6 +20,7 @@ const SAVE_VERSION = 4;
 // Полная форма игрока. Ключ, которого нет в сейве, получает отсюда значение.
 // Порядок и содержимое повторяют state.js — держать их в согласии.
 const SAVE_PLAYER_DEFAULTS = {
+  matriarchSlain: false,
   name: 'Воич', classId: null, raceId: null, level: 1, xp: 0, xpNext: 100,
   hp: 0, maxHp: 0, mp: 0, maxMp: 0,
   STR: 0, DEX: 0, CON: 0, INT: 0, WIT: 0, MEN: 0,

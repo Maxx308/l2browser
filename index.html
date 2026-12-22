@@ -109,40 +109,41 @@ applyTextFont(getSavedTextFont());
 <!-- v0.36.2: библиотека облака (Supabase, 213 КБ) переехала вниз, к остальным скриптам:
      в шапке она задерживала показ страницы, пока не скачается целиком. -->
 
-<link rel="stylesheet" href="css/base.css?v=0.52.6">
-<link rel="stylesheet" href="css/effects.css?v=0.52.6">
-<link rel="stylesheet" href="css/monsters.css?v=0.52.6">
-<link rel="stylesheet" href="css/city-map.css?v=0.52.6">
-<link rel="stylesheet" href="css/battle.css?v=0.52.6">
-<link rel="stylesheet" href="css/debuffs.css?v=0.52.6">
-<link rel="stylesheet" href="css/battle-autostop.css?v=0.52.6">
-<link rel="stylesheet" href="css/battle-arena.css?v=0.52.6">
-<link rel="stylesheet" href="css/underwood-fall.css?v=0.52.6">
-<link rel="stylesheet" href="css/battle-session.css?v=0.52.6">
-<link rel="stylesheet" href="css/battle-rest.css?v=0.52.6">
-<link rel="stylesheet" href="css/battle-layout.css?v=0.52.6">
-<link rel="stylesheet" href="css/inventory.css?v=0.52.6">
-<link rel="stylesheet" href="css/inventory-equip.css?v=0.52.6">
-<link rel="stylesheet" href="css/inventory-slots.css?v=0.52.6">
-<link rel="stylesheet" href="css/windows.css?v=0.52.6">
-<link rel="stylesheet" href="css/screens.css?v=0.52.6">
-<link rel="stylesheet" href="css/patches.css?v=0.52.6">
-<link rel="stylesheet" href="css/settings.css?v=0.52.6">
-<link rel="stylesheet" href="css/hunt-rewards.css?v=0.52.6">
-<link rel="stylesheet" href="css/cheat.css?v=0.52.6">
-<link rel="stylesheet" href="css/overlays.css?v=0.52.6">
-<link rel="stylesheet" href="css/dialogue.css?v=0.52.6">
-<link rel="stylesheet" href="css/storage.css?v=0.52.6">
-<link rel="stylesheet" href="css/refine.css?v=0.52.6">
-<link rel="stylesheet" href="css/alchemist.css?v=0.52.6">
-<link rel="stylesheet" href="css/leaderboard.css?v=0.52.6">
-<link rel="stylesheet" href="css/hero-inspect.css?v=0.52.6">
-<link rel="stylesheet" href="css/chronicle.css?v=0.52.6">
-<link rel="stylesheet" href="css/daynight.css?v=0.52.6">
-<link rel="stylesheet" href="css/expeditions.css?v=0.52.6">
-<link rel="stylesheet" href="css/subclass.css?v=0.52.6">
-<link rel="stylesheet" href="css/vip.css?v=0.52.6">
-<link rel="stylesheet" href="css/tutorial.css?v=0.52.6">
+<link rel="stylesheet" href="css/base.css?v=0.53.0">
+<link rel="stylesheet" href="css/effects.css?v=0.53.0">
+<link rel="stylesheet" href="css/monsters.css?v=0.53.0">
+<link rel="stylesheet" href="css/city-map.css?v=0.53.0">
+<link rel="stylesheet" href="css/battle.css?v=0.53.0">
+<link rel="stylesheet" href="css/debuffs.css?v=0.53.0">
+<link rel="stylesheet" href="css/battle-autostop.css?v=0.53.0">
+<link rel="stylesheet" href="css/battle-arena.css?v=0.53.0">
+<link rel="stylesheet" href="css/underwood-fall.css?v=0.53.0">
+<link rel="stylesheet" href="css/battle-session.css?v=0.53.0">
+<link rel="stylesheet" href="css/battle-rest.css?v=0.53.0">
+<link rel="stylesheet" href="css/battle-layout.css?v=0.53.0">
+<link rel="stylesheet" href="css/inventory.css?v=0.53.0">
+<link rel="stylesheet" href="css/inventory-equip.css?v=0.53.0">
+<link rel="stylesheet" href="css/inventory-slots.css?v=0.53.0">
+<link rel="stylesheet" href="css/windows.css?v=0.53.0">
+<link rel="stylesheet" href="css/screens.css?v=0.53.0">
+<link rel="stylesheet" href="css/patches.css?v=0.53.0">
+<link rel="stylesheet" href="css/matriarch.css?v=0.53.0">
+<link rel="stylesheet" href="css/settings.css?v=0.53.0">
+<link rel="stylesheet" href="css/hunt-rewards.css?v=0.53.0">
+<link rel="stylesheet" href="css/cheat.css?v=0.53.0">
+<link rel="stylesheet" href="css/overlays.css?v=0.53.0">
+<link rel="stylesheet" href="css/dialogue.css?v=0.53.0">
+<link rel="stylesheet" href="css/storage.css?v=0.53.0">
+<link rel="stylesheet" href="css/refine.css?v=0.53.0">
+<link rel="stylesheet" href="css/alchemist.css?v=0.53.0">
+<link rel="stylesheet" href="css/leaderboard.css?v=0.53.0">
+<link rel="stylesheet" href="css/hero-inspect.css?v=0.53.0">
+<link rel="stylesheet" href="css/chronicle.css?v=0.53.0">
+<link rel="stylesheet" href="css/daynight.css?v=0.53.0">
+<link rel="stylesheet" href="css/expeditions.css?v=0.53.0">
+<link rel="stylesheet" href="css/subclass.css?v=0.53.0">
+<link rel="stylesheet" href="css/vip.css?v=0.53.0">
+<link rel="stylesheet" href="css/tutorial.css?v=0.53.0">
 </head>
 <body>
 
@@ -340,6 +341,7 @@ applyTextFont(getSavedTextFont());
     <section id="worm-place" hidden><h2></h2></section>
     <div id="hunt-view">
       <div class="soul-hunt-bar" id="soul-hunt-bar" style="display:none"></div>
+      <button id="mat-entry" type="button" hidden onclick="matOffer()">Логово Матки · Финал главы I</button>
       <div class="monsters-grid" id="monsters-grid"></div>
       <div id="hunt-hint" style="text-align:center; color:var(--text-dim); font-style:italic; padding:20px;">
         Выберите монстра, чтобы начать бой
@@ -604,7 +606,7 @@ applyTextFont(getSavedTextFont());
           <div class="cs-portrait" id="cs-portrait"></div>
           <div>
             <div class="vip-name-row">
-              <div class="cs-name" id="cs-name">—</div>
+              <div class="cs-name" id="cs-name">—</div><div id="mat-title-earned" hidden>✦ Гроза Бездны</div>
               <button type="button" class="vip-chip" id="vip-character-badge" aria-label="VIP — статус и образы" onclick="vipOpenWardrobe()" hidden>VIP</button>
             </div>
             <div class="cs-meta"><span id="cs-class">—</span> · <b id="cs-level">1</b> ур.</div>
@@ -789,6 +791,11 @@ applyTextFont(getSavedTextFont());
 </div>
 
 <!-- БОЙ — OVERLAY (v0.17: новая арена) -->
+<dialog id="mat-dialog" aria-labelledby="mat-title">
+  <img alt=""><h2 id="mat-title"></h2><p></p>
+  <button type="button" class="btn"></button>
+  <button type="button" class="btn" onclick="this.closest('dialog').close()">Вернуться</button>
+</dialog>
 <div class="battle-overlay" id="battle-window">
   <div class="battle-window-new bx-window">
     <div class="battle-header">
@@ -814,6 +821,7 @@ applyTextFont(getSavedTextFont());
       <div class="bxs-hint">Бой идёт дальше, пока вы смотрите сумку</div>
     </div>
 
+    <div id="mat-status" role="status"></div>
     <!-- СЦЕНА -->
     <div class="bx-stage" id="bx-stage">
       <div class="bx-bg" id="bx-bg"></div>
@@ -1670,7 +1678,7 @@ applyTextFont(getSavedTextFont());
      v0.36.2: подключается здесь, а не в шапке (должна стоять раньше js/systems/cloud.js). -->
 <script src="js/vendor/supabase-2.118.0.js" defer></script>
 
-<script src="js/app.bundle.js?v=0.52.6" defer></script>
+<script src="js/app.bundle.js?v=0.53.0" defer></script>
 
 </body>
 </html>

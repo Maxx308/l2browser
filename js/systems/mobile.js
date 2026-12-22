@@ -103,6 +103,7 @@ function rememberSlotForReload() {
 //   resume = true  (обновили страницу)    — возвращаем цель, чтобы начать бой заново.
 function takeSavedBattle(resume) {
   const b = state.battle;
+  if (b.matka) { matClear(); resume = false; }
   const wasRepeat = !!b.repeatBattle;
   const keepWaiting = resume && b.waitingForResume && !!b.waitingTemplate;
   let target = null;

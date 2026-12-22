@@ -12,6 +12,7 @@ function monsterAttack(attacker) {
   if (!attacker) return;
   if (monsterTagsOnTurn(attacker)) return;   // v0.36: Трус сбежал, Плач
   if (typeof subclassOnMonsterAct === 'function') { subclassOnMonsterAct(attacker); if (attacker.hp <= 0 || !state.battle.active) return; }   // v0.38: Ломота
+  if (attacker.part) return matTurn(attacker);
   if (shapeshifterTransform(attacker)) return;
   monsterManaTurn(attacker);   // v0.36: заклинание стоит маны
   const skill = monsterKitPickSkill(attacker);

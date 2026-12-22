@@ -1,4 +1,4 @@
-// L2 BROWSER — СБОРКА v0.52.6 (build.js; правки — в js/**, а не сюда). Файлов: 118
+// L2 BROWSER — СБОРКА v0.53.0 (build.js; правки — в js/**, а не сюда). Файлов: 119
 // ==== ФАЙЛ js/data/config.js ====
 const CHEAT_MULTIPLIER = 10;
 const PROFICIENCY_MAX_LEVEL = 100;
@@ -6467,6 +6467,13 @@ return Math.min(50, total);
 // ==== ФАЙЛ js/data/changelog.js ====
 const CHANGELOG = [
 {
+version: "v0.53.0", date: "22.12.2026", title: "Сердце Чрева",
+changes: [
+{ icon: "⚔", text: "В Чреве зверя открылось логово Матки. Выбирай цели, следи за предупреждением и защищайся от Схлопывания." },
+{ icon: "✦", text: "За первую победу герой получает звание «Гроза Бездны» и 25 000 оболов. После финала главы охота и путешествия продолжаются." },
+],
+},
+{
 version: 'v0.52.6',
 date: '22.12.2026',
 title: 'Звуки Андервуда',
@@ -9597,6 +9604,7 @@ annals: 'Сумка говорит со мной. И, похоже, знает �
 // ==== ФАЙЛ js/state.js ====
 const state = {
 player: {
+matriarchSlain: false,
 name: 'Воич', classId: null, raceId: null, level: 1, xp: 0, xpNext: 100,
 hp: 0, maxHp: 0, mp: 0, maxMp: 0,
 STR: 0, DEX: 0, CON: 0, INT: 0, WIT: 0, MEN: 0,
@@ -9655,6 +9663,7 @@ trackedQuest: null,
 battle: {
 active: false,
 monsters: [],
+matka: null,
 autoBattle: true,
 repeatBattle: false,
 playerATB: 0,
@@ -9743,7 +9752,7 @@ return entered && !away && !cfg.muted && cfg.master && (!document.hidden || cfg.
 }
 function load(id) {
 if (!buffers.has(id)) {
-const url = id === 'city' ? 'audio/city.mp3' : 'audio/sfx/' + id + '.mp3';
+const url = (id === 'city' || id === 'matriarch') ? 'audio/'+id+'.mp3' : 'audio/sfx/' + id + '.mp3';
 buffers.set(id, fetch(url).then(r => {
 if (!r.ok) throw Error(r.status);
 return r.arrayBuffer();
@@ -9774,22 +9783,22 @@ refresh();
 }
 function sync() {
 if (!ctx) return;
-const town = !!(audible() && cfg.music && ctx.state === 'running' &&
-!state.travel.active && !state.battle.active && !state.player.expedition && isTownLoc());
-if (town === wanted) return;
-wanted = town;
-if (!town) {
+const ready = audible() && cfg.music && ctx.state === 'running' && !state.travel.active && !state.player.expedition;
+const track = ready && (state.battle.matka && state.battle.active ?
+(state.battle.matka.phase !== 4 && 'matriarch') : (!state.battle.active && isTownLoc() && 'city'));
+if (track === wanted) return;
+wanted = track;
 if (music) {
 const t = ctx.currentTime;
-offset = (t - music.startAt) % music.source.buffer.duration;
+if (music.track === 'city') offset = (t - music.startAt) % music.source.buffer.duration;
 music.fade.gain.setTargetAtTime(0,t,.045);
 music.source.stop(t+.25);
 music = null;
 }
-return;
-}
-load('city').then(buffer => {
-if (!wanted || music || !buffer) return;
+if (state.battle.matka && cfg.battle && ready) ['mat_warn','mat_roar'].forEach(load);
+if (!track) return;
+load(track).then(buffer => {
+if (wanted !== track || music || !buffer) return;
 const source = ctx.createBufferSource(), fade = ctx.createGain();
 source.buffer = buffer;
 source.loop = true;
@@ -9797,8 +9806,9 @@ fade.gain.value = 0;
 source.connect(fade).connect(buses.music);
 const t = ctx.currentTime;
 fade.gain.setTargetAtTime(1,t,.15);
-source.start(t,offset);
-music = {source,fade,startAt:t-offset};
+const from = track === 'city' ? offset : 0;
+source.start(t,from);
+music = {track,source,fade,startAt:t-from};
 });
 }
 function refresh() {
@@ -9818,18 +9828,18 @@ if (cfg.reward) reward.forEach(load);
 }
 async function play(id, test = false) {
 const group = reward.includes(id) ? 'reward' : 'battle';
-if (!ctx || !audible() || !cfg[group] || (group === 'battle' && !battle.includes(id))) return;
+if (!ctx || !audible() || !cfg[group] || (group === 'battle' && !battle.includes(id) && !['mat_roar','mat_warn'].includes(id))) return;
 const stamp = generation, time = performance.now();
 const buffer = await load(id);
 const now = performance.now();
 if (!buffer || stamp !== generation || !audible() || !cfg[group] || ctx.state !== 'running') return;
-const important = id === 'level_up' || id === 'rare_card';
+const important = id === 'mat_warn' || id === 'mat_roar' || id === 'level_up' || id === 'rare_card';
 if (!test) {
 if (now-time > (important ? 1600 : 240)) return;
 const gap = important ? 1100 : id === 'coin' ? 850 : id === 'monster_defeat' ? 440 : 165;
 if (now-(last.get(id) ?? -Infinity) < gap) return;
 if (!important && (now < quietUntil || voices.size >= 4)) return;
-if (group === 'battle' && id !== 'monster_defeat' && now < nextHit) return;
+if (!important && group === 'battle' && id !== 'monster_defeat' && now < nextHit) return;
 if (important) quietUntil = now+620;
 if (group === 'battle') nextHit = now+110;
 last.set(id,now);
@@ -11021,6 +11031,7 @@ setTimeout(() => el.classList.remove('flash-gold'), 1000);
 // ==== ФАЙЛ js/systems/save-migrate.js ====
 const SAVE_VERSION = 4;
 const SAVE_PLAYER_DEFAULTS = {
+matriarchSlain: false,
 name: 'Воич', classId: null, raceId: null, level: 1, xp: 0, xpNext: 100,
 hp: 0, maxHp: 0, mp: 0, maxMp: 0,
 STR: 0, DEX: 0, CON: 0, INT: 0, WIT: 0, MEN: 0,
@@ -13901,6 +13912,7 @@ let pendingRaceId = 'human';
 let selectedStartSlot = null;
 function showStartScreen() {
 gameAudio.leave();
+if (state.battle.matka) matClear();
 const meals = document.getElementById('meal-dialog');
 if (meals?.open) meals.close();
 if (document.getElementById('equip-compare')?.open) closeEquipmentComparison();
@@ -14167,6 +14179,7 @@ if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(saved))
 }
 migrateSavePayload(saved);
 if (saved.cloudSeen && typeof SLOT_CLOUD_SEEN !== 'undefined') SLOT_CLOUD_SEEN[slotIndex] = true;
+state.player.matriarchSlain = false;
 Object.assign(state.player, saved.player);
 state.player.gold = Math.max(0, Math.round(Number(state.player.gold) || 0));
 if (typeof ensureChronicle === 'function') ensureChronicle();
@@ -14523,6 +14536,7 @@ state.player.expeditionKills = {};
 state.player.expeditionKillRemainders = {};
 state.player.huntPace = {};
 state.player.huntVariant = {};
+state.player.matriarchSlain = false;
 state.player.breakthroughResult = 0;
 state.player.soulHuntCap = 0;
 state.player.hideProfile = false;
@@ -14621,6 +14635,7 @@ try { sessionStorage.setItem(RESUME_SESSION_KEY, String(state.activeSlotIndex));
 }
 function takeSavedBattle(resume) {
 const b = state.battle;
+if (b.matka) { matClear(); resume = false; }
 const wasRepeat = !!b.repeatBattle;
 const keepWaiting = resume && b.waitingForResume && !!b.waitingTemplate;
 let target = null;
@@ -28505,6 +28520,11 @@ grid.innerHTML = '';
 grid.scrollLeft = 0;
 const loc = state.player.currentLocation;
 if (typeof renderSoulHuntBar === 'function') renderSoulHuntBar();
+const entrance = document.getElementById('mat-entry');
+if (entrance) {
+entrance.hidden = loc !== 'belly';
+entrance.textContent = state.player.matriarchSlain ? '✦ Глава I пройдена · Повторить бой' : 'Логово Матки · Финал главы I';
+}
 const list = getMonstersByLocation(loc);
 const layout = getHuntLayout();
 grid.className = 'monsters-grid ' + HUNT_LAYOUT_CLASS[layout] + (loc !== 'field' ? ' mine-grid' : '');
@@ -29832,6 +29852,7 @@ const playerHit = rollHit(playerAcc, monsterEva) && !monsterTrueDodge(m);
 const skill = tryUseActiveSkill();
 if (typeof subclassOnHeroAction === 'function') subclassOnHeroAction(skill ? 'skill' : 'weapon', skill);
 const data = skill ? getSkillData(skill.id) : null;
+if (state.battle.matka) matRemember(skill,data);
 beginT5Action(m, skill, data);
 beginHeroCardAction();
 if (skill) {
@@ -30261,7 +30282,7 @@ for (let bonusXP = tryBonusProficiencyXP(); bonusXP > 0; bonusXP--) { addElement
 }
 function aoeHeal(amount, opts) {
 const p = state.player;
-const want = Math.max(0, Math.floor(amount * (1 + (p.t5SetEffects?.healPct || 0) / 100)));
+const want = Math.max(0, Math.floor((state.battle.matka?.hunger ? amount / 2 : amount) * (1 + (p.t5SetEffects?.healPct || 0) / 100)));
 const heal = Math.min(want, p.maxHp - p.hp);
 const action = state.battle.t5Action;
 if (heal > 0 && action?.skill && !opts?.sourceAlly) action.support = true;
@@ -34376,6 +34397,11 @@ const GUARD_DAMAGE_CUT = 40;
 function doPlayerTurn(action) {
 const b = state.battle;
 const p = state.player;
+if (b.matka) {
+if (b.matka.phase === 4) return;
+b.matka.hero++;
+if (b.matka.warning !== null && action?.type === 'guard') b.matka.guarded = true;
+}
 b.manualWait = null;
 b.playerATB = b.atbCarry || 0;
 b.atbCarry = 0;
@@ -34403,7 +34429,7 @@ if (typeof subclassOnHeroTurn === 'function') subclassOnHeroTurn();
 if (getDebuff('player', 'guard')) removeDebuff('player', 'guard');
 const regen = getDebuff('player', 'potionRegen');
 if (regen) {
-const amount = Math.min(regen.perTurn || 10, p.maxHp - p.hp);
+const amount = Math.min(matHealing(regen.perTurn || 10), p.maxHp - p.hp);
 if (amount > 0) { p.hp += amount; spawnFloatDamage('fighter-player', amount, 'heal'); }
 if (typeof subclassOnHeroHeal === 'function') subclassOnHeroHeal(Math.max(0, amount), (regen.perTurn || 10) - Math.max(0, amount));
 logCombat(`🧪 ${regen.potionName || 'Зелье лечения'}: +${Math.max(0, amount)} HP (осталось ${(regen.turnsLeft || 1) - 1} ход.)`, 'log-entry potion');
@@ -34426,6 +34452,7 @@ spawnFloatDamage('fighter-player', 0, 'block', { text: 'ЗАЩИТА' });
 b.manualAction = action || null;
 try { playerAttack(); } finally { b.manualAction = null; }
 }
+if (b.matka?.hunger) b.matka.hunger--;
 if (b.active && getDebuff('player', 'poison') && p.hp > 0) applyPoisonTick();
 const weakness = getDebuff('player', 'lichWeakness');
 if (weakness) {
@@ -35082,6 +35109,7 @@ function monsterAttack(attacker) {
 if (!attacker) return;
 if (monsterTagsOnTurn(attacker)) return;
 if (typeof subclassOnMonsterAct === 'function') { subclassOnMonsterAct(attacker); if (attacker.hp <= 0 || !state.battle.active) return; }
+if (attacker.part) return matTurn(attacker);
 if (shapeshifterTransform(attacker)) return;
 monsterManaTurn(attacker);
 const skill = monsterKitPickSkill(attacker);
@@ -35583,6 +35611,7 @@ return firstLootEarned;
 }
 function onMonsterDeath(deadMonster) {
 const m = deadMonster || state.battle.monster;
+if (m?.part) return matDeath(m);
 const p = state.player;
 if (!m) return;
 if (m._deathProcessed) return;
@@ -35741,6 +35770,7 @@ const p = state.player;
 if (state.battle.breakthrough) { breakthroughOnHeroDown(); return; }
 if (typeof subclassTryLastStand === 'function' && subclassTryLastStand()) return;
 if (tryMilitiaCard()) return;
+if (state.battle.matka) { matEnd(false); return; }
 const lostXp = Math.floor(p.xp * 0.1);
 p.xp = Math.max(0, p.xp - lostXp);
 logCombat(`☠ ${p.name} погиб. Потеряно ${lostXp} опыта (10%).`, 'log-entry loss');
@@ -36019,6 +36049,298 @@ logCombat(`⏹ Ожидание отменено: ${reason}.`, 'log-entry');
 
 ;
 
+// ==== ФАЙЛ js/systems/matriarch.js ====
+const MAT_PARTS = {
+queen: ['Матка', 12000, 185, 140, 110, 0],
+blood: ['Левое сердце', 1700, 0, 75, 65, 3],
+shell: ['Правое сердце', 1900, 0, 95, 75, 4],
+nest: ['Выводковая железа', 1400, 0, 60, 55, 5],
+larva: ['Личинка', 720, 105, 50, 45, 7],
+elite: ['Гвардеец Матки', 1550, 155, 110, 85, 7],
+parasite: ['Древний Паразит', 4400, 205, 135, 80, 6],
+};
+function matTemplate(part) {
+const [name,hp,atk,pDef,mDef,pic] = MAT_PARTS[part];
+return { ...BELLY_COMMON_STATS, id:'mat_'+part, name,hp,atk,pDef,mDef,level:40,
+attackType:part === 'parasite' ? 'hybrid' : 'physical', tags:['flesh','cave'],
+art:'img/matriarch/'+pic+'.webp', goldChance:0 };
+}
+function matSpawn(part) {
+const b = state.battle, t = matTemplate(part);
+const m = buildMonsterInstance(t,'normal');
+Object.assign(m,{part,templateId:t.id,atb:0,index:b.monsters.length,summoned:true});
+if (part === 'elite') m.art = BELLY_MONSTERS.find(t=>t.id==='deathKnight').art;
+b.monsters.push(m);
+return m;
+}
+function matFind(part) {
+return state.battle.monsters.find(m=>m.part===part && m.hp>0);
+}
+function matMessage(text) {
+logCombat('◆ '+text,'log-entry separator');
+}
+function matDialog(title,text,label,action,pic=0) {
+const d = document.getElementById('mat-dialog');
+d.querySelector('img').src = 'img/matriarch/'+pic+'.webp';
+d.querySelector('h2').textContent = title;
+d.querySelector('p').textContent = text;
+const btn = d.querySelector('button');
+btn.textContent = label;
+btn.onclick = () => { d.close(); if (action) action(); };
+d.querySelectorAll('button')[1].hidden = !action;
+if (!d.open) d.showModal();
+}
+function matOffer() {
+matDialog('Прародительница Бездны',
+'Под Ильградом роют последний ход. Останови Матку, пока он не вышел под дома.\n\nЛевое сердце лечит её, правое укрепляет панцирь. Железа рождает личинок. В ручном бою нажми на орган, чтобы выбрать цель. При угрозе «Схлопывания» выбери «Защиту».\n\nРекомендуется Т5. При поражении опыт сохраняется, потраченные зелья не возвращаются.',
+'Войти в логово',matStart);
+}
+function matStart() {
+const b=state.battle, p=state.player;
+if (p.currentLocation!=='belly' || !p.classId || p.expedition || state.travel.active || b.active || p.hp<=0 || b.breakthrough) return;
+b.waitingForResume=false;
+b.waitingTemplate=null;
+b.repeatBattle=false;
+b.matka={phase:1,turn:0,hero:0,skills:{},hunger:0,warning:null,rupture:0};
+startBattle(matTemplate('queen'),'normal');
+b.lastTarget=null;
+b.packTemplate=null;
+b.monsters[0].part='queen';
+b.monsters[0].summoned=true;
+for (const part of ['blood','shell','nest']) matSpawn(part);
+document.getElementById('battle-window').classList.add('mat-battle');
+window.gameSfx?.('mat_roar');
+matMessage('Матка просыпается. Сначала выбери, какой орган уничтожить.');
+matUpdate();
+updateBattleUI();
+gameAudio.sync();
+}
+function matClear() {
+state.battle.matka=null;
+document.getElementById('mat-silence')?.remove();
+document.getElementById('battle-window').classList.remove('mat-battle');
+document.getElementById('mat-status').textContent='';
+}
+function matEnd(won) {
+const p=state.player, first=won && !p.matriarchSlain;
+if (first) {
+p.matriarchSlain=true;
+p.gold+=25000;
+logLoot('Первая победа над Маткой · 25 000 оболов','log-loot');
+}
+if (!won) {
+p.hp=p.maxHp;
+p.mp=p.maxMp;
+matMessage('Ты выбрался из логова. Опыт сохранён.');
+}
+if (BSESS.peek) leaveBattlePeek(true);
+closeBattle();
+updateTopStatus();
+updateCharacterPanel();
+if (won) {
+window.gameSfx?.('rare_card');
+matDialog('Глава I завершена',
+'Золотой глаз гаснет. Впервые за много дней земля под Ильградом неподвижна. Последний прокладчик застыл в двух шагах от фундамента первого дома.'+
+(first?'\n\nТы получил 25 000 оболов и звание «Гроза Бездны».':'')+
+'\n\nИстория первой главы окончена. Мир остаётся открыт для охоты и путешествий.',
+'Продолжить игру',null,8);
+} else matDialog('Отступление','Матка осталась в глубине. Здоровье и мана восстановлены. Можно сразу вернуться в бой.','Попробовать снова',matStart,2);
+}
+function matRemember(skill,data) {
+const fight=state.battle.matka;
+if (!fight || fight.phase>3 || !skill) return;
+const type=skill.isHeal ? 'heal' : skill.id==='doubleStrike' ? 'double' :
+skill.element || isMage() ? 'magic' : 'physical';
+const record=fight.skills[skill.id] ||= {id:skill.id,name:skill.name,type,area:!!skill.aoe,count:0,
+power:Math.max(1.15,Math.min(1.75,Number(data?.multiplier || data?.mult)||1.3))};
+record.count++;
+}
+function matUpdate() {
+const b=state.battle, f=b.matka;
+if (!f || !b.active) return;
+const q=matFind('queen');
+if (q) {
+if (f.phase<3 && q.hp<=q.maxHp*(f.phase === 1 ? 0.7 : 0.35)) {
+f.phase++;
+f.turn=0;
+q.art='img/matriarch/'+(f.phase-1)+'.webp';
+const card=BX.cards.get(q);
+if (card) card.pic.style.backgroundImage='url('+q.art+')';
+matMessage(f.phase===2?'Голод. Матка расколола панцирь и ищет пищу.':'Агония. Защита героя слабеет с каждым ударом.');
+window.gameSfx?.('mat_roar');
+if (f.phase===2 && !matFind('larva')) matSpawn('larva');
+if (f.phase===3) matSpawn('elite');
+}
+const armor=matFind('shell')?90:0;
+q.pDef=140+armor;
+q.mDef=95+Math.round(armor*.65);
+}
+const status=document.getElementById('mat-status');
+const label=['','I · Пробуждение','II · Голод','III · Агония','Матка повержена','IV · Древний Паразит'][f.phase];
+const organs=['blood','shell','nest'].filter(matFind).map(part=>({blood:'Лечение',shell:'Броня',nest:'Личинки'})[part]);
+const info=f.phase===1?(organs.join(' · ') || 'Органы уничтожены'):
+f.phase===2?'Убей личинок до пожирания':
+f.phase===3?'Пробитие брони '+f.rupture+'% · урон +'+f.turn*8+'%':
+f.phase===4?'Тишина…':'Эхо · '+f.echo.name;
+const warning=f.warning!==null;
+status.classList.toggle('danger',warning);
+setText(status,label+' — '+(warning?'Схлопывание! Выбери «Защиту»':info)+(f.hunger?' · лечение −50%':''));
+}
+function matDeath(m) {
+const b=state.battle, f=b.matka;
+if (!f || !m?.part || m._deathProcessed || !b.monsters.includes(m)) return;
+if (m.part==='queen' && f.phase<3) {
+m.hp=Math.floor(m.maxHp*(f.phase === 1 ? 0.7 : 0.35));
+matUpdate();
+return;
+}
+m.hp=0;
+m._deathProcessed=true;
+clearMonsterDebuffs(m.index);
+if (m.part==='parasite') { matEnd(state.player.hp>0); return; }
+if (m.part==='queen') {
+for (const other of b.monsters) { other.hp=0; other._deathProcessed=true; }
+f.phase=4;
+f.warning=null;
+f.hunger=0;
+f.pause=4;
+const veil=document.createElement('div');
+veil.id='mat-silence';
+veil.innerHTML='<strong>Матка повержена</strong><span>Стены Чрева замерли.</span>';
+bxStage().appendChild(veil);
+b.manualWait=null;
+b.manualTarget=null;
+b.focusIdx=null;
+b.debuffs.monsters={};
+matMessage('Матка повержена. Стены Чрева перестали сокращаться…');
+window.gameSfx?.('monster_defeat');
+matUpdate();
+return;
+}
+matMessage('Уничтожено · '+m.name);
+matUpdate();
+updateBattleUI();
+}
+function matReveal() {
+const b=state.battle, f=b.matka;
+document.getElementById('mat-silence')?.remove();
+f.phase=5;
+f.turn=0;
+f.echo=Object.values(f.skills).sort((a,b)=>b.count-a.count)[0] ||
+{name:'Обычный удар',type:isMage()?'magic':'physical',power:1.35};
+b.monsters=[];
+b.monstersATB=0;
+b.debuffs.monsters={};
+b.playerATB=Math.max(b.playerATB,.75);
+const parasite=matSpawn('parasite');
+const p=state.player;
+p.mp=Math.min(p.maxMp,p.mp+Math.ceil(p.maxMp*.3));
+matMessage('Из разорванного сердца вырвалась искра. Восстановлено до 30% маны.');
+parasite.atbMult=1.2;
+matMessage('Из расколотой короны выползает Древний Паразит. Он запомнил твой приём «'+f.echo.name+'».');
+window.gameSfx?.('mat_roar');
+document.getElementById('battle-title-text').textContent=state.player.name+' vs '+parasite.name;
+switchMonsterUI(parasite);
+matUpdate();
+updateBattleUI();
+}
+function matHealing(amount) {
+return state.battle.matka?.hunger ? Math.ceil(amount/2) : amount;
+}
+function matHeal(m,n) {
+const amount=Math.max(0,Math.min(n,m.maxHp-m.hp));
+if (amount) {
+m.hp+=amount;
+spawnFloatDamage('fighter-monster',amount,'heal',{mon:m});
+matMessage(m.name+' восстанавливает '+amount+' HP.');
+}
+}
+function matStrike(m,mult,type,area=false) {
+if (!state.battle.matka || m.hp<=0) return;
+const skill={name:'Натиск',mult,attackType:type,area,noWeapon:true};
+if (area) for (const ally of alliesList()) allyTakeHit(ally,m,skill);
+monsterStrike(m,skill);
+}
+function matTurn(m) {
+const b=state.battle, f=b.matka;
+if (!f || f.phase===4) return;
+if (m.part==='blood') {
+const queen=matFind('queen');
+if (queen) matHeal(queen,180);
+return;
+}
+if (m.part==='shell') return;
+if (m.part==='nest') {
+if ((m.beats=(m.beats||0)+1)%3===0 && b.monsters.filter(x=>x.part==='larva' && x.hp>0).length<2) matSpawn('larva');
+return;
+}
+if (m.part==='parasite') {
+const e=f.echo;
+if (++f.turn%2) return matStrike(m,1,'hybrid');
+matMessage('Эхо · '+e.name);
+if (e.type==='heal') return matHeal(m,420);
+if (e.type==='double') {
+matStrike(m,.9,'physical');
+return matStrike(m,.9,'physical');
+}
+const before=state.player.hp;
+matStrike(m,e.power,e.type,e.area);
+if (b.matka===f && state.player.hp<before) {
+if (e.id==='fireball') addDebuff('player','bleed',{damage:30,turnsLeft:2});
+if (e.id==='iceArrow' || e.id==='discharge') b.playerATB=Math.max(0,b.playerATB-.25);
+}
+return;
+}
+if (m.part!=='queen') return matStrike(m,1,'physical');
+if (f.warning!==null) {
+if (f.hero===f.warning) { m.atb=.96; return; }
+f.warning=null;
+matMessage('Схлопывание!');
+matStrike(m,f.guarded?1:2.55,'physical',true);
+f.guarded=false;
+matUpdate();
+return;
+}
+f.turn++;
+if (f.phase===1 && !f.regrown && f.turn%6===0) {
+const part=['blood','shell','nest'].find(k=>!matFind(k));
+if (part) {
+f.regrown=true;
+const organ=matSpawn(part);
+organ.hp=Math.ceil(organ.maxHp/2);
+matMessage('Матка отрастила орган «'+organ.name+'». Второй раз ей это не удастся.');
+matUpdate();
+return;
+}
+}
+if (f.phase===3) {
+f.rupture=Math.min(60,f.turn*6);
+m.armorIgnore=f.rupture/100;
+m.atk=Math.floor(185*(1+.08*f.turn));
+if (f.turn%5===0 && !matFind('elite')) matSpawn('elite');
+}
+if (f.phase>=2 && f.turn%3===0) {
+f.warning=f.hero;
+f.guarded=false;
+matMessage('Стены сходятся! На следующем ходу встань в защиту.');
+window.gameSfx?.('mat_warn');
+matUpdate();
+return;
+}
+if (f.phase===2 && f.turn%2===0) {
+const larva=matFind('larva');
+if (larva) { matDeath(larva); matHeal(m,600); }
+f.hunger=2;
+addDebuff('player','bleed',{damage:34,turnsLeft:3});
+matMessage('Укус · кровотечение и ослабление лечения на два хода.');
+}
+matStrike(m,1,'physical',f.phase===3);
+if (f.phase===2 && f===b.matka && m.hp>0) matStrike(m,.65,'magic');
+matUpdate();
+}
+
+;
+
 // ==== ФАЙЛ js/systems/battle-core.js ====
 function isOnHuntTab() {
 const activeTab = document.querySelector('.tab.active');
@@ -36041,11 +36363,11 @@ state.battle.repeatBattle = state.player.repeatPref !== false;
 startBattle(template, variantId);
 }
 function startBattle(template, variantId) {
-const count = state.battle.breakthrough ? 1 : rollPackSize(template);
+const count = state.battle.breakthrough || state.battle.matka ? 1 : rollPackSize(template);
 const monsters = createMonsterGroup(template, variantId, count);
-if (typeof soulsOnBattleStart === 'function' && !state.battle.breakthrough) soulsOnBattleStart(monsters);
+if (typeof soulsOnBattleStart === 'function' && !state.battle.breakthrough && !state.battle.matka) soulsOnBattleStart(monsters);
 const firstMonster = monsters[0];
-rememberMonsterEncounter(firstMonster.id);
+if (!state.battle.matka) rememberMonsterEncounter(firstMonster.id);
 state.battle.active = true;
 state.battle.monsters = monsters;
 state.battle.monstersATB = 0;
@@ -36143,6 +36465,7 @@ syncAutoStopUI();
 renderBattleSwitches();
 }
 function closeBattle() {
+if (state.battle.matka) matClear();
 const p = state.player;
 if (state.battle.breakthrough && state.battle.breakthrough.real) { showToast('⚔', 'Обоз не остановить'); return; }
 if (state.battle.breakthrough) breakthroughAbort();
@@ -36184,6 +36507,7 @@ renderBattleSwitches();
 updateBattleUI();
 }
 function toggleRepeat() {
+if (state.battle.matka) return;
 state.battle.repeatBattle = !state.battle.repeatBattle;
 state.player.repeatPref = state.battle.repeatBattle;
 renderBattleSwitches();
@@ -36216,6 +36540,20 @@ const now = performance.now();
 const dt = Math.min(0.1, (now - state.lastTick) / 1000);
 state.lastTick = now;
 flushPendingSlotSave(false);
+if (state.battle.matka) {
+const f = state.battle.matka;
+if (f.phase === 4) {
+f.pause -= dt;
+if (f.pause < 2 && !f.moved) {
+f.moved = true;
+const line = document.querySelector('#mat-silence span');
+if (line) line.textContent = 'Под короной что-то шевельнулось…';
+}
+if (f.pause <= 0) matReveal();
+return;
+}
+matUpdate();
+}
 if (state.player.expedition) return;
 let huntEffectsChanged = false;
 const foodChanged = advanceMealTimers(dt, true);
@@ -36230,7 +36568,7 @@ const inBattle = state.battle.active;
 p.foodTickAccum = (p.foodTickAccum || 0) + dt;
 while (p.foodTickAccum >= 1) {
 p.foodTickAccum -= 1;
-const rate = foodHp;
+const rate = matHealing(foodHp);
 if (p.hp < p.maxHp) {
 const heal = Math.min(rate, p.maxHp - p.hp);
 p.hp += heal;
@@ -36321,7 +36659,7 @@ REGEN_SHOW.mp += state.player.mp - before;
 }
 const scRg = typeof subclassRegen === 'function' ? subclassRegen() : { mult: 1, add: 0 };
 tickEntCards(dt);
-const regenIn = (state.player.hpRegenIn || 0) * scRg.mult + scRg.add;
+const regenIn = ((state.player.hpRegenIn || 0) * scRg.mult + scRg.add) * (state.battle.matka?.hunger ? 0.5 : 1);
 if (regenIn > 0) {
 state.battle.hpRegenAccum = (state.battle.hpRegenAccum || 0) + dt * regenIn;
 while (state.battle.hpRegenAccum >= 1) {
@@ -36377,7 +36715,7 @@ manualTick(dt);
 state.battle.playerATB += playerSpeed * dt;
 state.battle.monstersATB += packSpeed * dt;
 for (const m of state.battle.monsters) {
-if (m.hp > 0) m.atb = (m.atb || 0) + monsterSpeed * dt * (m.atbMult || 1) * (typeof subclassMonsterAtbMult === 'function' ? subclassMonsterAtbMult(m) : 1);
+if (m.hp > 0 && m.part !== 'shell') m.atb = (m.atb || 0) + monsterSpeed * dt * (m.atbMult || 1) * (typeof subclassMonsterAtbMult === 'function' ? subclassMonsterAtbMult(m) : 1);
 }
 setText(document.getElementById('battle-status'), 'ATB заряжается...');
 if (state.battle.playerATB >= 1) {
@@ -36563,7 +36901,7 @@ if (potion.qty <= 0) {
 const idx = p.inventory.indexOf(potion);
 if (idx >= 0) p.inventory.splice(idx, 1);
 }
-const amount = restoresMana ? Math.floor(max * def.mpPercent / 100) : def.heal;
+const amount = restoresMana ? Math.floor(max * def.mpPercent / 100) : matHealing(def.heal);
 const restored = Math.min(amount, Math.max(0, max - current));
 if (restoresMana) {
 p.mp = current + restored;
@@ -38514,6 +38852,7 @@ return ok;
 const origMonDeath = onMonsterDeath;
 onMonsterDeath = function (deadMonster) {
 const m = deadMonster || (typeof getCurrentMonster === 'function' ? getCurrentMonster() : null);
+if (m?.part) return origMonDeath.call(this,m);
 if (!m || m._deathProcessed) return origMonDeath.apply(this, arguments);
 const c = BX.cards.get(m);
 if (c && !c.dead) { c.pendingDeath = true; c.pendingSince = performance.now(); }
@@ -42149,6 +42488,7 @@ d.open = phone ? d.dataset.phone !== 'closed' : true;
 }
 window.addEventListener('resize', syncCharGroups);
 function updateCharacterPanel() {
+document.getElementById('mat-title-earned').hidden = !state.player.matriarchSlain;
 renderInventoryHero();
 const p = state.player;
 const has = !!p.classId;

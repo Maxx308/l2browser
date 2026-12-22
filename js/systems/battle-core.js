@@ -60,11 +60,11 @@ function selectMonster(template, variantId, fromMine = false) {
 // --------------------------------------------------------
 function startBattle(template, variantId) {
   // ---- Создаём стаю ----
-  const count = state.battle.breakthrough ? 1 : rollPackSize(template);   // v0.36: волну прорыва собирает ilgrad-breakthrough.js
+  const count = state.battle.breakthrough || state.battle.matka ? 1 : rollPackSize(template);   // v0.36: волну прорыва собирает ilgrad-breakthrough.js
   const monsters = createMonsterGroup(template, variantId, count);
-  if (typeof soulsOnBattleStart === 'function' && !state.battle.breakthrough) soulsOnBattleStart(monsters);   // v0.33: душа самоцвета
+  if (typeof soulsOnBattleStart === 'function' && !state.battle.breakthrough && !state.battle.matka) soulsOnBattleStart(monsters);   // v0.33: душа самоцвета
   const firstMonster = monsters[0];
-  rememberMonsterEncounter(firstMonster.id);
+  if (!state.battle.matka) rememberMonsterEncounter(firstMonster.id);
 
   state.battle.active = true;
   state.battle.monsters = monsters;      // ← массив
@@ -192,6 +192,7 @@ function startBattle(template, variantId) {
 // --------------------------------------------------------
 
 function closeBattle() {
+  if (state.battle.matka) matClear();
   const p = state.player;
   if (state.battle.breakthrough && state.battle.breakthrough.real) { showToast('⚔', 'Обоз не остановить'); return; }
   if (state.battle.breakthrough) breakthroughAbort();   // v0.36
@@ -254,6 +255,7 @@ function toggleAuto() {
 }
 
 function toggleRepeat() {
+  if (state.battle.matka) return;
   state.battle.repeatBattle = !state.battle.repeatBattle;
   state.player.repeatPref = state.battle.repeatBattle;   // v0.36.4: следующий бой начнётся так же
   renderBattleSwitches();

@@ -21,7 +21,7 @@ const gameAudio = (() => {
   }
   function load(id) {
     if (!buffers.has(id)) {
-      const url = id === 'city' ? 'audio/city.mp3' : 'audio/sfx/' + id + '.mp3';
+      const url = (id === 'city' || id === 'matriarch') ? 'audio/'+id+'.mp3' : 'audio/sfx/' + id + '.mp3';
       buffers.set(id, fetch(url).then(r => {
         if (!r.ok) throw Error(r.status);
         return r.arrayBuffer();
@@ -52,22 +52,22 @@ const gameAudio = (() => {
   }
   function sync() {
     if (!ctx) return;
-    const town = !!(audible() && cfg.music && ctx.state === 'running' &&
-      !state.travel.active && !state.battle.active && !state.player.expedition && isTownLoc());
-    if (town === wanted) return;
-    wanted = town;
-    if (!town) {
-      if (music) {
+    const ready = audible() && cfg.music && ctx.state === 'running' && !state.travel.active && !state.player.expedition;
+    const track = ready && (state.battle.matka && state.battle.active ?
+      (state.battle.matka.phase !== 4 && 'matriarch') : (!state.battle.active && isTownLoc() && 'city'));
+    if (track === wanted) return;
+    wanted = track;
+    if (music) {
         const t = ctx.currentTime;
-        offset = (t - music.startAt) % music.source.buffer.duration;
+        if (music.track === 'city') offset = (t - music.startAt) % music.source.buffer.duration;
         music.fade.gain.setTargetAtTime(0,t,.045);
         music.source.stop(t+.25);
         music = null;
-      }
-      return;
     }
-    load('city').then(buffer => {
-      if (!wanted || music || !buffer) return;
+    if (state.battle.matka && cfg.battle && ready) ['mat_warn','mat_roar'].forEach(load);
+    if (!track) return;
+    load(track).then(buffer => {
+      if (wanted !== track || music || !buffer) return;
       const source = ctx.createBufferSource(), fade = ctx.createGain();
       source.buffer = buffer;
       source.loop = true;
@@ -75,8 +75,9 @@ const gameAudio = (() => {
       source.connect(fade).connect(buses.music);
       const t = ctx.currentTime;
       fade.gain.setTargetAtTime(1,t,.15);
-      source.start(t,offset);
-      music = {source,fade,startAt:t-offset};
+      const from = track === 'city' ? offset : 0;
+      source.start(t,from);
+      music = {track,source,fade,startAt:t-from};
     });
   }
   function refresh() {
@@ -96,18 +97,18 @@ const gameAudio = (() => {
   }
   async function play(id, test = false) {
     const group = reward.includes(id) ? 'reward' : 'battle';
-    if (!ctx || !audible() || !cfg[group] || (group === 'battle' && !battle.includes(id))) return;
+    if (!ctx || !audible() || !cfg[group] || (group === 'battle' && !battle.includes(id) && !['mat_roar','mat_warn'].includes(id))) return;
     const stamp = generation, time = performance.now();
     const buffer = await load(id);
     const now = performance.now();
     if (!buffer || stamp !== generation || !audible() || !cfg[group] || ctx.state !== 'running') return;
-    const important = id === 'level_up' || id === 'rare_card';
+    const important = id === 'mat_warn' || id === 'mat_roar' || id === 'level_up' || id === 'rare_card';
     if (!test) {
       if (now-time > (important ? 1600 : 240)) return;
       const gap = important ? 1100 : id === 'coin' ? 850 : id === 'monster_defeat' ? 440 : 165;
       if (now-(last.get(id) ?? -Infinity) < gap) return;
       if (!important && (now < quietUntil || voices.size >= 4)) return;
-      if (group === 'battle' && id !== 'monster_defeat' && now < nextHit) return;
+      if (!important && group === 'battle' && id !== 'monster_defeat' && now < nextHit) return;
       if (important) quietUntil = now+620;
       if (group === 'battle') nextHit = now+110;
       last.set(id,now);

@@ -264,6 +264,7 @@ function awardMonsterDeath(m) {
 // --------------------------------------------------------
 function onMonsterDeath(deadMonster) {
   const m = deadMonster || state.battle.monster;
+  if (m?.part) return matDeath(m);
   const p = state.player;
   if (!m) return;
 
@@ -480,6 +481,7 @@ function onPlayerDeath() {
   if (state.battle.breakthrough) { breakthroughOnHeroDown(); return; }   // v0.36: в прорыве нельзя проиграть
   if (typeof subclassTryLastStand === 'function' && subclassTryLastStand()) return;   // v0.38: Последний рубеж
   if (tryMilitiaCard()) return;
+  if (state.battle.matka) { matEnd(false); return; }
   const lostXp = Math.floor(p.xp * 0.1);
   p.xp = Math.max(0, p.xp - lostXp);
   logCombat(`☠ ${p.name} погиб. Потеряно ${lostXp} опыта (10%).`, 'log-entry loss');

@@ -1,0 +1,290 @@
+// Финал первой главы. Участники не входят в справочник охоты и не дают обычной добычи.
+const MAT_PARTS = {
+  queen: ['Матка', 12000, 185, 140, 110, 0],
+  blood: ['Левое сердце', 1700, 0, 75, 65, 3],
+  shell: ['Правое сердце', 1900, 0, 95, 75, 4],
+  nest: ['Выводковая железа', 1400, 0, 60, 55, 5],
+  larva: ['Личинка', 720, 105, 50, 45, 7],
+  elite: ['Гвардеец Матки', 1550, 155, 110, 85, 7],
+  parasite: ['Древний Паразит', 4400, 205, 135, 80, 6],
+};
+function matTemplate(part) {
+  const [name,hp,atk,pDef,mDef,pic] = MAT_PARTS[part];
+  return { ...BELLY_COMMON_STATS, id:'mat_'+part, name,hp,atk,pDef,mDef,level:40,
+    attackType:part === 'parasite' ? 'hybrid' : 'physical', tags:['flesh','cave'],
+    art:'img/matriarch/'+pic+'.webp', goldChance:0 };
+}
+function matSpawn(part) {
+  const b = state.battle, t = matTemplate(part);
+  const m = buildMonsterInstance(t,'normal');
+  Object.assign(m,{part,templateId:t.id,atb:0,index:b.monsters.length,summoned:true});
+  if (part === 'elite') m.art = BELLY_MONSTERS.find(t=>t.id==='deathKnight').art;
+  b.monsters.push(m);
+  return m;
+}
+function matFind(part) {
+  return state.battle.monsters.find(m=>m.part===part && m.hp>0);
+}
+function matMessage(text) {
+  logCombat('◆ '+text,'log-entry separator');
+}
+function matDialog(title,text,label,action,pic=0) {
+  const d = document.getElementById('mat-dialog');
+  d.querySelector('img').src = 'img/matriarch/'+pic+'.webp';
+  d.querySelector('h2').textContent = title;
+  d.querySelector('p').textContent = text;
+  const btn = d.querySelector('button');
+  btn.textContent = label;
+  btn.onclick = () => { d.close(); if (action) action(); };
+  d.querySelectorAll('button')[1].hidden = !action;
+  if (!d.open) d.showModal();
+}
+function matOffer() {
+  matDialog('Прародительница Бездны',
+    'Под Ильградом роют последний ход. Останови Матку, пока он не вышел под дома.\n\nЛевое сердце лечит её, правое укрепляет панцирь. Железа рождает личинок. В ручном бою нажми на орган, чтобы выбрать цель. При угрозе «Схлопывания» выбери «Защиту».\n\nРекомендуется Т5. При поражении опыт сохраняется, потраченные зелья не возвращаются.',
+    'Войти в логово',matStart);
+}
+function matStart() {
+  const b=state.battle, p=state.player;
+  if (p.currentLocation!=='belly' || !p.classId || p.expedition || state.travel.active || b.active || p.hp<=0 || b.breakthrough) return;
+  b.waitingForResume=false;
+  b.waitingTemplate=null;
+  b.repeatBattle=false;
+  b.matka={phase:1,turn:0,hero:0,skills:{},hunger:0,warning:null,rupture:0};
+  startBattle(matTemplate('queen'),'normal');
+  b.lastTarget=null;
+  b.packTemplate=null;
+  b.monsters[0].part='queen';
+  b.monsters[0].summoned=true;
+  for (const part of ['blood','shell','nest']) matSpawn(part);
+  document.getElementById('battle-window').classList.add('mat-battle');
+  window.gameSfx?.('mat_roar');
+  matMessage('Матка просыпается. Сначала выбери, какой орган уничтожить.');
+  matUpdate();
+  updateBattleUI();
+  gameAudio.sync();
+}
+function matClear() {
+  state.battle.matka=null;
+  document.getElementById('mat-silence')?.remove();
+  document.getElementById('battle-window').classList.remove('mat-battle');
+  document.getElementById('mat-status').textContent='';
+}
+function matEnd(won) {
+  const p=state.player, first=won && !p.matriarchSlain;
+  if (first) {
+    p.matriarchSlain=true;
+    p.gold+=25000;
+    logLoot('Первая победа над Маткой · 25 000 оболов','log-loot');
+  }
+  if (!won) {
+    p.hp=p.maxHp;
+    p.mp=p.maxMp;
+    matMessage('Ты выбрался из логова. Опыт сохранён.');
+  }
+  if (BSESS.peek) leaveBattlePeek(true);
+  closeBattle();
+  updateTopStatus();
+  updateCharacterPanel();
+  if (won) {
+    window.gameSfx?.('rare_card');
+    matDialog('Глава I завершена',
+      'Золотой глаз гаснет. Впервые за много дней земля под Ильградом неподвижна. Последний прокладчик застыл в двух шагах от фундамента первого дома.'+
+      (first?'\n\nТы получил 25 000 оболов и звание «Гроза Бездны».':'')+
+      '\n\nИстория первой главы окончена. Мир остаётся открыт для охоты и путешествий.',
+      'Продолжить игру',null,8);
+  } else matDialog('Отступление','Матка осталась в глубине. Здоровье и мана восстановлены. Можно сразу вернуться в бой.','Попробовать снова',matStart,2);
+}
+function matRemember(skill,data) {
+  const fight=state.battle.matka;
+  if (!fight || fight.phase>3 || !skill) return;
+  const type=skill.isHeal ? 'heal' : skill.id==='doubleStrike' ? 'double' :
+    skill.element || isMage() ? 'magic' : 'physical';
+  const record=fight.skills[skill.id] ||= {id:skill.id,name:skill.name,type,area:!!skill.aoe,count:0,
+    power:Math.max(1.15,Math.min(1.75,Number(data?.multiplier || data?.mult)||1.3))};
+  record.count++;
+}
+function matUpdate() {
+  const b=state.battle, f=b.matka;
+  if (!f || !b.active) return;
+  const q=matFind('queen');
+  if (q) {
+    if (f.phase<3 && q.hp<=q.maxHp*(f.phase === 1 ? 0.7 : 0.35)) {
+      f.phase++;
+      f.turn=0;
+      q.art='img/matriarch/'+(f.phase-1)+'.webp';
+      const card=BX.cards.get(q);
+      if (card) card.pic.style.backgroundImage='url('+q.art+')';
+      matMessage(f.phase===2?'Голод. Матка расколола панцирь и ищет пищу.':'Агония. Защита героя слабеет с каждым ударом.');
+      window.gameSfx?.('mat_roar');
+      if (f.phase===2 && !matFind('larva')) matSpawn('larva');
+      if (f.phase===3) matSpawn('elite');
+    }
+    const armor=matFind('shell')?90:0;
+    q.pDef=140+armor;
+    q.mDef=95+Math.round(armor*.65);
+  }
+  const status=document.getElementById('mat-status');
+  const label=['','I · Пробуждение','II · Голод','III · Агония','Матка повержена','IV · Древний Паразит'][f.phase];
+  const organs=['blood','shell','nest'].filter(matFind).map(part=>({blood:'Лечение',shell:'Броня',nest:'Личинки'})[part]);
+  const info=f.phase===1?(organs.join(' · ') || 'Органы уничтожены'):
+    f.phase===2?'Убей личинок до пожирания':
+    f.phase===3?'Пробитие брони '+f.rupture+'% · урон +'+f.turn*8+'%':
+    f.phase===4?'Тишина…':'Эхо · '+f.echo.name;
+  const warning=f.warning!==null;
+  status.classList.toggle('danger',warning);
+  setText(status,label+' — '+(warning?'Схлопывание! Выбери «Защиту»':info)+(f.hunger?' · лечение −50%':''));
+}
+function matDeath(m) {
+  const b=state.battle, f=b.matka;
+  if (!f || !m?.part || m._deathProcessed || !b.monsters.includes(m)) return;
+  if (m.part==='queen' && f.phase<3) {
+    // Крупный крит не может перескочить сразу несколько стадий.
+    m.hp=Math.floor(m.maxHp*(f.phase === 1 ? 0.7 : 0.35));
+    matUpdate();
+    return;
+  }
+  m.hp=0;
+  m._deathProcessed=true;
+  clearMonsterDebuffs(m.index);
+  if (m.part==='parasite') { matEnd(state.player.hp>0); return; }
+  if (m.part==='queen') {
+    for (const other of b.monsters) { other.hp=0; other._deathProcessed=true; }
+    f.phase=4;
+    f.warning=null;
+    f.hunger=0;
+    f.pause=4;
+    const veil=document.createElement('div');
+    veil.id='mat-silence';
+    veil.innerHTML='<strong>Матка повержена</strong><span>Стены Чрева замерли.</span>';
+    bxStage().appendChild(veil);
+    b.manualWait=null;
+    b.manualTarget=null;
+    b.focusIdx=null;
+    b.debuffs.monsters={};
+    matMessage('Матка повержена. Стены Чрева перестали сокращаться…');
+    window.gameSfx?.('monster_defeat');
+    matUpdate();
+    return;
+  }
+  matMessage('Уничтожено · '+m.name);
+  matUpdate();
+  updateBattleUI();
+}
+function matReveal() {
+  const b=state.battle, f=b.matka;
+  document.getElementById('mat-silence')?.remove();
+  f.phase=5;
+  f.turn=0;
+  f.echo=Object.values(f.skills).sort((a,b)=>b.count-a.count)[0] ||
+    {name:'Обычный удар',type:isMage()?'magic':'physical',power:1.35};
+  b.monsters=[];
+  b.monstersATB=0;
+  b.debuffs.monsters={};
+  b.playerATB=Math.max(b.playerATB,.75);
+  const parasite=matSpawn('parasite');
+  const p=state.player;
+  p.mp=Math.min(p.maxMp,p.mp+Math.ceil(p.maxMp*.3));
+  matMessage('Из разорванного сердца вырвалась искра. Восстановлено до 30% маны.');
+  parasite.atbMult=1.2;
+  matMessage('Из расколотой короны выползает Древний Паразит. Он запомнил твой приём «'+f.echo.name+'».');
+  window.gameSfx?.('mat_roar');
+  document.getElementById('battle-title-text').textContent=state.player.name+' vs '+parasite.name;
+  switchMonsterUI(parasite);
+  matUpdate();
+  updateBattleUI();
+}
+function matHealing(amount) {
+  return state.battle.matka?.hunger ? Math.ceil(amount/2) : amount;
+}
+function matHeal(m,n) {
+  const amount=Math.max(0,Math.min(n,m.maxHp-m.hp));
+  if (amount) {
+    m.hp+=amount;
+    spawnFloatDamage('fighter-monster',amount,'heal',{mon:m});
+    matMessage(m.name+' восстанавливает '+amount+' HP.');
+  }
+}
+function matStrike(m,mult,type,area=false) {
+  if (!state.battle.matka || m.hp<=0) return;
+  const skill={name:'Натиск',mult,attackType:type,area,noWeapon:true};
+  if (area) for (const ally of alliesList()) allyTakeHit(ally,m,skill);
+  monsterStrike(m,skill);
+}
+function matTurn(m) {
+  const b=state.battle, f=b.matka;
+  if (!f || f.phase===4) return;
+  if (m.part==='blood') {
+    const queen=matFind('queen');
+    if (queen) matHeal(queen,180);
+    return;
+  }
+  if (m.part==='shell') return;
+  if (m.part==='nest') {
+    if ((m.beats=(m.beats||0)+1)%3===0 && b.monsters.filter(x=>x.part==='larva' && x.hp>0).length<2) matSpawn('larva');
+    return;
+  }
+  if (m.part==='parasite') {
+    const e=f.echo;
+    if (++f.turn%2) return matStrike(m,1,'hybrid');
+    matMessage('Эхо · '+e.name);
+    if (e.type==='heal') return matHeal(m,420);
+    if (e.type==='double') {
+      matStrike(m,.9,'physical');
+      return matStrike(m,.9,'physical');
+    }
+    const before=state.player.hp;
+    matStrike(m,e.power,e.type,e.area);
+    if (b.matka===f && state.player.hp<before) {
+      if (e.id==='fireball') addDebuff('player','bleed',{damage:30,turnsLeft:2});
+      if (e.id==='iceArrow' || e.id==='discharge') b.playerATB=Math.max(0,b.playerATB-.25);
+    }
+    return;
+  }
+  if (m.part!=='queen') return matStrike(m,1,'physical');
+  if (f.warning!==null) {
+    if (f.hero===f.warning) { m.atb=.96; return; }
+    f.warning=null;
+    matMessage('Схлопывание!');
+    matStrike(m,f.guarded?1:2.55,'physical',true);
+    f.guarded=false;
+    matUpdate();
+    return;
+  }
+  f.turn++;
+  if (f.phase===1 && !f.regrown && f.turn%6===0) {
+    const part=['blood','shell','nest'].find(k=>!matFind(k));
+    if (part) {
+      f.regrown=true;
+      const organ=matSpawn(part);
+      organ.hp=Math.ceil(organ.maxHp/2);
+      matMessage('Матка отрастила орган «'+organ.name+'». Второй раз ей это не удастся.');
+      matUpdate();
+      return;
+    }
+  }
+  if (f.phase===3) {
+    f.rupture=Math.min(60,f.turn*6);
+    m.armorIgnore=f.rupture/100;
+    m.atk=Math.floor(185*(1+.08*f.turn));
+    if (f.turn%5===0 && !matFind('elite')) matSpawn('elite');
+  }
+  if (f.phase>=2 && f.turn%3===0) {
+    f.warning=f.hero;
+    f.guarded=false;
+    matMessage('Стены сходятся! На следующем ходу встань в защиту.');
+    window.gameSfx?.('mat_warn');
+    matUpdate();
+    return;
+  }
+  if (f.phase===2 && f.turn%2===0) {
+    const larva=matFind('larva');
+    if (larva) { matDeath(larva); matHeal(m,600); }
+    f.hunger=2;
+    addDebuff('player','bleed',{damage:34,turnsLeft:3});
+    matMessage('Укус · кровотечение и ослабление лечения на два хода.');
+  }
+  matStrike(m,1,'physical',f.phase===3);
+  if (f.phase===2 && f===b.matka && m.hp>0) matStrike(m,.65,'magic');
+  matUpdate();
+}

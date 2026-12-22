@@ -18,6 +18,11 @@ const GUARD_DAMAGE_CUT = 40;   // % урона, который режет «За
 function doPlayerTurn(action) {
   const b = state.battle;
   const p = state.player;
+  if (b.matka) {
+    if (b.matka.phase === 4) return;
+    b.matka.hero++;
+    if (b.matka.warning !== null && action?.type === 'guard') b.matka.guarded = true;
+  }
   b.manualWait = null;
   // v0.23: перебор шкалы (Скорость молнии) переносится на следующий ход
   b.playerATB = b.atbCarry || 0;
@@ -55,7 +60,7 @@ function doPlayerTurn(action) {
   // v0.20: Зелье лечения — +HP на каждом ходу героя
   const regen = getDebuff('player', 'potionRegen');
   if (regen) {
-    const amount = Math.min(regen.perTurn || 10, p.maxHp - p.hp);
+    const amount = Math.min(matHealing(regen.perTurn || 10), p.maxHp - p.hp);
     if (amount > 0) { p.hp += amount; spawnFloatDamage('fighter-player', amount, 'heal'); }
     if (typeof subclassOnHeroHeal === 'function') subclassOnHeroHeal(Math.max(0, amount), (regen.perTurn || 10) - Math.max(0, amount));   // v0.38
     logCombat(`🧪 ${regen.potionName || 'Зелье лечения'}: +${Math.max(0, amount)} HP (осталось ${(regen.turnsLeft || 1) - 1} ход.)`, 'log-entry potion');
@@ -80,6 +85,7 @@ function doPlayerTurn(action) {
     try { playerAttack(); } finally { b.manualAction = null; }
   }
 
+  if (b.matka?.hunger) b.matka.hunger--;
   if (b.active && getDebuff('player', 'poison') && p.hp > 0) applyPoisonTick();
   const weakness = getDebuff('player', 'lichWeakness');
   if (weakness) {

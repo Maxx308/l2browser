@@ -39,6 +39,20 @@ function gameLoop() {
 
   flushPendingSlotSave(false);   // v0.36.2: отложенное сохранение после убийств (slots.js)
 
+  if (state.battle.matka) {
+    const f = state.battle.matka;
+    if (f.phase === 4) {
+      f.pause -= dt;
+      if (f.pause < 2 && !f.moved) {
+        f.moved = true;
+        const line = document.querySelector('#mat-silence span');
+        if (line) line.textContent = 'Под короной что-то шевельнулось…';
+      }
+      if (f.pause <= 0) matReveal();
+      return;
+    }
+    matUpdate();
+  }
   if (state.player.expedition) return;   // Время в пути списывается при возвращении героя.
 
   let huntEffectsChanged = false;
@@ -54,7 +68,7 @@ function gameLoop() {
     p.foodTickAccum = (p.foodTickAccum || 0) + dt;
     while (p.foodTickAccum >= 1) {
       p.foodTickAccum -= 1;
-      const rate = foodHp;
+      const rate = matHealing(foodHp);
       if (p.hp < p.maxHp) {
         const heal = Math.min(rate, p.maxHp - p.hp);
         p.hp += heal;
@@ -155,7 +169,7 @@ function gameLoop() {
     // v0.38: Боевой транс (×), Кровь кипит (+) — реген в бою подкласса
     const scRg = typeof subclassRegen === 'function' ? subclassRegen() : { mult: 1, add: 0 };
     tickEntCards(dt);
-    const regenIn = (state.player.hpRegenIn || 0) * scRg.mult + scRg.add;
+    const regenIn = ((state.player.hpRegenIn || 0) * scRg.mult + scRg.add) * (state.battle.matka?.hunger ? 0.5 : 1);
     if (regenIn > 0) {
       state.battle.hpRegenAccum = (state.battle.hpRegenAccum || 0) + dt * regenIn;
       while (state.battle.hpRegenAccum >= 1) {
@@ -231,7 +245,7 @@ function gameLoop() {
       // monstersATB остался как «часы стаи» — по ним идут тики дебаффов (следующий шаг).
       state.battle.monstersATB += packSpeed * dt;
       for (const m of state.battle.monsters) {
-        if (m.hp > 0) m.atb = (m.atb || 0) + monsterSpeed * dt * (m.atbMult || 1) * (typeof subclassMonsterAtbMult === 'function' ? subclassMonsterAtbMult(m) : 1);   // v0.38: корни Тернового стража   // v0.36: Стремительный, Неповоротливый
+        if (m.hp > 0 && m.part !== 'shell') m.atb = (m.atb || 0) + monsterSpeed * dt * (m.atbMult || 1) * (typeof subclassMonsterAtbMult === 'function' ? subclassMonsterAtbMult(m) : 1);   // v0.38: корни Тернового стража   // v0.36: Стремительный, Неповоротливый
       }
       setText(document.getElementById('battle-status'), 'ATB заряжается...');
 

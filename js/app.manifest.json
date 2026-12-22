@@ -109,6 +109,7 @@
     "js/systems/battle-rewards.js",
     "js/systems/battle-search.js",
     "js/systems/battle-autostop.js",
+    "js/systems/matriarch.js",
     "js/systems/battle-core.js",
     "js/systems/battle-loop.js",
     "js/systems/battle.js",
