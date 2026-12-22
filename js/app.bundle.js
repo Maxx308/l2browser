@@ -1,4 +1,4 @@
-// L2 BROWSER — СБОРКА v0.53.1 (build.js; правки — в js/**, а не сюда). Файлов: 120
+// L2 BROWSER — СБОРКА v0.53.2 (build.js; правки — в js/**, а не сюда). Файлов: 120
 // ==== ФАЙЛ js/data/config.js ====
 const CHEAT_MULTIPLIER = 10;
 const PROFICIENCY_MAX_LEVEL = 100;
@@ -6467,6 +6467,12 @@ return Math.min(50, total);
 // ==== ФАЙЛ js/data/changelog.js ====
 const CHANGELOG = [
 {
+version: "v0.53.2", date: "22.12.2026", title: "Панцирь Матки",
+changes: [
+{ icon: "⚔", text: "Матка меняет фазы на 70% и 35% здоровья. За ход героя она теряет до 15% максимального здоровья, Паразит — до 25%. Серии ударов учитываются вместе." },
+],
+},
+{
 version: 'v0.53.1', date: '22.12.2026', title: 'Выбор сохранения',
 changes: [
 { icon: '☁', text: 'Одинаковые записи синхронизируются без вопроса. Если прогресс различается, сравните героев и склад и выберите версию кнопкой. Решение можно отложить.' },
@@ -10343,7 +10349,7 @@ spawnFloatDamage('fighter-monster', extra, 'magic', {mon:m});
 logCombat('🐸 Жаба · +' + extra + ' стихийного урона', 'log-entry player-magic');
 }
 }
-const total = damage + extra;
+const total = m.part ? matDamage(m, damage + extra) : damage + extra;
 if (action.ghouls && !m.tags?.some(t => ['dead','construct','ethereal','wood'].includes(t))) {
 action.drained += Math.min(m.hp, total);
 }
@@ -30182,8 +30188,10 @@ if (h.miss) {
 spawnFloatDamage('fighter-monster', 0, 'miss', { mon: h.m, fx: h.fx });
 return;
 }
-spawnFloatDamage('fighter-monster', h.dmg, h.type || 'dmg', { mon: h.m, fx: h.fx, sourceAlly: h.sourceAlly });
-pending.set(h.m, (pending.get(h.m) || 0) + h.dmg);
+const prior = pending.get(h.m) || 0;
+const sum = h.m.part ? matDamage(h.m, prior + h.dmg) : prior + h.dmg;
+spawnFloatDamage('fighter-monster', sum - prior, h.type || 'dmg', { mon: h.m, fx: h.fx, sourceAlly: h.sourceAlly });
+pending.set(h.m, sum);
 });
 const lethal = [];
 pending.forEach((dmg, m) => {
@@ -34630,7 +34638,8 @@ monsterTagAnnounce(m, list, pct);
 dmg = Math.max(1, Math.floor(dmg * (1 + pct / 100)));
 }
 if (list.includes('fire') && monsterHasTagFlag(m, 'roots')) m.rootBlock = 3;
-const final = monsterManaAbsorb(m, dmg);
+let final = monsterManaAbsorb(m, dmg);
+if (m.part) final = matDamage(m, final);
 if (m.undying && final >= m.hp) {
 m.undying = false;
 if (Math.random() * 100 < (MONSTER_TAGS.undying.undyingChance || 100)) {
@@ -36031,7 +36040,7 @@ if (!d.open) d.showModal();
 }
 function matOffer() {
 matDialog('Прародительница Бездны',
-'Под Ильградом роют последний ход. Останови Матку, пока он не вышел под дома.\n\nЛевое сердце лечит её, правое укрепляет панцирь. Железа рождает личинок. В ручном бою нажми на орган, чтобы выбрать цель. При угрозе «Схлопывания» выбери «Защиту».\n\nРекомендуется Т5. При поражении опыт сохраняется, потраченные зелья не возвращаются.',
+'Под Ильградом роют последний ход. Останови Матку, пока он не вышел под дома.\n\nЛевое сердце лечит её, правое укрепляет панцирь. Железа рождает личинок. В ручном бою нажми на орган, чтобы выбрать цель. При угрозе «Схлопывания» выбери «Защиту».\n\nПанцирь Матки пропускает до 15% её здоровья за ход героя. Смена фазы останавливает удар.\n\nРекомендуется Т5. При поражении опыт сохраняется, потраченные зелья не возвращаются.',
 'Войти в логово',matStart);
 }
 function matStart() {
@@ -36094,12 +36103,29 @@ const record=fight.skills[skill.id] ||= {id:skill.id,name:skill.name,type,area:!
 power:Math.max(1.15,Math.min(1.75,Number(data?.multiplier || data?.mult)||1.3))};
 record.count++;
 }
+function matPhaseFloor(m, phase) {
+return Math.floor(m.maxHp * (phase === 1 ? 70 : phase === 2 ? 35 : 0) / 100);
+}
+function matDamage(m, damage) {
+const f = state.battle.matka;
+if (!f || (m.part !== 'queen' && m.part !== 'parasite') || damage <= 0) return damage;
+if (m.shellTurn !== f.hero) {
+m.shellTurn = f.hero;
+const queen = m.part === 'queen';
+const limit = Math.floor(m.maxHp * (queen ? 15 : 25) / 100);
+m.shellFloor = Math.max(m.hp - limit, queen ? matPhaseFloor(m, f.phase) : 0);
+}
+return Math.min(damage, Math.max(0, m.hp - m.shellFloor));
+}
 function matUpdate() {
 const b=state.battle, f=b.matka;
 if (!f || !b.active) return;
 const q=matFind('queen');
 if (q) {
-if (f.phase<3 && q.hp<=q.maxHp*(f.phase === 1 ? 0.7 : 0.35)) {
+if (f.phase<3 && q.hp<=matPhaseFloor(q,f.phase)) {
+q.hp=matPhaseFloor(q,f.phase);
+q.shellTurn=f.hero;
+q.shellFloor=q.hp;
 f.phase++;
 f.turn=0;
 q.art='img/matriarch/'+(f.phase-1)+'.webp';
@@ -36108,7 +36134,15 @@ if (card) card.pic.style.backgroundImage='url('+q.art+')';
 matMessage(f.phase===2?'Голод. Матка расколола панцирь и ищет пищу.':'Агония. Защита героя слабеет с каждым ударом.');
 window.gameSfx?.('mat_roar');
 if (f.phase===2 && !matFind('larva')) matSpawn('larva');
-if (f.phase===3) matSpawn('elite');
+if (f.phase===3) {
+matSpawn('elite');
+if (f.warning===null && !f.collapsed) {
+f.warning=f.hero;
+f.guarded=false;
+window.gameSfx?.('mat_warn');
+matMessage('Стены сходятся! На следующем ходу встань в защиту.');
+}
+}
 }
 const armor=matFind('shell')?90:0;
 q.pDef=140+armor;
@@ -36120,16 +36154,22 @@ const organs=['blood','shell','nest'].filter(matFind).map(part=>({blood:'Леч�
 const info=f.phase===1?(organs.join(' · ') || 'Органы уничтожены'):
 f.phase===2?'Убей личинок до пожирания':
 f.phase===3?'Пробитие брони '+f.rupture+'% · урон +'+f.turn*8+'%':
-f.phase===4?'Тишина…':'Эхо · '+f.echo.name;
+f.phase===4?'Тишина…':'Эхо · '+f.echo.name+' · панцирь 25% за ход';
 const warning=f.warning!==null;
+const boss=q || matFind('parasite');
+const blocked=boss && boss.shellTurn===f.hero && boss.hp<=boss.shellFloor;
+if (blocked && boss.shellNotice!==f.hero) {
+boss.shellNotice=f.hero;
+matMessage('Панцирь закрыт до следующего хода героя.');
+}
 status.classList.toggle('danger',warning);
-setText(status,label+' — '+(warning?'Схлопывание! Выбери «Защиту»':info)+(f.hunger?' · лечение −50%':''));
+setText(status,label+' — '+(warning?'Схлопывание! Выбери «Защиту»':info)+(blocked && !warning?' · панцирь закрыт':'')+(f.hunger?' · лечение −50%':''));
 }
 function matDeath(m) {
 const b=state.battle, f=b.matka;
 if (!f || !m?.part || m._deathProcessed || !b.monsters.includes(m)) return;
 if (m.part==='queen' && f.phase<3) {
-m.hp=Math.floor(m.maxHp*(f.phase === 1 ? 0.7 : 0.35));
+m.hp=matPhaseFloor(m,f.phase);
 matUpdate();
 return;
 }
@@ -36176,6 +36216,7 @@ const p=state.player;
 p.mp=Math.min(p.maxMp,p.mp+Math.ceil(p.maxMp*.3));
 matMessage('Из разорванного сердца вырвалась искра. Восстановлено до 30% маны.');
 parasite.atbMult=1.2;
+parasite.atb=.5;
 matMessage('Из расколотой короны выползает Древний Паразит. Он запомнил твой приём «'+f.echo.name+'».');
 window.gameSfx?.('mat_roar');
 document.getElementById('battle-title-text').textContent=state.player.name+' vs '+parasite.name;
@@ -36190,6 +36231,7 @@ function matHeal(m,n) {
 const amount=Math.max(0,Math.min(n,m.maxHp-m.hp));
 if (amount) {
 m.hp+=amount;
+if (m.shellTurn===state.battle.matka.hero) m.shellFloor+=amount;
 spawnFloatDamage('fighter-monster',amount,'heal',{mon:m});
 matMessage(m.name+' восстанавливает '+amount+' HP.');
 }
@@ -36234,6 +36276,7 @@ if (m.part!=='queen') return matStrike(m,1,'physical');
 if (f.warning!==null) {
 if (f.hero===f.warning) { m.atb=.96; return; }
 f.warning=null;
+f.collapsed=true;
 matMessage('Схлопывание!');
 matStrike(m,f.guarded?1:2.55,'physical',true);
 f.guarded=false;

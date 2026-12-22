@@ -102,7 +102,8 @@ function monsterTagDmg(m, dmg, kinds, sourceAlly) {
     dmg = Math.max(1, Math.floor(dmg * (1 + pct / 100)));
   }
   if (list.includes('fire') && monsterHasTagFlag(m, 'roots')) m.rootBlock = 3;   // огонь гасит лечение Корней
-  const final = monsterManaAbsorb(m, dmg);   // весь урон героя проходит здесь — и щит маны тоже
+  let final = monsterManaAbsorb(m, dmg);   // весь урон героя проходит здесь — и щит маны тоже
+  if (m.part) final = matDamage(m, final);
   if (m.undying && final >= m.hp) {          // Неупокоенный: первый смертельный удар
     m.undying = false;
     // v0.37: не всегда, а с шансом (один бросок на тварь — на её первый смертельный удар)

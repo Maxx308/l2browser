@@ -97,8 +97,10 @@ function aoeApply(hits, heroHit = true) {
       spawnFloatDamage('fighter-monster', 0, 'miss', { mon: h.m, fx: h.fx });
       return;
     }
-    spawnFloatDamage('fighter-monster', h.dmg, h.type || 'dmg', { mon: h.m, fx: h.fx, sourceAlly: h.sourceAlly });
-    pending.set(h.m, (pending.get(h.m) || 0) + h.dmg);
+    const prior = pending.get(h.m) || 0;
+    const sum = h.m.part ? matDamage(h.m, prior + h.dmg) : prior + h.dmg;
+    spawnFloatDamage('fighter-monster', sum - prior, h.type || 'dmg', { mon: h.m, fx: h.fx, sourceAlly: h.sourceAlly });
+    pending.set(h.m, sum);
   });
 
   // Сначала — не смертельные, потом смерти по очереди.

@@ -85,7 +85,7 @@ function heroCardDamage(m, damage) {
       logCombat('🐸 Жаба · +' + extra + ' стихийного урона', 'log-entry player-magic');
     }
   }
-  const total = damage + extra;
+  const total = m.part ? matDamage(m, damage + extra) : damage + extra;
   if (action.ghouls && !m.tags?.some(t => ['dead','construct','ethereal','wood'].includes(t))) {
     action.drained += Math.min(m.hp, total);
   }
