@@ -109,41 +109,41 @@ applyTextFont(getSavedTextFont());
 <!-- v0.36.2: библиотека облака (Supabase, 213 КБ) переехала вниз, к остальным скриптам:
      в шапке она задерживала показ страницы, пока не скачается целиком. -->
 
-<link rel="stylesheet" href="css/base.css?v=0.53.0">
-<link rel="stylesheet" href="css/effects.css?v=0.53.0">
-<link rel="stylesheet" href="css/monsters.css?v=0.53.0">
-<link rel="stylesheet" href="css/city-map.css?v=0.53.0">
-<link rel="stylesheet" href="css/battle.css?v=0.53.0">
-<link rel="stylesheet" href="css/debuffs.css?v=0.53.0">
-<link rel="stylesheet" href="css/battle-autostop.css?v=0.53.0">
-<link rel="stylesheet" href="css/battle-arena.css?v=0.53.0">
-<link rel="stylesheet" href="css/underwood-fall.css?v=0.53.0">
-<link rel="stylesheet" href="css/battle-session.css?v=0.53.0">
-<link rel="stylesheet" href="css/battle-rest.css?v=0.53.0">
-<link rel="stylesheet" href="css/battle-layout.css?v=0.53.0">
-<link rel="stylesheet" href="css/inventory.css?v=0.53.0">
-<link rel="stylesheet" href="css/inventory-equip.css?v=0.53.0">
-<link rel="stylesheet" href="css/inventory-slots.css?v=0.53.0">
-<link rel="stylesheet" href="css/windows.css?v=0.53.0">
-<link rel="stylesheet" href="css/screens.css?v=0.53.0">
-<link rel="stylesheet" href="css/patches.css?v=0.53.0">
-<link rel="stylesheet" href="css/matriarch.css?v=0.53.0">
-<link rel="stylesheet" href="css/settings.css?v=0.53.0">
-<link rel="stylesheet" href="css/hunt-rewards.css?v=0.53.0">
-<link rel="stylesheet" href="css/cheat.css?v=0.53.0">
-<link rel="stylesheet" href="css/overlays.css?v=0.53.0">
-<link rel="stylesheet" href="css/dialogue.css?v=0.53.0">
-<link rel="stylesheet" href="css/storage.css?v=0.53.0">
-<link rel="stylesheet" href="css/refine.css?v=0.53.0">
-<link rel="stylesheet" href="css/alchemist.css?v=0.53.0">
-<link rel="stylesheet" href="css/leaderboard.css?v=0.53.0">
-<link rel="stylesheet" href="css/hero-inspect.css?v=0.53.0">
-<link rel="stylesheet" href="css/chronicle.css?v=0.53.0">
-<link rel="stylesheet" href="css/daynight.css?v=0.53.0">
-<link rel="stylesheet" href="css/expeditions.css?v=0.53.0">
-<link rel="stylesheet" href="css/subclass.css?v=0.53.0">
-<link rel="stylesheet" href="css/vip.css?v=0.53.0">
-<link rel="stylesheet" href="css/tutorial.css?v=0.53.0">
+<link rel="stylesheet" href="css/base.css?v=0.53.1">
+<link rel="stylesheet" href="css/effects.css?v=0.53.1">
+<link rel="stylesheet" href="css/monsters.css?v=0.53.1">
+<link rel="stylesheet" href="css/city-map.css?v=0.53.1">
+<link rel="stylesheet" href="css/battle.css?v=0.53.1">
+<link rel="stylesheet" href="css/debuffs.css?v=0.53.1">
+<link rel="stylesheet" href="css/battle-autostop.css?v=0.53.1">
+<link rel="stylesheet" href="css/battle-arena.css?v=0.53.1">
+<link rel="stylesheet" href="css/underwood-fall.css?v=0.53.1">
+<link rel="stylesheet" href="css/battle-session.css?v=0.53.1">
+<link rel="stylesheet" href="css/battle-rest.css?v=0.53.1">
+<link rel="stylesheet" href="css/battle-layout.css?v=0.53.1">
+<link rel="stylesheet" href="css/inventory.css?v=0.53.1">
+<link rel="stylesheet" href="css/inventory-equip.css?v=0.53.1">
+<link rel="stylesheet" href="css/inventory-slots.css?v=0.53.1">
+<link rel="stylesheet" href="css/windows.css?v=0.53.1">
+<link rel="stylesheet" href="css/screens.css?v=0.53.1">
+<link rel="stylesheet" href="css/patches.css?v=0.53.1">
+<link rel="stylesheet" href="css/matriarch.css?v=0.53.1">
+<link rel="stylesheet" href="css/settings.css?v=0.53.1">
+<link rel="stylesheet" href="css/hunt-rewards.css?v=0.53.1">
+<link rel="stylesheet" href="css/cheat.css?v=0.53.1">
+<link rel="stylesheet" href="css/overlays.css?v=0.53.1">
+<link rel="stylesheet" href="css/dialogue.css?v=0.53.1">
+<link rel="stylesheet" href="css/storage.css?v=0.53.1">
+<link rel="stylesheet" href="css/refine.css?v=0.53.1">
+<link rel="stylesheet" href="css/alchemist.css?v=0.53.1">
+<link rel="stylesheet" href="css/leaderboard.css?v=0.53.1">
+<link rel="stylesheet" href="css/hero-inspect.css?v=0.53.1">
+<link rel="stylesheet" href="css/chronicle.css?v=0.53.1">
+<link rel="stylesheet" href="css/daynight.css?v=0.53.1">
+<link rel="stylesheet" href="css/expeditions.css?v=0.53.1">
+<link rel="stylesheet" href="css/subclass.css?v=0.53.1">
+<link rel="stylesheet" href="css/vip.css?v=0.53.1">
+<link rel="stylesheet" href="css/tutorial.css?v=0.53.1">
 </head>
 <body>
 
@@ -1517,41 +1517,21 @@ applyTextFont(getSavedTextFont());
 
 <div class="item-tooltip" id="item-tooltip"></div>
 
-<!-- МОДАЛКА РАЗРЕШЕНИЯ КОНФЛИКТОВ (v0.13i) -->
-<div class="cloud-conflict-overlay" id="cloud-conflict-overlay">
-  <div class="cloud-conflict-box">
-    <div class="cloud-conflict-title">⚔ КОНФЛИКТ СОХРАНЕНИЙ</div>
-    <div class="cloud-conflict-subtitle">
-      В слоте есть <b>две разные версии</b> персонажа. Какую загрузить?
-    </div>
-
-    <div class="cloud-conflict-options">
-      <div class="cloud-conflict-card" id="conflict-local-card" onclick="cloudConflictChoose('local')">
-        <div class="cloud-conflict-card-header">
-          <span class="cloud-conflict-card-icon">💾</span>
-          <span class="cloud-conflict-card-title">ЛОКАЛЬНЫЙ</span>
-          <span class="cloud-conflict-card-badge" id="conflict-local-badge"></span>
-        </div>
-        <div class="cloud-conflict-info" id="conflict-local-info"></div>
-        <div class="cloud-conflict-time" id="conflict-local-time"></div>
-      </div>
-
-      <div class="cloud-conflict-card" id="conflict-cloud-card" onclick="cloudConflictChoose('cloud')">
-        <div class="cloud-conflict-card-header">
-          <span class="cloud-conflict-card-icon">☁️</span>
-          <span class="cloud-conflict-card-title">ОБЛАЧНЫЙ</span>
-          <span class="cloud-conflict-card-badge" id="conflict-cloud-badge"></span>
-        </div>
-        <div class="cloud-conflict-info" id="conflict-cloud-info"></div>
-        <div class="cloud-conflict-time" id="conflict-cloud-time"></div>
-      </div>
-    </div>
-
-    <div class="cloud-conflict-hint" id="cloud-conflict-hint"></div>
-
-    <button class="btn" onclick="cloudConflictCancel()">Отмена</button>
-  </div>
-</div>
+<dialog id="save-choice" aria-labelledby="save-heading" aria-describedby="save-note">
+  <form method="dialog">
+    <header>
+      <div class="save-rune" aria-hidden="true">◆</div>
+      <h2 id="save-heading">Какую версию оставить?</h2>
+      <p class="save-note" id="save-note"></p>
+    </header>
+    <div class="save-list" tabindex="0" role="region" aria-label="Сравнение сохранений"></div>
+    <footer>
+      <button value="local">Продолжить с устройства</button>
+      <button value="cloud">Загрузить из облака</button>
+      <button value="later" autofocus>Решить позже</button>
+    </footer>
+  </form>
+</dialog>
 
 <!-- МОДАЛКА МИГРАЦИИ ЛОКАЛЬНЫХ СЕЙВОВ В ОБЛАКО (v0.13m) -->
 <div class="cloud-migration-overlay" id="cloud-migration-overlay">
@@ -1678,7 +1658,7 @@ applyTextFont(getSavedTextFont());
      v0.36.2: подключается здесь, а не в шапке (должна стоять раньше js/systems/cloud.js). -->
 <script src="js/vendor/supabase-2.118.0.js" defer></script>
 
-<script src="js/app.bundle.js?v=0.53.0" defer></script>
+<script src="js/app.bundle.js?v=0.53.1" defer></script>
 
 </body>
 </html>

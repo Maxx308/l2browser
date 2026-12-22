@@ -717,179 +717,61 @@
 }
 .guest-chip:hover { background: rgba(184,148,90,0.25); }
 
-/* ========================================================
-   НОВОЕ (v0.13i): МОДАЛКА КОНФЛИКТА СОХРАНЕНИЙ
-   ======================================================== */
-
-.cloud-conflict-overlay {
-  display: none;
-  position: fixed;
-  inset: 0;
-  background: rgba(0,0,0,0.88);
-  z-index: 950; /* выше экрана старта (900), ниже тостов (500) */
-  align-items: center;
-  justify-content: center;
-  padding: calc(20 * var(--u));
-  overflow-y: auto;
+/* Сравнение версий на экране выбора героя */
+#save-choice {
+  width:min(600px,96vw); max-width:none; padding:0; margin:auto; overflow:hidden;
+  max-height:94vh; max-height:94dvh; color:#f1e4ce; border:1px solid #ae8954; border-radius:10px;
+  background:radial-gradient(ellipse at top,#35271b55,transparent 58%),linear-gradient(165deg,#1d1918,#100f12 78%);
+  box-shadow:0 22px 85px #000b,inset 0 0 0 4px #171310,inset 0 0 0 5px #6b50324d;
+  font:15px/1.35 Georgia,serif; text-align:center;
 }
-.cloud-conflict-overlay.active { display: flex; }
-
-.cloud-conflict-box {
-  background: linear-gradient(180deg, var(--bg-2), var(--bg-1));
-  border: 1px solid var(--gold);
-  border-radius: calc(4 * var(--u));
-  max-width: calc(760 * var(--u));
-  width: 100%;
-  padding: calc(20 * var(--u)) calc(24 * var(--u));
-  box-shadow: 0 0 calc(50 * var(--u)) rgba(184,148,90,0.5);
-  text-align: center;
+#save-choice::backdrop {background:#070506c9;backdrop-filter:blur(4px)}
+#save-choice form {margin:0;display:flex;flex-direction:column;max-height:92vh;max-height:92dvh}
+#save-choice header {padding:16px 6% 12px}
+#save-choice h2 {margin:3px 0 7px;font: bold clamp(20px,4.6vw,27px)/1.15 Georgia,serif;color:#f4d293}
+.save-rune {display:flex;align-items:center;justify-content:center;gap:8px;color:#c39b60;font-size:12px}
+.save-rune::before,.save-rune::after {content:"";height:1px;width:25%;background:linear-gradient(90deg,transparent,#a88451)}
+.save-rune::after {transform:rotate(180deg)}
+#save-choice p {margin:0;color:#d9cbb9;font:14px/1.4 system-ui,sans-serif}
+#save-choice .save-list {min-height:0;overflow:auto;overscroll-behavior:contain;padding:0 4%;scrollbar-color:#82633e transparent;scrollbar-width:thin}
+#save-choice section {border-radius:6px;border:1px solid #654f36;background:#0b0b0d99;overflow:hidden}
+#save-choice section+section {margin-top:12px}
+#save-choice h3 {margin:0;padding:7px;background:linear-gradient(90deg,#271e17,#392c1f,#271e17);color:#e8c78b;font: bold 15px Georgia,serif;letter-spacing:1px}
+#save-choice small {display:block;font:12px/1.35 system-ui,sans-serif;color:#c6b79f}
+#save-choice .save-grid {display:grid;grid-template-columns:22% repeat(2,minmax(0,1fr));align-items:stretch;font:15px/1.25 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.save-grid>* {overflow-wrap:anywhere;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:5px;border-bottom:1px solid #b98f5126}
+.save-grid>span {align-items:start;padding-left:12px;color:#cfbfaa;font-size:13px}
+.save-grid>div {border-left:1px solid #b98f5126}
+.save-grid .save-source {color:#ebc588;font: bold 16px Georgia,serif;padding-block:9px}
+.save-grid .save-name {font:bold 17px Georgia,serif;gap:4px;padding-block:8px}
+.save-name img {width:52px;height:52px;object-fit:cover;object-position:50% 20%;border-radius:50%;border:1px solid #aa844e}
+.save-grid .save-date {font-size:13px;color:#d6cdbf}
+#save-choice .save-date small {color:#afd394;margin-top:3px}
+#save-choice .save-diff {padding:8px;color:#daba85;font-size:13px}
+#save-choice footer {padding:14px 4% 8px;display:grid;grid-template-columns:1fr 1fr;gap:4px 10px}
+#save-choice button {border:1px solid #a27a45;color:#f7d8a2;background:linear-gradient(#493622,#2e2119);border-radius:5px;min-height:44px;padding:7px;font:bold 15px Georgia,serif;cursor:pointer}
+#save-choice button[value=later] {grid-column:1/-1;color:#d4c6b3;background:none;border-color:transparent;font-weight:normal}
+#save-choice button:disabled {opacity:.45;cursor:default}
+#save-choice button:enabled:hover,#save-choice button:focus-visible {border-color:#f6cb80;color:#fff4d8;outline-color:#a27a45}
+@media (max-width:480px) {
+  #save-choice header {padding:10px 12px}
+  #save-choice .save-list {padding:0 10px}
+  #save-choice .save-grid {font-size:14px}
+  .save-grid>span {padding-left:5px;font-size:12px}
+  .save-grid .save-source {font-size:14px}
+  .save-grid .save-name {font-size:15px}
+  #save-choice footer {padding:10px 10px 4px;gap:2px 6px}
+  #save-choice button {font-size:14px;padding:5px}
 }
-
-.cloud-conflict-title {
-  font-family: 'Cinzel', serif;
-  font-size: calc(20 * var(--u));
-  color: var(--gold-bright);
-  letter-spacing: calc(3 * var(--u));
-  margin-bottom: calc(8 * var(--u));
-  text-shadow: 0 0 calc(15 * var(--u)) rgba(224,190,122,0.5);
-}
-
-.cloud-conflict-subtitle {
-  font-size: calc(13 * var(--u));
-  color: var(--text-dim);
-  font-style: italic;
-  margin-bottom: calc(18 * var(--u));
-  line-height: 1.4;
-}
-.cloud-conflict-subtitle b {
-  color: var(--gold-bright);
-  font-style: normal;
-}
-
-.cloud-conflict-options {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: calc(12 * var(--u));
-  margin-bottom: calc(14 * var(--u));
-}
-
-.cloud-conflict-card {
-  background: linear-gradient(180deg, #15151a, #0d0d10);
-  border: 2px solid var(--border);
-  border-radius: calc(4 * var(--u));
-  padding: calc(14 * var(--u));
-  cursor: pointer;
-  transition: all 0.2s;
-  text-align: left;
-}
-.cloud-conflict-card:hover {
-  border-color: var(--gold-bright);
-  box-shadow: 0 0 calc(20 * var(--u)) rgba(224,190,122,0.4);
-  transform: translateY(calc(-2 * var(--u)));
-}
-.cloud-conflict-card.newer {
-  border-color: #a0d080;
-  box-shadow: 0 0 calc(15 * var(--u)) rgba(160,208,128,0.5);
-}
-.cloud-conflict-card.newer:hover {
-  border-color: #c0f0a0;
-  box-shadow: 0 0 calc(25 * var(--u)) rgba(160,208,128,0.7);
+@media (max-height:500px) {
+  #save-choice header {padding:7px 12px}
+  #save-choice .save-rune {display:none}
+  #save-choice h2 {font-size:18px;margin:2px}
+  #save-choice p {font-size:12px}
+  #save-choice footer {padding:6px 10px;display:flex;gap:5px}
+  #save-choice button {flex:1;font-size:13px;padding:4px}
 }
 
-.cloud-conflict-card-header {
-  display: flex;
-  align-items: center;
-  gap: calc(8 * var(--u));
-  margin-bottom: calc(10 * var(--u));
-  padding-bottom: calc(8 * var(--u));
-  border-bottom: 1px solid var(--border);
-}
-
-.cloud-conflict-card-icon {
-  font-size: calc(18 * var(--u));
-  line-height: 1;
-}
-
-.cloud-conflict-card-title {
-  font-family: 'Cinzel', serif;
-  font-size: calc(13 * var(--u));
-  color: var(--gold-bright);
-  letter-spacing: calc(1.5 * var(--u));
-  flex: 1;
-}
-
-.cloud-conflict-card-badge {
-  font-family: 'Cinzel', serif;
-  font-size: calc(10 * var(--u));
-  color: #a0d080;
-  background: rgba(40,80,30,0.5);
-  border: 1px solid #4a8a30;
-  border-radius: calc(2 * var(--u));
-  padding: calc(2 * var(--u)) calc(6 * var(--u));
-  letter-spacing: calc(1 * var(--u));
-  text-transform: uppercase;
-  display: none;
-}
-.cloud-conflict-card-badge.visible { display: inline-block; }
-
-.cloud-conflict-info {
-  font-size: calc(12.5 * var(--u));
-  color: var(--text);
-  line-height: 1.5;
-  margin-bottom: calc(8 * var(--u));
-}
-.cloud-conflict-info .name {
-  font-family: 'Cinzel', serif;
-  color: var(--gold-bright);
-  font-size: calc(13 * var(--u));
-  margin-bottom: calc(4 * var(--u));
-  display: block;
-}
-.cloud-conflict-info .line {
-  color: var(--text-dim);
-  font-size: calc(12 * var(--u));
-}
-
-.cloud-conflict-time {
-  font-family: 'Cinzel', serif;
-  font-size: calc(11 * var(--u));
-  color: var(--text-dim);
-  font-style: italic;
-  border-top: 1px dashed rgba(184,148,90,0.2);
-  padding-top: calc(6 * var(--u));
-  margin-top: calc(6 * var(--u));
-}
-
-.cloud-conflict-hint {
-  font-size: calc(12.5 * var(--u));
-  color: var(--text-dim);
-  font-style: italic;
-  margin-bottom: calc(14 * var(--u));
-  line-height: 1.4;
-}
-.cloud-conflict-hint b {
-  color: #a0d080;
-  font-style: normal;
-}
-
-/* ---------- АДАПТАЦИЯ ---------- */
-@media (max-width: 600px) {
-  .cloud-conflict-overlay { padding: calc(10 * var(--u)); }
-  .cloud-conflict-box {
-    padding: calc(14 * var(--u)) calc(12 * var(--u));
-  }
-  .cloud-conflict-title {
-    font-size: calc(15 * var(--u));
-    letter-spacing: calc(2 * var(--u));
-  }
-  .cloud-conflict-options {
-    grid-template-columns: 1fr;
-    gap: calc(8 * var(--u));
-  }
-  .cloud-conflict-card {
-    padding: calc(10 * var(--u));
-  }
-}
 /* Модалка миграции. */
 .cloud-migration-overlay {
   display: none;

@@ -47,6 +47,7 @@
     "js/core/toast.js",
     "js/systems/save-migrate.js",
     "js/systems/slots.js",
+    "js/systems/save-choice.js",
     "js/systems/cloud.js",
     "js/systems/vip.js",
     "js/systems/leaderboard.js",

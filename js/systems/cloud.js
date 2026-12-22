@@ -711,7 +711,7 @@ function queueSave(uid, id, changes) {
       if (job.changes.some(c => c.slot === slot)) change.base = job.id;
     }
   }
-  q.jobs.push({ id, changes });
+  q.jobs.push({ id, changes, queuedAt: new Date().toISOString() });
   storeSaveQueue(uid, q);
 }
 
@@ -723,7 +723,36 @@ function cancelQueuedTransfer(uid, id) {
   storeSaveQueue(uid, q);
 }
 
-// Никогда не разрешаем конфликт переноса только для героя или по часам устройства.
+// Последний снимок каждой записи описывает итог всех неподтверждённых переносов.
+// Не снимаем конфликт по одному совпавшему герою, если осталась разница на складе.
+function queuedSaves(q) {
+  const local = new Map(), times = new Map();
+  for (const job of q.jobs) for (const c of job.changes) {
+    local.set(c.slot, c.data);
+    times.set(c.slot, c.data.updatedAt || job.queuedAt ||
+      (c.slot === STORAGE_CLOUD_SLOT ? getStorageLocalUpdatedAt() : readSlotUpdatedAt(c.slot)));
+  }
+  return { local, times };
+}
+
+function acceptMatchingQueue(uid, q, slots) {
+  if (cloudUser?.id !== uid || !q.conflict || !q.jobs.length) return false;
+  const { local } = queuedSaves(q);
+  for (const [slot,data] of local) {
+    if (!sameSave(data, slots[slot]?.data, slot)) return false;
+  }
+  for (const slot of local.keys()) {
+    q.versions[slot] = slots[slot].revision ?? null;
+    if (slot === STORAGE_CLOUD_SLOT) localStorage.setItem(STORAGE_SYNCED_KEY, uid);
+    else SLOT_CLOUD_SEEN[slot] = true;
+  }
+  q.jobs = [];
+  delete q.conflict;
+  storeSaveQueue(uid, q);
+  for (const slot of local.keys()) cloudSlotsCache[slot] = slots[slot];
+  return true;
+}
+
 async function resolveSaveQueue() {
   const uid = cloudUser.id;
   const remote = await cloudFetchAllSlots();
@@ -733,38 +762,40 @@ async function resolveSaveQueue() {
     return false;
   }
   const q = readSaveQueue(uid);
-  if (!q.conflict) return true;
-  const local = new Map();
-  for (const job of q.jobs) for (const c of job.changes) local.set(c.slot, c.data);
-  const describe = (slot, data) => !data ? 'нет записи' : slot === STORAGE_CLOUD_SLOT
-    ? (data.items?.length ?? 0) + ' яч.' : (data.player?.name || 'Герой') + ' ур. ' + (data.player?.level ?? '?');
-  const lines = [...local].map(([slot, data]) =>
-    (slot === STORAGE_CLOUD_SLOT ? 'Склад' : 'Герой ' + (slot + 1)) + ' — ' +
-    describe(slot, data) + ' / ' + describe(slot, remote.slots[slot]?.data));
-  const choice = prompt(['Сохранения различаются. На устройстве / в облаке', ...lines,
-    '1 — оставить данные устройства и заменить облачные для всех указанных записей.',
-    '2 — загрузить все указанные записи из облака вместо местных.',
-    'Отмена — сохранить обе версии и отложить выбор.'].join('\n'));
-  if (choice !== '1' && choice !== '2') return false;
-  if (choice === '2' && [...local.keys()].some(s => !remote.slots[s]?.data)) {
-    showToast('⚠', 'В облаке неполный набор записей. Обе версии сохранены.');
-    return false;
-  }
-  // Перед выбором сохраняем обе стороны отдельно от рабочей очереди.
-  localStorage.setItem(saveQueueKey(uid) + '_conflict_' + q.jobs[0].id,
-    JSON.stringify({ queue: q, remote: remote.slots }));
-  for (const slot of local.keys()) {
-    const row = remote.slots[slot];
-    q.versions[slot] = row?.revision ?? null;
-    if (choice === '2') {
-      if (slot === STORAGE_CLOUD_SLOT) {
-        if (!writeStorageLocal(row.data.items, row.data.updatedAt, null, uid)) return false;
-        localStorage.setItem(STORAGE_SYNCED_KEY, uid);
-      } else if (!writeSlot(slot, row.data)) return false;
+  if (!q.conflict || acceptMatchingQueue(uid, q, remote.slots)) return true;
+  const {local,times} = queuedSaves(q);
+  if (!local.size) return false;
+  const choice = await checkedSaveChoice(uid, local, remote.slots, times, q);
+  if (!choice || cloudUser?.id !== uid) return false;
+  if (choice === 'cloud' && [...local.keys()].some(s => !remote.slots[s]?.data)) return false;
+
+  // При нехватке места прерываем выбор до первой перезаписи.
+  const backup = saveQueueKey(uid) + '_conflict_' + q.jobs[0].id;
+  localStorage.setItem(backup, JSON.stringify({ queue:q, remote:remote.slots }));
+  for (const slot of local.keys()) q.versions[slot] = remote.slots[slot]?.revision ?? null;
+  if (choice === 'cloud') {
+    // Если браузер не смог записать все слоты, вернём прежние записи и оставим очередь.
+    const keys = [...local.keys()].flatMap(s => s === STORAGE_CLOUD_SLOT
+      ? [storageKey(), storageKey() + '_bak', storageUpdatedKey(), STORAGE_SYNCED_KEY]
+      : [SLOT_KEY_PREFIX + s]);
+    const old = keys.map(k => [k, localStorage.getItem(k)]);
+    try {
+      for (const slot of local.keys()) {
+        const data = remote.slots[slot].data;
+        if (slot === STORAGE_CLOUD_SLOT) {
+          if (!writeStorageLocal(data.items, data.updatedAt, null, uid)) throw Error('Склад не записан');
+          localStorage.setItem(STORAGE_SYNCED_KEY, uid);
+        } else if (!writeSlot(slot, data)) throw Error('Герой не записан');
+      }
+      q.jobs = [];
+      delete q.conflict;
+      storeSaveQueue(uid, q);
+    } catch (error) {
+      for (const [k,v] of old) if (v === null) localStorage.removeItem(k);
+      for (const [k,v] of old) if (v !== null) localStorage.setItem(k,v);
+      throw error;
     }
-  }
-  if (choice === '2') q.jobs = [];
-  else {
+  } else {
     const bases = { ...q.versions };
     for (const job of q.jobs) {
       job.id = crypto.randomUUID();
@@ -773,13 +804,16 @@ async function resolveSaveQueue() {
         bases[c.slot] = job.id;
       }
     }
+    delete q.conflict;
+    storeSaveQueue(uid, q);
   }
-  delete q.conflict;
-  storeSaveQueue(uid, q);
   cloudSlotsCache = remote.slots;
-  if (q.jobs.length) await flushSaveQueue();
+  if (q.jobs.length) {
+    const sent = await flushSaveQueue();
+    if (!sent.ok || cloudUser?.id !== uid) return false;
+  }
   renderSlots();
-  return false;
+  return true;
 }
 
 let cloudSending = null;
@@ -804,6 +838,11 @@ async function sendSaveQueue(uid) {
     if (error?.message === 'uw_conflict') {
       latest.conflict = true;
       storeSaveQueue(uid, latest);
+      const remote = await cloudFetchAllSlots();
+      if (cloudUser?.id !== uid) break;
+      const current = readSaveQueue(uid);
+      if (!current.conflict) continue;
+      if (remote.ok && acceptMatchingQueue(uid, current, remote.slots)) return { ok:true };
       continue;
     }
     if (error || !stamp) throw Error(error?.message || 'Нет подтверждения записи');
@@ -908,11 +947,12 @@ async function cloudPrefetchSlots() {
   const run = (async () => {
     const uid = cloudUser.id;
     const before = readSaveQueue(uid);
-    if (before.jobs.length) void flushSaveQueue();
+    if (before.jobs.length && !before.conflict) void flushSaveQueue();
     const res = await cloudFetchAllSlots();
     if (cloudUser?.id !== uid) return { ok: false };
     if (res.ok) {
       const q = readSaveQueue(uid);
+      if (q.conflict && saveValueEqual(before, q)) acceptMatchingQueue(uid, q, res.slots);
       for (let i = 0; i < SLOT_COUNT; i++) {
         if (before.versions[i] !== q.versions[i]) {
           if (cloudSlotsCache[i]) res.slots[i] = cloudSlotsCache[i];
@@ -977,112 +1017,6 @@ function cloudClearCache() {
 //  ЭТАП 4.1: СРАВНЕНИЕ ЛОКАЛЬНОГО И ОБЛАЧНОГО СЛОТОВ
 // ========================================================
 
-const CLOUD_CONFLICT_THRESHOLD_MS = 5 * 1000;
-
-function cloudDiffMs(isoA, isoB) {
-  if (!isoA || !isoB) return Infinity;
-  const tA = new Date(isoA).getTime();
-  const tB = new Date(isoB).getTime();
-  if (isNaN(tA) || isNaN(tB)) return Infinity;
-  return Math.abs(tA - tB);
-}
-
-function cloudIsProbablySameTime(isoA, isoB) {
-  return cloudDiffMs(isoA, isoB) <= CLOUD_CONFLICT_THRESHOLD_MS;
-}
-
-function cloudDescribeSave(payload) {
-  if (!payload || !payload.player) return null;
-
-  const p = payload.player;
-  const cls = (typeof CLASSES !== 'undefined' && CLASSES[p.classId]) ? CLASSES[p.classId].name : '—';
-  const race = (typeof RACES !== 'undefined' && RACES[p.raceId]) ? RACES[p.raceId].name : '—';
-
-  return {
-    name: p.name || 'Безымянный',
-    classId: p.classId || null,
-    className: cls,
-    raceId: p.raceId || 'human',
-    raceName: race,
-    level: p.level || 1,
-  };
-}
-
-function cloudCompareSlots(slotIndex) {
-  let localPayload = null;
-  let localUpdatedAt = null;
-
-  if (typeof readSlot === 'function') {
-    localPayload = readSlot(slotIndex);
-    if (localPayload) {
-      localUpdatedAt = localPayload.updatedAt || null;
-    }
-  }
-
-  const cached = cloudGetCachedSlot(slotIndex);
-  let cloudPayload = null;
-  let cloudUpdatedAt = null;
-
-  if (cached) {
-    cloudPayload = cached.data || null;
-    cloudUpdatedAt = cached.updatedAt || null;
-  }
-
-  const known = cloudIsReady() ? readSaveQueue(cloudUser.id).versions[slotIndex] : undefined;
-  const changed = cached?.revision && known !== undefined && cached.revision !== known;
-  const hasLocal = !!localPayload;
-  const hasCloud = !!cloudPayload;
-
-  let status = 'none';
-  if (hasLocal && !hasCloud) status = 'only-local';
-  else if (!hasLocal && hasCloud) status = 'only-cloud';
-  else if (hasLocal && hasCloud) {
-    status = !changed && cloudIsProbablySameTime(localUpdatedAt, cloudUpdatedAt)
-      ? 'both-same'
-      : 'both-diff';
-  }
-
-  const diffMs = (hasLocal && hasCloud)
-    ? cloudDiffMs(localUpdatedAt, cloudUpdatedAt)
-    : Infinity;
-
-  let newer = null;
-  if (status === 'both-diff') {
-    const tLocal = new Date(localUpdatedAt).getTime();
-    const tCloud = new Date(cloudUpdatedAt).getTime();
-    if (!isNaN(tLocal) && !isNaN(tCloud)) {
-      newer = tLocal > tCloud ? 'local' : 'cloud';
-    } else {
-      newer = 'local';
-    }
-  }
-
-  if (changed && status === 'both-diff') newer = 'cloud';
-  return {
-    status,
-    local: hasLocal
-      ? { payload: localPayload, updatedAt: localUpdatedAt, info: cloudDescribeSave(localPayload) }
-      : null,
-    cloud: hasCloud
-      ? { payload: cloudPayload, updatedAt: cloudUpdatedAt, info: cloudDescribeSave(cloudPayload) }
-      : null,
-    diffMs,
-    newer,
-  };
-}
-
-// v0.36.4: спрашивать игрока только когда молча взять свежий сейв опасно:
-// свежий — другой герой (имя, раса, класс) или у него уровень НИЖЕ, чем у старого.
-// Во всех остальных случаях берём свежий сам (старый остаётся запасной копией).
-function cloudConflictIsRisky(cmp) {
-  if (!cmp || cmp.status !== 'both-diff' || !cmp.local || !cmp.cloud) return false;
-  const fresh = cmp.newer === 'cloud' ? cmp.cloud.info : cmp.local.info;
-  const old = cmp.newer === 'cloud' ? cmp.local.info : cmp.cloud.info;
-  if (!fresh || !old) return true;
-  if (fresh.name !== old.name || fresh.classId !== old.classId || fresh.raceId !== old.raceId) return true;
-  return (fresh.level || 1) < (old.level || 1);
-}
-
 function cloudFormatDate(isoString) {
   if (!isoString) return '—';
   const d = new Date(isoString);
@@ -1098,138 +1032,6 @@ function cloudFormatDate(isoString) {
 
   return `${day}.${mon}.${year}, ${hour}:${min}:${sec}`;
 }
-
-// ========================================================
-//  ЭТАП 4.2: МОДАЛКА РАЗРЕШЕНИЯ КОНФЛИКТОВ
-// ========================================================
-
-let __cloudConflictContext = null;
-
-function cloudShowConflictModal(slotIndex, onChoose, onCancel) {
-  const overlay = document.getElementById('cloud-conflict-overlay');
-  if (!overlay) {
-    console.warn('[cloud] модалка конфликта не найдена в DOM');
-    return;
-  }
-
-  const cmp = cloudCompareSlots(slotIndex);
-  __cloudConflictContext = { slotIndex, onChoose, onCancel, cmp };
-
-  const localInfo = document.getElementById('conflict-local-info');
-  const localTime = document.getElementById('conflict-local-time');
-  const localBadge = document.getElementById('conflict-local-badge');
-  const localCard = document.getElementById('conflict-local-card');
-
-  if (cmp.local && cmp.local.info) {
-    localInfo.innerHTML = `
-      <span class="name">${escapeHtml(cmp.local.info.name)}</span>
-      <div class="line">${cmp.local.info.raceName} · ${cmp.local.info.className}</div>
-      <div class="line">Уровень: ${cmp.local.info.level}</div>
-    `;
-    localTime.textContent = `Обновлён: ${cloudFormatDate(cmp.local.updatedAt)}`;
-    localCard.style.display = 'block';
-  } else {
-    localInfo.innerHTML = `<div class="line">Нет локального сейва</div>`;
-    localTime.textContent = '';
-    localCard.style.display = 'none';
-  }
-
-  const cloudInfo = document.getElementById('conflict-cloud-info');
-  const cloudTime = document.getElementById('conflict-cloud-time');
-  const cloudBadge = document.getElementById('conflict-cloud-badge');
-  const cloudCard = document.getElementById('conflict-cloud-card');
-
-  if (cmp.cloud && cmp.cloud.info) {
-    cloudInfo.innerHTML = `
-      <span class="name">${escapeHtml(cmp.cloud.info.name)}</span>
-      <div class="line">${cmp.cloud.info.raceName} · ${cmp.cloud.info.className}</div>
-      <div class="line">Уровень: ${cmp.cloud.info.level}</div>
-    `;
-    cloudTime.textContent = `Обновлён: ${cloudFormatDate(cmp.cloud.updatedAt)}`;
-    cloudCard.style.display = 'block';
-  } else {
-    cloudInfo.innerHTML = `<div class="line">Нет облачного сейва</div>`;
-    cloudTime.textContent = '';
-    cloudCard.style.display = 'none';
-  }
-
-  localCard.classList.remove('newer');
-  cloudCard.classList.remove('newer');
-  localBadge.classList.remove('visible');
-  cloudBadge.classList.remove('visible');
-
-  if (cmp.newer === 'local') {
-    localCard.classList.add('newer');
-    localBadge.textContent = 'свежее';
-    localBadge.classList.add('visible');
-  } else if (cmp.newer === 'cloud') {
-    cloudCard.classList.add('newer');
-    cloudBadge.textContent = 'свежее';
-    cloudBadge.classList.add('visible');
-  }
-
-  const hint = document.getElementById('cloud-conflict-hint');
-  const freshInfo = cmp.newer === 'cloud' ? (cmp.cloud && cmp.cloud.info) : (cmp.local && cmp.local.info);
-  const oldInfo = cmp.newer === 'cloud' ? (cmp.local && cmp.local.info) : (cmp.cloud && cmp.cloud.info);
-  if (freshInfo && oldInfo && (freshInfo.name !== oldInfo.name || freshInfo.classId !== oldInfo.classId || freshInfo.raceId !== oldInfo.raceId)) {
-    hint.innerHTML = '⚠ <b>Здесь два разных героя.</b> Выберите, кого оставить в этой ячейке — второй сохранится запасной копией.';
-  } else if (freshInfo && oldInfo && (freshInfo.level || 1) < (oldInfo.level || 1)) {
-    hint.innerHTML = `⚠ <b>У более свежего сейва уровень ниже</b> (${freshInfo.level} против ${oldInfo.level}). Похоже, где-то играли старой копией — выберите сами.`;
-  } else if (cmp.newer === 'local') {
-    hint.innerHTML = '💡 <b>Локальный сейв свежее.</b> Скорее всего, он более актуален.';
-  } else if (cmp.newer === 'cloud') {
-    hint.innerHTML = '💡 <b>Облачный сейв свежее.</b> Возможно, вы играли с другого устройства.';
-  } else {
-    hint.textContent = 'Время обновления одинаковое. Выбирайте по уровню и персонажу.';
-  }
-
-  overlay.classList.add('active');
-}
-
-function cloudConflictCancel() {
-  const overlay = document.getElementById('cloud-conflict-overlay');
-  if (overlay) overlay.classList.remove('active');
-
-  const ctx = __cloudConflictContext;
-  __cloudConflictContext = null;
-
-  if (ctx && typeof ctx.onCancel === 'function') {
-    ctx.onCancel();
-  }
-}
-
-function cloudConflictChoose(source) {
-  const overlay = document.getElementById('cloud-conflict-overlay');
-  if (overlay) overlay.classList.remove('active');
-
-  const ctx = __cloudConflictContext;
-  __cloudConflictContext = null;
-
-  if (!ctx) return;
-
-  if (source === 'cloud') {
-    if (typeof ctx.onChoose === 'function') {
-      ctx.onChoose('cloud');
-    }
-    return;
-  }
-
-  if (typeof ctx.onChoose === 'function') {
-    ctx.onChoose('local');
-  }
-}
-
-document.addEventListener('click', (e) => {
-  const overlay = document.getElementById('cloud-conflict-overlay');
-  if (!overlay || !overlay.classList.contains('active')) return;
-  if (e.target === overlay) cloudConflictCancel();
-});
-
-document.addEventListener('keydown', (e) => {
-  if (e.key !== 'Escape') return;
-  const overlay = document.getElementById('cloud-conflict-overlay');
-  if (overlay && overlay.classList.contains('active')) cloudConflictCancel();
-});
 
 // ========================================================
 //  УР.2.2: МИГРАЦИЯ ЛОКАЛЬНЫХ СЕЙВОВ В ОБЛАКО

@@ -1,4 +1,4 @@
-// L2 BROWSER — СБОРКА v0.53.0 (build.js; правки — в js/**, а не сюда). Файлов: 119
+// L2 BROWSER — СБОРКА v0.53.1 (build.js; правки — в js/**, а не сюда). Файлов: 120
 // ==== ФАЙЛ js/data/config.js ====
 const CHEAT_MULTIPLIER = 10;
 const PROFICIENCY_MAX_LEVEL = 100;
@@ -6467,6 +6467,12 @@ return Math.min(50, total);
 // ==== ФАЙЛ js/data/changelog.js ====
 const CHANGELOG = [
 {
+version: 'v0.53.1', date: '22.12.2026', title: 'Выбор сохранения',
+changes: [
+{ icon: '☁', text: 'Одинаковые записи синхронизируются без вопроса. Если прогресс различается, сравните героев и склад и выберите версию кнопкой. Решение можно отложить.' },
+],
+},
+{
 version: "v0.53.0", date: "22.12.2026", title: "Сердце Чрева",
 changes: [
 { icon: "⚔", text: "В Чреве зверя открылось логово Матки. Выбирай цели, следи за предупреждением и защищайся от Схлопывания." },
@@ -11476,6 +11482,130 @@ cloudPushLeaderboard(forceLeaderboard === true);
 
 ;
 
+// ==== ФАЙЛ js/systems/save-choice.js ====
+function saveValueEqual(a, b) {
+if (a === b) return true;
+if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return false;
+const keys = Object.keys(a);
+return keys.length === Object.keys(b).length &&
+keys.every(k => Object.hasOwn(b, k) && saveValueEqual(a[k], b[k]));
+}
+function sameSave(a, b, slot) {
+if (!a || !b) return false;
+if (slot === STORAGE_CLOUD_SLOT) {
+if (!Array.isArray(a.items) || !Array.isArray(b.items)) return false;
+} else if (!a.player || !b.player || (a.uid && b.uid && a.uid !== b.uid)) return false;
+function content({ updatedAt, uid, cloudSeen, storageTransferId, ...rest }) { return rest; }
+return saveValueEqual(content(a), content(b));
+}
+function saveChoiceSection(slot, local, row, time) {
+const storage = slot === STORAGE_CLOUD_SLOT;
+const remote = row?.data;
+const section = document.createElement('section');
+function add(parent, tag, text, cls) {
+const node = document.createElement(tag);
+if (cls) node.className = cls;
+node.textContent = text;
+parent.append(node);
+return node;
+}
+const head = add(section, 'h3', storage ? 'Общий склад' : 'Герой ' + (slot + 1));
+if (sameSave(local, remote, slot)) {
+add(head, 'small', 'Совпадает');
+return section;
+}
+const grid = add(section, 'div', '', 'save-grid');
+function line(label, a, b, cls = '') {
+add(grid, 'span', label);
+return [a,b].map(value => add(grid, 'div', value ?? '—', cls));
+}
+line('', 'Устройство', 'Облако', 'save-source');
+const sides = [local, remote];
+const num = n => Number.isFinite(n) ? n.toLocaleString('ru-RU') : '—';
+if (!storage) {
+const players = sides.map(x => x?.player);
+const names = line('', ...players.map(p => p ? p.name || 'Герой' : 'Нет записи'), 'save-name');
+players.forEach((p,i) => {
+if (!p) return;
+const src = getHeroPortrait(p.raceId, p.classId, p.subclass);
+if (src) {
+const image = new Image();
+image.alt = '';
+image.src = src;
+names[i].prepend(image);
+}
+add(names[i], 'small', [RACES[p.raceId]?.name, SUBCLASSES[p.subclass]?.name || CLASSES[p.classId]?.name].filter(Boolean).join(' · '));
+});
+for (const [label,key] of [['Уровень','level'],['Опыт','xp'],['Оболы','gold']]) {
+line(label, ...players.map(p => num(p?.[key])));
+}
+if (players.some(p => p?.matriarchSlain)) line('Глава I', ...players.map(p => !p ? '—' : p.matriarchSlain ? 'Пройдена' : 'В пути'));
+} else {
+line('Занято', ...sides.map(x => x?.items ? num(x.items.filter(Boolean).length) : 'Нет записи'));
+line('Предметы', ...sides.map(x => x?.items ? num(x.items.reduce((n,i) => n + (i ? Number(i.qty ?? 1) : 0), 0)) : '—'));
+}
+const stamps = [time, row?.updatedAt];
+const cells = line('Запись', ...stamps.map(cloudFormatDate), 'save-date');
+const delta = Date.parse(stamps[0]) - Date.parse(stamps[1]);
+if (Number.isFinite(delta) && Math.abs(delta) >= 1000) add(cells[delta > 0 ? 0 : 1], 'small', 'Новее по времени');
+if (remote) {
+const fields = storage ? {items:'содержимое склада'} : {
+inventory:'рюкзак', equipment:'снаряжение', quests:'поручения', learnedSkills:'навыки',
+currentLocation:'локация', monsterKills:'убийства', cardAlbum:'карты', hp:'здоровье', mp:'мана',
+xp:'опыт', gold:'оболы', level:'уровень', matriarchSlain:'финал главы'
+};
+const [a,b] = storage ? sides : sides.map(x => x.player);
+const diff = Object.keys(fields).filter(k => !saveValueEqual(a?.[k], b?.[k])).map(k => fields[k]);
+if (!storage && !saveValueEqual(local.battle, remote.battle)) diff.push('бой');
+add(section, 'p', diff.length ? 'Различия — ' + diff.join(', ') : 'Есть различия в других данных сохранения.', 'save-diff');
+}
+return section;
+}
+function missingSaveChoice(entries, slots) {
+return [...entries.keys()].some(s => {
+const data = slots[s]?.data;
+return s === STORAGE_CLOUD_SLOT ? !validStorage(data?.items) :
+!data?.player || typeof data.player !== 'object' || Array.isArray(data.player);
+});
+}
+function askSaveChoice(entries, slots, times) {
+const dialog = document.getElementById('save-choice');
+if (dialog.open) return Promise.resolve(null);
+const list = dialog.querySelector('.save-list');
+list.replaceChildren(...Array.from(entries, ([slot, data]) => saveChoiceSection(slot, data, slots[slot], times.get(slot))));
+const incomplete = missingSaveChoice(entries, slots);
+dialog.querySelector('[value="cloud"]').disabled = incomplete;
+dialog.querySelector('.save-note').textContent = incomplete
+? 'В облаке есть не все записи. Можно оставить данные устройства или отложить выбор.'
+: (entries.size > 1 ? 'Выбор действует на все записи ниже. ' : '') +
+'Выбранная версия заменит другую. Перед заменой игра сохранит резервную копию на устройстве.';
+dialog.returnValue = '';
+return new Promise(resolve => {
+dialog.addEventListener('close', () => resolve(dialog.returnValue || null), {once:true});
+dialog.showModal();
+list.scrollTop = 0;
+});
+}
+async function checkedSaveChoice(uid, entries, slots, times, queue) {
+const snapshot = () => [...entries.keys()].map(s =>
+localStorage.getItem(s === STORAGE_CLOUD_SLOT ? storageKey() : SLOT_KEY_PREFIX + s));
+const before = snapshot();
+const choice = await askSaveChoice(entries, slots, times);
+if (!['local','cloud'].includes(choice) || cloudUser?.id !== uid) return null;
+if (choice === 'cloud' && missingSaveChoice(entries, slots)) return null;
+const fresh = await cloudFetchAllSlots();
+if (cloudUser?.id !== uid) return null;
+if (!fresh.ok || !saveValueEqual(queue, readSaveQueue(uid)) || !saveValueEqual(before, snapshot()) ||
+[...entries.keys()].some(s => !saveValueEqual(slots[s], fresh.slots[s]))) {
+showToast('⚠', 'Не удалось подтвердить версии. Откройте сравнение ещё раз.');
+if (fresh.ok) cloudSlotsCache = fresh.slots;
+return null;
+}
+return choice;
+}
+
+;
+
 // ==== ФАЙЛ js/systems/cloud.js ====
 const SUPABASE_URL = 'https://duczivjvdjwzarfqfxso.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_vdpufq3NkcfA-3-6C3h2tg_9sajC9qg';
@@ -12010,7 +12140,7 @@ for (const job of q.jobs) {
 if (job.changes.some(c => c.slot === slot)) change.base = job.id;
 }
 }
-q.jobs.push({ id, changes });
+q.jobs.push({ id, changes, queuedAt: new Date().toISOString() });
 storeSaveQueue(uid, q);
 }
 function cancelQueuedTransfer(uid, id) {
@@ -12018,6 +12148,32 @@ const q = readSaveQueue(uid);
 if (q.jobs.at(-1)?.id !== id) return;
 q.jobs.pop();
 storeSaveQueue(uid, q);
+}
+function queuedSaves(q) {
+const local = new Map(), times = new Map();
+for (const job of q.jobs) for (const c of job.changes) {
+local.set(c.slot, c.data);
+times.set(c.slot, c.data.updatedAt || job.queuedAt ||
+(c.slot === STORAGE_CLOUD_SLOT ? getStorageLocalUpdatedAt() : readSlotUpdatedAt(c.slot)));
+}
+return { local, times };
+}
+function acceptMatchingQueue(uid, q, slots) {
+if (cloudUser?.id !== uid || !q.conflict || !q.jobs.length) return false;
+const { local } = queuedSaves(q);
+for (const [slot,data] of local) {
+if (!sameSave(data, slots[slot]?.data, slot)) return false;
+}
+for (const slot of local.keys()) {
+q.versions[slot] = slots[slot].revision ?? null;
+if (slot === STORAGE_CLOUD_SLOT) localStorage.setItem(STORAGE_SYNCED_KEY, uid);
+else SLOT_CLOUD_SEEN[slot] = true;
+}
+q.jobs = [];
+delete q.conflict;
+storeSaveQueue(uid, q);
+for (const slot of local.keys()) cloudSlotsCache[slot] = slots[slot];
+return true;
 }
 async function resolveSaveQueue() {
 const uid = cloudUser.id;
@@ -12028,37 +12184,37 @@ showToast('⚠', 'Для сравнения сохранений нужна св
 return false;
 }
 const q = readSaveQueue(uid);
-if (!q.conflict) return true;
-const local = new Map();
-for (const job of q.jobs) for (const c of job.changes) local.set(c.slot, c.data);
-const describe = (slot, data) => !data ? 'нет записи' : slot === STORAGE_CLOUD_SLOT
-? (data.items?.length ?? 0) + ' яч.' : (data.player?.name || 'Герой') + ' ур. ' + (data.player?.level ?? '?');
-const lines = [...local].map(([slot, data]) =>
-(slot === STORAGE_CLOUD_SLOT ? 'Склад' : 'Герой ' + (slot + 1)) + ' — ' +
-describe(slot, data) + ' / ' + describe(slot, remote.slots[slot]?.data));
-const choice = prompt(['Сохранения различаются. На устройстве / в облаке', ...lines,
-'1 — оставить данные устройства и заменить облачные для всех указанных записей.',
-'2 — загрузить все указанные записи из облака вместо местных.',
-'Отмена — сохранить обе версии и отложить выбор.'].join('\n'));
-if (choice !== '1' && choice !== '2') return false;
-if (choice === '2' && [...local.keys()].some(s => !remote.slots[s]?.data)) {
-showToast('⚠', 'В облаке неполный набор записей. Обе версии сохранены.');
-return false;
-}
-localStorage.setItem(saveQueueKey(uid) + '_conflict_' + q.jobs[0].id,
-JSON.stringify({ queue: q, remote: remote.slots }));
+if (!q.conflict || acceptMatchingQueue(uid, q, remote.slots)) return true;
+const {local,times} = queuedSaves(q);
+if (!local.size) return false;
+const choice = await checkedSaveChoice(uid, local, remote.slots, times, q);
+if (!choice || cloudUser?.id !== uid) return false;
+if (choice === 'cloud' && [...local.keys()].some(s => !remote.slots[s]?.data)) return false;
+const backup = saveQueueKey(uid) + '_conflict_' + q.jobs[0].id;
+localStorage.setItem(backup, JSON.stringify({ queue:q, remote:remote.slots }));
+for (const slot of local.keys()) q.versions[slot] = remote.slots[slot]?.revision ?? null;
+if (choice === 'cloud') {
+const keys = [...local.keys()].flatMap(s => s === STORAGE_CLOUD_SLOT
+? [storageKey(), storageKey() + '_bak', storageUpdatedKey(), STORAGE_SYNCED_KEY]
+: [SLOT_KEY_PREFIX + s]);
+const old = keys.map(k => [k, localStorage.getItem(k)]);
+try {
 for (const slot of local.keys()) {
-const row = remote.slots[slot];
-q.versions[slot] = row?.revision ?? null;
-if (choice === '2') {
+const data = remote.slots[slot].data;
 if (slot === STORAGE_CLOUD_SLOT) {
-if (!writeStorageLocal(row.data.items, row.data.updatedAt, null, uid)) return false;
+if (!writeStorageLocal(data.items, data.updatedAt, null, uid)) throw Error('Склад не записан');
 localStorage.setItem(STORAGE_SYNCED_KEY, uid);
-} else if (!writeSlot(slot, row.data)) return false;
+} else if (!writeSlot(slot, data)) throw Error('Герой не записан');
 }
+q.jobs = [];
+delete q.conflict;
+storeSaveQueue(uid, q);
+} catch (error) {
+for (const [k,v] of old) if (v === null) localStorage.removeItem(k);
+for (const [k,v] of old) if (v !== null) localStorage.setItem(k,v);
+throw error;
 }
-if (choice === '2') q.jobs = [];
-else {
+} else {
 const bases = { ...q.versions };
 for (const job of q.jobs) {
 job.id = crypto.randomUUID();
@@ -12067,13 +12223,16 @@ c.base = bases[c.slot];
 bases[c.slot] = job.id;
 }
 }
-}
 delete q.conflict;
 storeSaveQueue(uid, q);
+}
 cloudSlotsCache = remote.slots;
-if (q.jobs.length) await flushSaveQueue();
+if (q.jobs.length) {
+const sent = await flushSaveQueue();
+if (!sent.ok || cloudUser?.id !== uid) return false;
+}
 renderSlots();
-return false;
+return true;
 }
 let cloudSending = null;
 let cloudRetryTimer = null;
@@ -12096,6 +12255,11 @@ if (latest.jobs[0]?.id !== job.id) continue;
 if (error?.message === 'uw_conflict') {
 latest.conflict = true;
 storeSaveQueue(uid, latest);
+const remote = await cloudFetchAllSlots();
+if (cloudUser?.id !== uid) break;
+const current = readSaveQueue(uid);
+if (!current.conflict) continue;
+if (remote.ok && acceptMatchingQueue(uid, current, remote.slots)) return { ok:true };
 continue;
 }
 if (error || !stamp) throw Error(error?.message || 'Нет подтверждения записи');
@@ -12183,11 +12347,12 @@ if (typeof slotsClaimForAccount === 'function') slotsClaimForAccount();
 const run = (async () => {
 const uid = cloudUser.id;
 const before = readSaveQueue(uid);
-if (before.jobs.length) void flushSaveQueue();
+if (before.jobs.length && !before.conflict) void flushSaveQueue();
 const res = await cloudFetchAllSlots();
 if (cloudUser?.id !== uid) return { ok: false };
 if (res.ok) {
 const q = readSaveQueue(uid);
+if (q.conflict && saveValueEqual(before, q)) acceptMatchingQueue(uid, q, res.slots);
 for (let i = 0; i < SLOT_COUNT; i++) {
 if (before.versions[i] !== q.versions[i]) {
 if (cloudSlotsCache[i]) res.slots[i] = cloudSlotsCache[i];
@@ -12237,93 +12402,6 @@ return { uploaded, removed };
 function cloudClearCache() {
 cloudSlotsCache = {};
 }
-const CLOUD_CONFLICT_THRESHOLD_MS = 5 * 1000;
-function cloudDiffMs(isoA, isoB) {
-if (!isoA || !isoB) return Infinity;
-const tA = new Date(isoA).getTime();
-const tB = new Date(isoB).getTime();
-if (isNaN(tA) || isNaN(tB)) return Infinity;
-return Math.abs(tA - tB);
-}
-function cloudIsProbablySameTime(isoA, isoB) {
-return cloudDiffMs(isoA, isoB) <= CLOUD_CONFLICT_THRESHOLD_MS;
-}
-function cloudDescribeSave(payload) {
-if (!payload || !payload.player) return null;
-const p = payload.player;
-const cls = (typeof CLASSES !== 'undefined' && CLASSES[p.classId]) ? CLASSES[p.classId].name : '—';
-const race = (typeof RACES !== 'undefined' && RACES[p.raceId]) ? RACES[p.raceId].name : '—';
-return {
-name: p.name || 'Безымянный',
-classId: p.classId || null,
-className: cls,
-raceId: p.raceId || 'human',
-raceName: race,
-level: p.level || 1,
-};
-}
-function cloudCompareSlots(slotIndex) {
-let localPayload = null;
-let localUpdatedAt = null;
-if (typeof readSlot === 'function') {
-localPayload = readSlot(slotIndex);
-if (localPayload) {
-localUpdatedAt = localPayload.updatedAt || null;
-}
-}
-const cached = cloudGetCachedSlot(slotIndex);
-let cloudPayload = null;
-let cloudUpdatedAt = null;
-if (cached) {
-cloudPayload = cached.data || null;
-cloudUpdatedAt = cached.updatedAt || null;
-}
-const known = cloudIsReady() ? readSaveQueue(cloudUser.id).versions[slotIndex] : undefined;
-const changed = cached?.revision && known !== undefined && cached.revision !== known;
-const hasLocal = !!localPayload;
-const hasCloud = !!cloudPayload;
-let status = 'none';
-if (hasLocal && !hasCloud) status = 'only-local';
-else if (!hasLocal && hasCloud) status = 'only-cloud';
-else if (hasLocal && hasCloud) {
-status = !changed && cloudIsProbablySameTime(localUpdatedAt, cloudUpdatedAt)
-? 'both-same'
-: 'both-diff';
-}
-const diffMs = (hasLocal && hasCloud)
-? cloudDiffMs(localUpdatedAt, cloudUpdatedAt)
-: Infinity;
-let newer = null;
-if (status === 'both-diff') {
-const tLocal = new Date(localUpdatedAt).getTime();
-const tCloud = new Date(cloudUpdatedAt).getTime();
-if (!isNaN(tLocal) && !isNaN(tCloud)) {
-newer = tLocal > tCloud ? 'local' : 'cloud';
-} else {
-newer = 'local';
-}
-}
-if (changed && status === 'both-diff') newer = 'cloud';
-return {
-status,
-local: hasLocal
-? { payload: localPayload, updatedAt: localUpdatedAt, info: cloudDescribeSave(localPayload) }
-: null,
-cloud: hasCloud
-? { payload: cloudPayload, updatedAt: cloudUpdatedAt, info: cloudDescribeSave(cloudPayload) }
-: null,
-diffMs,
-newer,
-};
-}
-function cloudConflictIsRisky(cmp) {
-if (!cmp || cmp.status !== 'both-diff' || !cmp.local || !cmp.cloud) return false;
-const fresh = cmp.newer === 'cloud' ? cmp.cloud.info : cmp.local.info;
-const old = cmp.newer === 'cloud' ? cmp.local.info : cmp.cloud.info;
-if (!fresh || !old) return true;
-if (fresh.name !== old.name || fresh.classId !== old.classId || fresh.raceId !== old.raceId) return true;
-return (fresh.level || 1) < (old.level || 1);
-}
 function cloudFormatDate(isoString) {
 if (!isoString) return '—';
 const d = new Date(isoString);
@@ -12337,113 +12415,6 @@ const min = pad(d.getMinutes());
 const sec = pad(d.getSeconds());
 return `${day}.${mon}.${year}, ${hour}:${min}:${sec}`;
 }
-let __cloudConflictContext = null;
-function cloudShowConflictModal(slotIndex, onChoose, onCancel) {
-const overlay = document.getElementById('cloud-conflict-overlay');
-if (!overlay) {
-console.warn('[cloud] модалка конфликта не найдена в DOM');
-return;
-}
-const cmp = cloudCompareSlots(slotIndex);
-__cloudConflictContext = { slotIndex, onChoose, onCancel, cmp };
-const localInfo = document.getElementById('conflict-local-info');
-const localTime = document.getElementById('conflict-local-time');
-const localBadge = document.getElementById('conflict-local-badge');
-const localCard = document.getElementById('conflict-local-card');
-if (cmp.local && cmp.local.info) {
-localInfo.innerHTML = `
-      <span class="name">${escapeHtml(cmp.local.info.name)}</span>
-      <div class="line">${cmp.local.info.raceName} · ${cmp.local.info.className}</div>
-      <div class="line">Уровень: ${cmp.local.info.level}</div>
-    `;
-localTime.textContent = `Обновлён: ${cloudFormatDate(cmp.local.updatedAt)}`;
-localCard.style.display = 'block';
-} else {
-localInfo.innerHTML = `<div class="line">Нет локального сейва</div>`;
-localTime.textContent = '';
-localCard.style.display = 'none';
-}
-const cloudInfo = document.getElementById('conflict-cloud-info');
-const cloudTime = document.getElementById('conflict-cloud-time');
-const cloudBadge = document.getElementById('conflict-cloud-badge');
-const cloudCard = document.getElementById('conflict-cloud-card');
-if (cmp.cloud && cmp.cloud.info) {
-cloudInfo.innerHTML = `
-      <span class="name">${escapeHtml(cmp.cloud.info.name)}</span>
-      <div class="line">${cmp.cloud.info.raceName} · ${cmp.cloud.info.className}</div>
-      <div class="line">Уровень: ${cmp.cloud.info.level}</div>
-    `;
-cloudTime.textContent = `Обновлён: ${cloudFormatDate(cmp.cloud.updatedAt)}`;
-cloudCard.style.display = 'block';
-} else {
-cloudInfo.innerHTML = `<div class="line">Нет облачного сейва</div>`;
-cloudTime.textContent = '';
-cloudCard.style.display = 'none';
-}
-localCard.classList.remove('newer');
-cloudCard.classList.remove('newer');
-localBadge.classList.remove('visible');
-cloudBadge.classList.remove('visible');
-if (cmp.newer === 'local') {
-localCard.classList.add('newer');
-localBadge.textContent = 'свежее';
-localBadge.classList.add('visible');
-} else if (cmp.newer === 'cloud') {
-cloudCard.classList.add('newer');
-cloudBadge.textContent = 'свежее';
-cloudBadge.classList.add('visible');
-}
-const hint = document.getElementById('cloud-conflict-hint');
-const freshInfo = cmp.newer === 'cloud' ? (cmp.cloud && cmp.cloud.info) : (cmp.local && cmp.local.info);
-const oldInfo = cmp.newer === 'cloud' ? (cmp.local && cmp.local.info) : (cmp.cloud && cmp.cloud.info);
-if (freshInfo && oldInfo && (freshInfo.name !== oldInfo.name || freshInfo.classId !== oldInfo.classId || freshInfo.raceId !== oldInfo.raceId)) {
-hint.innerHTML = '⚠ <b>Здесь два разных героя.</b> Выберите, кого оставить в этой ячейке — второй сохранится запасной копией.';
-} else if (freshInfo && oldInfo && (freshInfo.level || 1) < (oldInfo.level || 1)) {
-hint.innerHTML = `⚠ <b>У более свежего сейва уровень ниже</b> (${freshInfo.level} против ${oldInfo.level}). Похоже, где-то играли старой копией — выберите сами.`;
-} else if (cmp.newer === 'local') {
-hint.innerHTML = '💡 <b>Локальный сейв свежее.</b> Скорее всего, он более актуален.';
-} else if (cmp.newer === 'cloud') {
-hint.innerHTML = '💡 <b>Облачный сейв свежее.</b> Возможно, вы играли с другого устройства.';
-} else {
-hint.textContent = 'Время обновления одинаковое. Выбирайте по уровню и персонажу.';
-}
-overlay.classList.add('active');
-}
-function cloudConflictCancel() {
-const overlay = document.getElementById('cloud-conflict-overlay');
-if (overlay) overlay.classList.remove('active');
-const ctx = __cloudConflictContext;
-__cloudConflictContext = null;
-if (ctx && typeof ctx.onCancel === 'function') {
-ctx.onCancel();
-}
-}
-function cloudConflictChoose(source) {
-const overlay = document.getElementById('cloud-conflict-overlay');
-if (overlay) overlay.classList.remove('active');
-const ctx = __cloudConflictContext;
-__cloudConflictContext = null;
-if (!ctx) return;
-if (source === 'cloud') {
-if (typeof ctx.onChoose === 'function') {
-ctx.onChoose('cloud');
-}
-return;
-}
-if (typeof ctx.onChoose === 'function') {
-ctx.onChoose('local');
-}
-}
-document.addEventListener('click', (e) => {
-const overlay = document.getElementById('cloud-conflict-overlay');
-if (!overlay || !overlay.classList.contains('active')) return;
-if (e.target === overlay) cloudConflictCancel();
-});
-document.addEventListener('keydown', (e) => {
-if (e.key !== 'Escape') return;
-const overlay = document.getElementById('cloud-conflict-overlay');
-if (overlay && overlay.classList.contains('active')) cloudConflictCancel();
-});
 const CLOUD_MIGRATION_FLAG = 'l2browser_migration_done';
 function cloudShouldAskMigration() {
 return localStorage.getItem(CLOUD_MIGRATION_FLAG) !== '1';
@@ -14049,7 +14020,7 @@ card.innerHTML = `
       <button type="button" class="start-button primary slot-play" data-slot-action="play" hidden>Продолжить</button>
     `;
 card.querySelector('.slot-select').onclick = () => selectStartSlot(i);
-card.querySelector('.slot-play').onclick = () => localMeta.used ? onSlotClick(i, true) : loadSlotFromCloudAndStart(i);
+card.querySelector('.slot-play').onclick = () => onSlotClick(i, true);
 card.querySelector('.slot-delete').onclick = () => onSlotDelete(i, name);
 cards.appendChild(card);
 }
@@ -14089,70 +14060,58 @@ if (image.getAttribute('src') !== source) image.src = source;
 let __slotClickBusy = false;
 async function onSlotClick(slotIndex, isUsed) {
 if (__slotClickBusy) return;
-if (cloudIsReady()) {
+if (!cloudIsReady()) {
+if (isUsed) loadSlotAndStart(slotIndex);
+else openCreateScreen(slotIndex);
+return;
+}
 __slotClickBusy = true;
+const uid = cloudUser.id;
 try {
-if (readSaveQueue(cloudUser.id).conflict && !await resolveSaveQueue()) return;
-if (cloudPending(slotIndex)) {
+if (readSaveQueue(uid).conflict && !await resolveSaveQueue()) return;
+if (cloudUser?.id !== uid) return;
+if (isUsed && !cloudPending(slotIndex)) await cloudEnsureFresh(4000);
+if (cloudUser?.id !== uid) return;
+const queue = readSaveQueue(uid);
+if (queue.conflict) return;
 const local = readSlot(slotIndex);
-if (local?.uid === cloudUser.id) loadSlotAndStart(slotIndex);
+if (cloudPending(slotIndex)) {
+if (local?.uid === uid) loadSlotAndStart(slotIndex);
 else showToast('⚠', 'Слот ожидает синхронизации.');
 return;
 }
-} catch (e) {
-console.warn('[cloud] pending save', e);
-showToast('⚠', 'Не удалось проверить сохранения. Проверьте свободное место в браузере.');
-return;
-} finally { __slotClickBusy = false; }
-}
-if (!isUsed) {
-openCreateScreen(slotIndex);
-return;
-}
-if (typeof cloudIsReady === 'function' && cloudIsReady() && typeof cloudCompareSlots === 'function') {
-__slotClickBusy = true;
-try { if (typeof cloudEnsureFresh === 'function') await cloudEnsureFresh(4000); } finally { __slotClickBusy = false; }
-const cmp = cloudCompareSlots(slotIndex);
-if (cmp && cmp.status === 'both-diff') {
-if (typeof cloudConflictIsRisky === 'function' && cloudConflictIsRisky(cmp)) {
-handleSlotConflict(slotIndex, cmp);
-return;
-}
-if (cmp.newer === 'cloud') {
-await loadSlotFromCloudAndStartOverwrite(slotIndex);
-return;
-}
-try { localStorage.setItem(slotBackupKey(slotIndex), JSON.stringify(cmp.cloud.payload)); } catch (e) {}
-loadSlotAndStart(slotIndex);
-if (state.activeSlotIndex === slotIndex) saveCurrentSlot();
-showToast('💾', 'Взято более свежее сохранение с этого устройства');
-return;
-}
-if (cmp && cmp.status === 'only-cloud') {
-loadSlotFromCloudAndStart(slotIndex);
-return;
-}
-}
-loadSlotAndStart(slotIndex);
-}
-function handleSlotConflict(slotIndex, cmp) {
-if (typeof cloudShowConflictModal !== 'function') {
-loadSlotAndStart(slotIndex);
-return;
-}
-cloudShowConflictModal(
-slotIndex,
-(source) => {
-if (source === 'cloud') {
-loadSlotFromCloudAndStartOverwrite(slotIndex);
-} else {
 const row = cloudGetCachedSlot(slotIndex);
-if (row) rememberRevision(slotIndex, row.revision);
-loadSlotAndStart(slotIndex);
+if (!local && !row?.data) {
+if (!isUsed) openCreateScreen(slotIndex);
+else showToast('⚠', 'Сохранение недоступно. Проверьте подключение.');
+return;
 }
-},
-() => {}
-);
+if (!local) { await loadSlotFromCloudAndStart(slotIndex); return; }
+if (local.uid && local.uid !== uid) return;
+if (row?.data && !sameSave(local, row.data, slotIndex)) {
+const choice = await checkedSaveChoice(uid, new Map([[slotIndex,local]]),
+{ [slotIndex]:row }, new Map([[slotIndex,local.updatedAt]]), queue);
+if (!choice || cloudUser?.id !== uid) return;
+if (choice === 'cloud') {
+localStorage.setItem(slotBackupKey(slotIndex), JSON.stringify(local));
+if (!writeSlot(slotIndex, row.data)) {
+showToast('⚠', 'Не удалось сохранить копию. Проверьте свободное место.');
+return;
+}
+} else {
+localStorage.setItem(slotBackupKey(slotIndex), JSON.stringify(row.data));
+}
+rememberRevision(slotIndex, row.revision ?? null);
+loadSlotAndStart(slotIndex);
+if (choice === 'local' && state.activeSlotIndex === slotIndex) saveCurrentSlot();
+return;
+}
+if (row?.data) rememberRevision(slotIndex, row.revision ?? null);
+loadSlotAndStart(slotIndex);
+} catch (e) {
+console.warn('[cloud] slot choice', e);
+showToast('⚠', 'Не удалось проверить сохранения. Проверьте связь и свободное место в браузере.');
+} finally { __slotClickBusy = false; }
 }
 function onSlotDelete(slotIndex, name) {
 if (!confirm(`Удалить персонажа «${name}»? Это действие необратимо.`)) return;
@@ -14256,12 +14215,14 @@ else if (state.battle.waitingForResume && typeof enterRestCamp === 'function') s
 }
 }
 async function loadSlotFromCloudAndStart(slotIndex) {
+const uid = cloudUser?.id;
 if (typeof cloudFetchSlot !== 'function') {
 alert('Облако недоступно');
 return;
 }
 if (typeof showToast === 'function') showToast('☁️', 'Загружаем слот из облака...');
 const res = await cloudFetchSlot(slotIndex);
+if (cloudUser?.id !== uid || readSlot(slotIndex)) return;
 if (!res || !res.ok) {
 alert('Не удалось загрузить слот из облака. Проверьте интернет.');
 return;
@@ -14275,28 +14236,6 @@ if (typeof SLOT_CLOUD_SEEN !== 'undefined') SLOT_CLOUD_SEEN[slotIndex] = true;
 if (cloudPending(slotIndex) || !writeSlot(slotIndex, res.data)) return;
 rememberRevision(slotIndex, res.revision);
 if (typeof showToast === 'function') showToast('☁️', 'Слот загружен из облака');
-loadSlotAndStart(slotIndex);
-}
-async function loadSlotFromCloudAndStartOverwrite(slotIndex) {
-if (typeof cloudFetchSlot !== 'function') {
-alert('Облако недоступно');
-return;
-}
-if (typeof showToast === 'function') showToast('☁️', 'Загружаем облачный сейв...');
-const res = await cloudFetchSlot(slotIndex);
-if (!res || !res.ok) {
-alert('Не удалось загрузить слот из облака. Проверьте интернет.');
-return;
-}
-if (!res.data) {
-alert('В облаке нет этого слота.');
-return;
-}
-backupLocalSlot(slotIndex);
-if (typeof SLOT_CLOUD_SEEN !== 'undefined') SLOT_CLOUD_SEEN[slotIndex] = true;
-if (cloudPending(slotIndex) || !writeSlot(slotIndex, res.data)) return;
-rememberRevision(slotIndex, res.revision);
-if (typeof showToast === 'function') showToast('☁️', 'Облачный сейв загружен');
 loadSlotAndStart(slotIndex);
 }
 function openCreateScreen(slotIndex) {

@@ -179,7 +179,7 @@ function renderSlots() {
       <button type="button" class="start-button primary slot-play" data-slot-action="play" hidden>Продолжить</button>
     `;
     card.querySelector('.slot-select').onclick = () => selectStartSlot(i);
-    card.querySelector('.slot-play').onclick = () => localMeta.used ? onSlotClick(i, true) : loadSlotFromCloudAndStart(i);
+    card.querySelector('.slot-play').onclick = () => onSlotClick(i, true);
     card.querySelector('.slot-delete').onclick = () => onSlotDelete(i, name);
     cards.appendChild(card);
   }
@@ -221,81 +221,63 @@ function selectStartSlot(index) {
   });
 }
 
-// v0.36.4: облако — главное, локальный слот — его копия. Свежий сейв берём сами,
-// спрашиваем только при риске (cloudConflictIsRisky): другой герой или свежий ниже уровнем.
+// Сначала разрешаем связанные записи целиком. Время само по себе не доказывает
+// ни совпадение, ни то, что одну из двух версий можно отбросить.
 let __slotClickBusy = false;
 async function onSlotClick(slotIndex, isUsed) {
   if (__slotClickBusy) return;
-  if (cloudIsReady()) {
-    __slotClickBusy = true;
-    try {
-      if (readSaveQueue(cloudUser.id).conflict && !await resolveSaveQueue()) return;
-      if (cloudPending(slotIndex)) {
-        const local = readSlot(slotIndex);
-        if (local?.uid === cloudUser.id) loadSlotAndStart(slotIndex);
-        else showToast('⚠', 'Слот ожидает синхронизации.');
-        return;
-      }
-    } catch (e) {
-      console.warn('[cloud] pending save', e);
-      showToast('⚠', 'Не удалось проверить сохранения. Проверьте свободное место в браузере.');
-      return;
-    } finally { __slotClickBusy = false; }
-  }
-  if (!isUsed) {
-    openCreateScreen(slotIndex);
+  if (!cloudIsReady()) {
+    if (isUsed) loadSlotAndStart(slotIndex);
+    else openCreateScreen(slotIndex);
     return;
   }
-  if (typeof cloudIsReady === 'function' && cloudIsReady() && typeof cloudCompareSlots === 'function') {
-    __slotClickBusy = true;
-    try { if (typeof cloudEnsureFresh === 'function') await cloudEnsureFresh(4000); } finally { __slotClickBusy = false; }
-    const cmp = cloudCompareSlots(slotIndex);
-
-    if (cmp && cmp.status === 'both-diff') {
-      if (typeof cloudConflictIsRisky === 'function' && cloudConflictIsRisky(cmp)) {
-        handleSlotConflict(slotIndex, cmp);
-        return;
-      }
-      if (cmp.newer === 'cloud') {
-        await loadSlotFromCloudAndStartOverwrite(slotIndex);   // прежний локальный — в запасную копию, тост «Облачный сейв загружен»
-        return;
-      }
-      // Свежее на этом устройстве (облако не успело принять — например, телефон свернули):
-      // облачную версию — в запасную копию, играем локальной и сразу отправляем её в облако.
-      try { localStorage.setItem(slotBackupKey(slotIndex), JSON.stringify(cmp.cloud.payload)); } catch (e) {}
-      loadSlotAndStart(slotIndex);
-      if (state.activeSlotIndex === slotIndex) saveCurrentSlot();
-      showToast('💾', 'Взято более свежее сохранение с этого устройства');
+  __slotClickBusy = true;
+  const uid = cloudUser.id;
+  try {
+    if (readSaveQueue(uid).conflict && !await resolveSaveQueue()) return;
+    if (cloudUser?.id !== uid) return;
+    if (isUsed && !cloudPending(slotIndex)) await cloudEnsureFresh(4000);
+    if (cloudUser?.id !== uid) return;
+    const queue = readSaveQueue(uid);
+    if (queue.conflict) return;
+    const local = readSlot(slotIndex);
+    if (cloudPending(slotIndex)) {
+      if (local?.uid === uid) loadSlotAndStart(slotIndex);
+      else showToast('⚠', 'Слот ожидает синхронизации.');
       return;
     }
-    if (cmp && cmp.status === 'only-cloud') {   // локальной копии нет — подтянуть из облака
-      loadSlotFromCloudAndStart(slotIndex);
+    const row = cloudGetCachedSlot(slotIndex);
+    if (!local && !row?.data) {
+      if (!isUsed) openCreateScreen(slotIndex);
+      else showToast('⚠', 'Сохранение недоступно. Проверьте подключение.');
       return;
     }
-  }
-
-  loadSlotAndStart(slotIndex);
-}
-
-function handleSlotConflict(slotIndex, cmp) {
-  if (typeof cloudShowConflictModal !== 'function') {
-    loadSlotAndStart(slotIndex);
-    return;
-  }
-
-  cloudShowConflictModal(
-    slotIndex,
-    (source) => {
-      if (source === 'cloud') {
-        loadSlotFromCloudAndStartOverwrite(slotIndex);
+    if (!local) { await loadSlotFromCloudAndStart(slotIndex); return; }
+    if (local.uid && local.uid !== uid) return;
+    if (row?.data && !sameSave(local, row.data, slotIndex)) {
+      const choice = await checkedSaveChoice(uid, new Map([[slotIndex,local]]),
+        { [slotIndex]:row }, new Map([[slotIndex,local.updatedAt]]), queue);
+      if (!choice || cloudUser?.id !== uid) return;
+      if (choice === 'cloud') {
+        localStorage.setItem(slotBackupKey(slotIndex), JSON.stringify(local));
+        if (!writeSlot(slotIndex, row.data)) {
+          showToast('⚠', 'Не удалось сохранить копию. Проверьте свободное место.');
+          return;
+        }
       } else {
-        const row = cloudGetCachedSlot(slotIndex);
-        if (row) rememberRevision(slotIndex, row.revision);
-        loadSlotAndStart(slotIndex);
+        localStorage.setItem(slotBackupKey(slotIndex), JSON.stringify(row.data));
       }
-    },
-    () => {}
-  );
+      rememberRevision(slotIndex, row.revision ?? null);
+      loadSlotAndStart(slotIndex);
+      if (choice === 'local' && state.activeSlotIndex === slotIndex) saveCurrentSlot();
+      return;
+    }
+    if (row?.data) rememberRevision(slotIndex, row.revision ?? null);
+    loadSlotAndStart(slotIndex);
+  } catch (e) {
+    console.warn('[cloud] slot choice', e);
+    showToast('⚠', 'Не удалось проверить сохранения. Проверьте связь и свободное место в браузере.');
+  } finally { __slotClickBusy = false; }
 }
 
 function onSlotDelete(slotIndex, name) {
@@ -441,6 +423,7 @@ function finishSlotEntry(opts, resumeTarget) {
 }
 
 async function loadSlotFromCloudAndStart(slotIndex) {
+  const uid = cloudUser?.id;
   if (typeof cloudFetchSlot !== 'function') {
     alert('Облако недоступно');
     return;
@@ -449,6 +432,7 @@ async function loadSlotFromCloudAndStart(slotIndex) {
   if (typeof showToast === 'function') showToast('☁️', 'Загружаем слот из облака...');
 
   const res = await cloudFetchSlot(slotIndex);
+  if (cloudUser?.id !== uid || readSlot(slotIndex)) return;
   if (!res || !res.ok) {
     alert('Не удалось загрузить слот из облака. Проверьте интернет.');
     return;
@@ -464,34 +448,6 @@ async function loadSlotFromCloudAndStart(slotIndex) {
   rememberRevision(slotIndex, res.revision);
 
   if (typeof showToast === 'function') showToast('☁️', 'Слот загружен из облака');
-
-  loadSlotAndStart(slotIndex);
-}
-
-async function loadSlotFromCloudAndStartOverwrite(slotIndex) {
-  if (typeof cloudFetchSlot !== 'function') {
-    alert('Облако недоступно');
-    return;
-  }
-
-  if (typeof showToast === 'function') showToast('☁️', 'Загружаем облачный сейв...');
-
-  const res = await cloudFetchSlot(slotIndex);
-  if (!res || !res.ok) {
-    alert('Не удалось загрузить слот из облака. Проверьте интернет.');
-    return;
-  }
-  if (!res.data) {
-    alert('В облаке нет этого слота.');
-    return;
-  }
-
-  backupLocalSlot(slotIndex);   // v0.36.3: прежнюю локальную копию сохраняем до перезаписи
-  if (typeof SLOT_CLOUD_SEEN !== 'undefined') SLOT_CLOUD_SEEN[slotIndex] = true;   // v0.36.4: этот сейв облако знает
-  if (cloudPending(slotIndex) || !writeSlot(slotIndex, res.data)) return;
-  rememberRevision(slotIndex, res.revision);
-
-  if (typeof showToast === 'function') showToast('☁️', 'Облачный сейв загружен');
 
   loadSlotAndStart(slotIndex);
 }
