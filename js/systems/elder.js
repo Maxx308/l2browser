@@ -24,6 +24,7 @@ function isAnyOverlayOpen() {
     '.settings-overlay.active',  // настройки
     '.dialogue-overlay.active',  // диалог
     '#ilgrad-forge-dialog[open]', // выбор в кузнице Ильграда
+    '#winter-dialog[open]',       // Дед Мороз и слоты костюма
     '.battle-overlay.active',    // бой
     '.travel-overlay.active',    // переход
     '.slot-picker.active',       // модалка выбора расходников

@@ -191,6 +191,10 @@
 }
 
 /* Фоны карточек Ильграда с изображением в span. */
+#winter-city .city-icon-img {
+  display: block;
+  background-image: url('../img/winter/frost.jpg');
+}
 #city-card-ilgrad-leaderboard .city-icon-img,
 [aria-controls="ilgrad-forge-dialog"] .city-icon-img { display: block; }
 

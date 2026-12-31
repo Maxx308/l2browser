@@ -171,6 +171,144 @@ body[data-inv-tinted] {
 }
 .inv-gear .equip-slot img, .inv-gear .equip-slot svg { width: 92%; height: 92%; object-fit: contain; }
 .inv-gear .equip-slot:is(:hover, :focus-visible), #inventory-grid .inv-slot:hover { border-color: #ffdc95; }
+
+/* Новогодний костюм занимает те же ячейки на экране, что и броня. */
+.winter-slot { position: relative; }
+.winter-slot:not(.show-winter) .winter-piece,
+.winter-slot.show-winter [data-slot] { display: none; }
+.winter-switch {
+  position: absolute;
+  top: 50%;
+  left: 100%;
+  transform: translateY(-50%);
+  width: clamp(24px, 6cqw, 32px);
+  height: min(36px, var(--slot));
+  padding: 0;
+  border: 1px solid #8e7654;
+  border-radius: 0 7px 7px 0;
+  color: #ffe4a8;
+  background: #192437;
+  font: 24px/1 sans-serif;
+  cursor: pointer;
+}
+.winter-switch:hover, .winter-switch:focus-visible, .show-winter .winter-switch {
+  background: #69262c;
+  border-color: #ffd890;
+}
+.winter-icon {
+  display: block;
+  width: 44px;
+  aspect-ratio: 1;
+  flex: none;
+  border-radius: 5px;
+  background: url('../img/winter/items.jpg') 0 0 / 300% 300% no-repeat;
+}
+.winter-icon[data-piece="coat"] { background-position: 50% 0; }
+.winter-icon[data-piece="pants"] { background-position: 100% 0; }
+.winter-icon[data-piece="boots"] { background-position: 0 50%; }
+.winter-icon[data-piece="gloves"] { background-position: 50% 50%; }
+.winter-icon[data-piece="toy"] { background-position: 100% 50%; }
+.winter-piece .winter-icon { width: 92%; }
+#winter-dialog {
+  width: min(480px, 94vw);
+  max-height: 88dvh;
+  margin: auto;
+  padding: 0;
+  border: 1px solid #8a6743;
+  border-radius: 6px;
+  color: #ebdcc2;
+  background: linear-gradient(130deg, #281c16, #14110f 55%, #1e1512);
+  box-shadow: inset 0 0 0 3px #100c0a, 0 12px 40px #000b;
+  font: 15px/1.45 "Segoe UI", sans-serif;
+  overflow: hidden;
+}
+#winter-dialog:not([open]) { display: none; }
+body:has(#winter-dialog.winter-visit[open]) { overflow: hidden; }
+#winter-dialog::backdrop { background: rgb(0 0 0 / 72%); }
+#winter-dialog header, .winter-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+#winter-dialog header {
+  position: sticky;
+  top: 0;
+  justify-content: space-between;
+  background: linear-gradient(#39261c, #1d1410);
+  border-bottom: 1px solid #8a6743;
+  padding: 10px 14px;
+  z-index: 1;
+}
+#winter-dialog .window-content {
+  min-height: 0;
+  padding: 0;
+  overscroll-behavior: contain;
+}
+#winter-dialog.winter-visit {
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: #14110f;
+}
+#winter-dialog.winter-visit header {
+  padding: 12px max(18px, calc((100% - 1100px) / 2));
+  border-radius: 0;
+}
+.winter-portrait { display: none; }
+.winter-visit .winter-portrait {
+  display: block;
+  height: clamp(140px, 42vw, 240px);
+  background: linear-gradient(0deg, #14110f, transparent 28%),
+    url('../img/winter/frost.jpg') center 6% / cover;
+}
+@media (min-width: 760px) {
+  #winter-dialog.winter-visit .window-content {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(380px, 500px);
+    width: min(100%, 1140px);
+    margin: 0 auto;
+    align-items: center;
+  }
+  .winter-visit .winter-portrait {
+    height: auto;
+    aspect-ratio: 1;
+    background: linear-gradient(90deg, #14110f, transparent 12%, transparent 78%, #14110f),
+      linear-gradient(0deg, #14110f, transparent 20%, transparent 90%, #14110f),
+      url('../img/winter/frost.jpg') center / cover;
+  }
+  #winter-dialog.winter-visit #winter-body { padding: 22px 20px; }
+}
+#winter-dialog h2, #winter-dialog h3 {
+  margin: 0;
+  color: #f1cf8b;
+  font: bold 20px/1.25 'Cinzel', var(--font-text, Georgia, serif);
+  text-shadow: 0 2px 4px #000;
+}
+#winter-dialog.winter-visit h2 { font-size: clamp(18px, 4vw, 25px); }
+#winter-body { padding: 14px 17px; }
+#winter-body p { margin: 12px 0; color: #d5c6b3; }
+#winter-body .winter-message { color: #ffda92; }
+#winter-body section { padding: 10px 0; border-top: 1px solid #503929; }
+#winter-body .winter-line .winter-icon { border: 1px solid #7f6241; }
+.winter-line + .winter-line { margin-top: 8px; }
+.winter-line strong, .winter-line > span:not(.winter-icon) { flex: 1 1 110px; }
+.winter-line small { display: block; font-size: 13px; font-weight: normal; color: #bba994; }
+#winter-dialog .btn {
+  padding: 7px 10px;
+  min-height: 36px;
+  font-size: 14px;
+  background: linear-gradient(#3f3026, #221813);
+  color: #f3d9a8;
+  border-color: #775634;
+}
+#winter-dialog .btn.success { background: linear-gradient(#702e2b, #3e1516); border-color: #ad7d48; }
+#winter-dialog .btn:enabled:hover { border-color: #efd38e; filter: brightness(1.16); }
 .inv-stats, .inv-stats span { display: flex; align-items: center; }
 .inv-stats {
   min-height: clamp(39px, 10cqw, 54px);

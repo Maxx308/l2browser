@@ -140,6 +140,7 @@ function renderCityView() {
     if (g) g.style.display = id === loc ? '' : 'none';
   });
   renderIlgradCommandOffer();
+  renderWinterCity();
   applyTownWindowTitles();
 }
 

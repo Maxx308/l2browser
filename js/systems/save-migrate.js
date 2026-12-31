@@ -116,6 +116,7 @@ function saveNormalizePlayer(p) {
    'guildBuffs', 'tavernBuffs', 'quests', 'expeditionKills', 'expeditionKillRemainders', 'huntPace', 'huntVariant'].forEach(k => {
     if (!saveIsPlainObject(p[k])) p[k] = saveClone(SAVE_PLAYER_DEFAULTS[k]);
   });
+  if (p.quests.winter) p.quests.winter = winterNormalize(p.quests.winter);
   for (const [id, stat] of Object.entries(p.huntRewardChoices)) {
     if (!Object.hasOwn(HUNT_REWARD_STATS, stat) || !getMonsterLocation(id)) delete p.huntRewardChoices[id];
   }

@@ -6,6 +6,7 @@ const QUEST_GUIDE_NPCS = {
 };
 
 function questGuideCanTrack(q) {
+  if (q?.id === 'winter' && !winterSeasonOpen() && (getQuestProgress('winter')?.toys || 0) < 100) return false;
   return !!q && !questLost(q) && !isQuestDone(q.id) &&
     (isQuestStarted(q.id) || isQuestOffered(q.id) || (q.id === 'firstSteps' && isQuestAvailable(q.id)));
 }
@@ -42,6 +43,13 @@ function questGuideStage(q) {
   const npc = QUEST_GUIDE_NPCS[q.id];
   const visit = (text, who = npc, loc = city) => ({text, npc: who, loc, count: 0, total: 1});
   const bag = text => ({text, bag: true, count: 0, total: 1});
+  if (q.id === 'winter') {
+    return {
+      text: winterGoal(), count: progress?.toys || 0, total: 100,
+      loc: isTownLoc(state.player.currentLocation) ? state.player.currentLocation : homeTown(),
+      selector: '#winter-city',
+    };
+  }
   if (!progress) {
     if (q.bag) return bag('Поговорить с Заплечником');
     return visit(q.id === 'firstSteps' ? 'Поговорить со Старейшиной' : 'Взять поручение · ' + q.giver);

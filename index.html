@@ -109,41 +109,41 @@ applyTextFont(getSavedTextFont());
 <!-- v0.36.2: библиотека облака (Supabase, 213 КБ) переехала вниз, к остальным скриптам:
      в шапке она задерживала показ страницы, пока не скачается целиком. -->
 
-<link rel="stylesheet" href="css/base.css?v=0.53.4">
-<link rel="stylesheet" href="css/effects.css?v=0.53.4">
-<link rel="stylesheet" href="css/monsters.css?v=0.53.4">
-<link rel="stylesheet" href="css/city-map.css?v=0.53.4">
-<link rel="stylesheet" href="css/battle.css?v=0.53.4">
-<link rel="stylesheet" href="css/debuffs.css?v=0.53.4">
-<link rel="stylesheet" href="css/battle-autostop.css?v=0.53.4">
-<link rel="stylesheet" href="css/battle-arena.css?v=0.53.4">
-<link rel="stylesheet" href="css/underwood-fall.css?v=0.53.4">
-<link rel="stylesheet" href="css/battle-session.css?v=0.53.4">
-<link rel="stylesheet" href="css/battle-rest.css?v=0.53.4">
-<link rel="stylesheet" href="css/battle-layout.css?v=0.53.4">
-<link rel="stylesheet" href="css/inventory.css?v=0.53.4">
-<link rel="stylesheet" href="css/inventory-equip.css?v=0.53.4">
-<link rel="stylesheet" href="css/inventory-slots.css?v=0.53.4">
-<link rel="stylesheet" href="css/windows.css?v=0.53.4">
-<link rel="stylesheet" href="css/screens.css?v=0.53.4">
-<link rel="stylesheet" href="css/patches.css?v=0.53.4">
-<link rel="stylesheet" href="css/matriarch.css?v=0.53.4">
-<link rel="stylesheet" href="css/settings.css?v=0.53.4">
-<link rel="stylesheet" href="css/hunt-rewards.css?v=0.53.4">
-<link rel="stylesheet" href="css/cheat.css?v=0.53.4">
-<link rel="stylesheet" href="css/overlays.css?v=0.53.4">
-<link rel="stylesheet" href="css/dialogue.css?v=0.53.4">
-<link rel="stylesheet" href="css/storage.css?v=0.53.4">
-<link rel="stylesheet" href="css/refine.css?v=0.53.4">
-<link rel="stylesheet" href="css/alchemist.css?v=0.53.4">
-<link rel="stylesheet" href="css/leaderboard.css?v=0.53.4">
-<link rel="stylesheet" href="css/hero-inspect.css?v=0.53.4">
-<link rel="stylesheet" href="css/chronicle.css?v=0.53.4">
-<link rel="stylesheet" href="css/daynight.css?v=0.53.4">
-<link rel="stylesheet" href="css/expeditions.css?v=0.53.4">
-<link rel="stylesheet" href="css/subclass.css?v=0.53.4">
-<link rel="stylesheet" href="css/vip.css?v=0.53.4">
-<link rel="stylesheet" href="css/tutorial.css?v=0.53.4">
+<link rel="stylesheet" href="css/base.css?v=0.53.5">
+<link rel="stylesheet" href="css/effects.css?v=0.53.5">
+<link rel="stylesheet" href="css/monsters.css?v=0.53.5">
+<link rel="stylesheet" href="css/city-map.css?v=0.53.5">
+<link rel="stylesheet" href="css/battle.css?v=0.53.5">
+<link rel="stylesheet" href="css/debuffs.css?v=0.53.5">
+<link rel="stylesheet" href="css/battle-autostop.css?v=0.53.5">
+<link rel="stylesheet" href="css/battle-arena.css?v=0.53.5">
+<link rel="stylesheet" href="css/underwood-fall.css?v=0.53.5">
+<link rel="stylesheet" href="css/battle-session.css?v=0.53.5">
+<link rel="stylesheet" href="css/battle-rest.css?v=0.53.5">
+<link rel="stylesheet" href="css/battle-layout.css?v=0.53.5">
+<link rel="stylesheet" href="css/inventory.css?v=0.53.5">
+<link rel="stylesheet" href="css/inventory-equip.css?v=0.53.5">
+<link rel="stylesheet" href="css/inventory-slots.css?v=0.53.5">
+<link rel="stylesheet" href="css/windows.css?v=0.53.5">
+<link rel="stylesheet" href="css/screens.css?v=0.53.5">
+<link rel="stylesheet" href="css/patches.css?v=0.53.5">
+<link rel="stylesheet" href="css/matriarch.css?v=0.53.5">
+<link rel="stylesheet" href="css/settings.css?v=0.53.5">
+<link rel="stylesheet" href="css/hunt-rewards.css?v=0.53.5">
+<link rel="stylesheet" href="css/cheat.css?v=0.53.5">
+<link rel="stylesheet" href="css/overlays.css?v=0.53.5">
+<link rel="stylesheet" href="css/dialogue.css?v=0.53.5">
+<link rel="stylesheet" href="css/storage.css?v=0.53.5">
+<link rel="stylesheet" href="css/refine.css?v=0.53.5">
+<link rel="stylesheet" href="css/alchemist.css?v=0.53.5">
+<link rel="stylesheet" href="css/leaderboard.css?v=0.53.5">
+<link rel="stylesheet" href="css/hero-inspect.css?v=0.53.5">
+<link rel="stylesheet" href="css/chronicle.css?v=0.53.5">
+<link rel="stylesheet" href="css/daynight.css?v=0.53.5">
+<link rel="stylesheet" href="css/expeditions.css?v=0.53.5">
+<link rel="stylesheet" href="css/subclass.css?v=0.53.5">
+<link rel="stylesheet" href="css/vip.css?v=0.53.5">
+<link rel="stylesheet" href="css/tutorial.css?v=0.53.5">
 </head>
 <body>
 
@@ -370,6 +370,10 @@ applyTextFont(getSavedTextFont());
         <span class="city-command-arrow" aria-hidden="true">›</span>
       </button>
       <div class="city-grid" id="city-grid-town">
+        <button type="button" class="city-card city-card-wood" id="winter-city" onclick="openWinter()" aria-haspopup="dialog" aria-controls="winter-dialog" hidden>
+          <span class="city-icon-img"></span>
+          <span class="city-card-label">Дед Мороз</span>
+        </button>
 
         <!-- v0.31: картинки Андервуда без текста (img/city/underwood), подпись — кодом.
              Старые карточки с текстом (img/city/*.webp) — запас для Ильграда. -->
@@ -1555,6 +1559,16 @@ applyTextFont(getSavedTextFont());
   </div>
 </div>
 
+<dialog id="winter-dialog" class="window-base" aria-labelledby="winter-title">
+  <header class="window-header">
+    <h2 id="winter-title">Дед Мороз</h2>
+    <button class="btn" type="button" onclick="this.closest('dialog').close()">← Назад в город</button>
+  </header>
+  <div class="window-content">
+    <div class="winter-portrait" aria-hidden="true"></div>
+    <div id="winter-body"></div>
+  </div>
+</dialog>
 <dialog class="equip-compare" id="equip-compare" aria-labelledby="equip-compare-title" oncancel="closeEquipmentComparison()">
   <header class="equip-compare-header">
     <h2 id="equip-compare-title">Сравнение снаряжения</h2>
@@ -1658,7 +1672,7 @@ applyTextFont(getSavedTextFont());
      v0.36.2: подключается здесь, а не в шапке (должна стоять раньше js/systems/cloud.js). -->
 <script src="js/vendor/supabase-2.118.0.js" defer></script>
 
-<script src="js/app.bundle.js?v=0.53.4" defer></script>
+<script src="js/app.bundle.js?v=0.53.5" defer></script>
 
 </body>
 </html>

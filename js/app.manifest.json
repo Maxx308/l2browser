@@ -63,6 +63,7 @@
     "js/systems/dialogue.js",
     "js/systems/townsfolk.js",
     "js/systems/quests.js",
+    "js/systems/winter.js",
     "js/systems/quest-guide.js",
     "js/systems/mentor.js",
     "js/systems/skill-slots.js",

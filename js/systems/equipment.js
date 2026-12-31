@@ -368,6 +368,7 @@ function renderEquipSlots() {
   }
 
   document.querySelectorAll('.equip-slot').forEach(el => {
+    if (el.classList.contains('winter-piece')) return;
     const slotKey = el.dataset.slot;
     if (slotKey === 'potionSlot' || slotKey === 'mixtureSlot') return;
     // v0.30: сумка — не снаряжение (её нельзя снять), рисуется отдельно
@@ -408,6 +409,7 @@ function renderEquipSlots() {
     }
   });
 
+  renderWinterSlots();
   renderConsumableSlots();
 }
 

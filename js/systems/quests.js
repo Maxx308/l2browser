@@ -280,6 +280,7 @@ function renderQuestJournal(box) {
   const active = [], offered = [], done = [], lost = [];
   Object.values(QUESTS).forEach(q => {
     const pr = getQuestProgress(q.id);
+    if (q.id === 'winter' && pr && !winterSeasonOpen() && pr.toys < 100) return;
     if (pr && pr.stage === 'done') done.push(q);
     else if (pr && questLost(q)) lost.push(q);   // v0.37: взято в Андервуде и не сдано до падения
     else if (pr) active.push(q);

@@ -56,6 +56,16 @@ function calculatePlayerStats(p) {
   let bonusSTR = 0, bonusDEX = 0, bonusCON = 0;
   let bonusINT = 0, bonusWIT = 0, bonusMEN = 0;
 
+  // Костюм надевается поверх брони. Число обозначает и ступень, и размер бонуса.
+  const costume = p.quests?.winter?.worn;
+  if (costume) {
+    bonusINT += costume.hat || 0;
+    bonusCON += costume.coat || 0;
+    bonusSTR += costume.pants || 0;
+    bonusDEX += costume.boots || 0;
+    bonusWIT += costume.gloves || 0;
+  }
+
   Object.values(p.equipment).forEach(item => {
     if (!item || !item.bonusStats) return;
     bonusSTR += item.bonusStats.STR || 0;

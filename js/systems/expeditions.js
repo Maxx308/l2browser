@@ -993,6 +993,7 @@ async function expResolve(early) {
     const burned = expBurnTimers(sim.ms / 1000);
 
     const kills = template ? Math.floor(sim.kills + 1e-8) : 0;
+    const toys = winterExpeditionDrop(exp, sim, kills);
     const rewardFactor = full ? 1 : 1 / (1 + EXPEDITION_FULL_BONUS);
     const rewardBudget = kills * rewardFactor;
     const rewardRolls = Math.floor(rewardBudget) + (Math.random() < rewardBudget % 1 ? 1 : 0);
@@ -1028,7 +1029,7 @@ async function expResolve(early) {
       reason: sim.ranOut ? heroText(EXPEDITION_SUPPLY_OUT_REASON.replace('%name%', sim.ranOut.name))
         : sim.pacedOut ? `${expired ? `Закончилось действие ${expired}.` : 'Усиления из замера закончились.'} Для продолжения нужен подходящий замер автоохоты.`
         : full ? '' : expPickReason(exp.loc),
-      supplies: supplyRep, burned, cards,
+      supplies: supplyRep, burned, cards, toys,
     };
     rep.bagLine = expPickBagLine(rep);
     if (typeof annalsFirst === 'function') annalsFirst('expedition.hunt');
@@ -1072,6 +1073,7 @@ function expShowReport(rep) {
     body += '<div class="exp-rep-supplies">Герой делит победы со спутниками. В личный счёт идёт половина, а нечётный остаток переносится на следующий поход на ту же цель.</div>';
     const balanceNote = Number.isFinite(rep.supplyCost) ? 'Фактические расходы на подготовку' : 'Расходы на подготовку этого похода не записаны';
     body += huntBalanceHtml(rep.gold, rep.supplyCost, balanceNote);
+    if (rep.toys) body += '<div class="exp-rep-bonus">🎄 Ёлочные игрушки · ' + expNum(rep.toys) + '</div>';
     if (rep.cards?.length) {
       body += `<div class="exp-rep-bonus">🃏 В альбоме · ${rep.cards.join(' · ')}</div>`;
     }

@@ -242,6 +242,7 @@ function awardMonsterDeath(m) {
   const oldTitle = getMonsterTitle(m.id, m.variantId);
   if (countsAsKill) {
     incrementMonsterKills(m.id, m.variantId);
+    if (winterDrop(1)) logLoot('🎄 Ёлочная игрушка · ' + getQuestProgress('winter').toys, 'log-loot');
     huntRewardOnKill(m.id, m.variantId);
   }
   const newTitle = countsAsKill ? getMonsterTitle(m.id, m.variantId) : oldTitle;

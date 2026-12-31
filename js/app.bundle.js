@@ -1,4 +1,4 @@
-// L2 BROWSER — СБОРКА v0.53.4 (build.js; правки — в js/**, а не сюда). Файлов: 120
+// L2 BROWSER — СБОРКА v0.53.5 (build.js; правки — в js/**, а не сюда). Файлов: 121
 // ==== ФАЙЛ js/data/config.js ====
 const CHEAT_MULTIPLIER = 10;
 const PROFICIENCY_MAX_LEVEL = 100;
@@ -6467,6 +6467,15 @@ return Math.min(50, total);
 // ==== ФАЙЛ js/data/changelog.js ====
 const CHANGELOG = [
 {
+version: "v0.53.5", date: "31.12.2026", title: "Новый год в Андервуде",
+changes: [
+{ icon: "🎄", text: "До 31 января 2027 года включительно Дед Мороз в Андервуде и Ильграде выдаёт поручение «Похищенные игрушки»." },
+{ icon: "⚔", text: "После принятия поручения каждый побеждённый монстр, включая босса, с шансом 1% роняет ёлочную игрушку. Игрушки не занимают места в сумке." },
+{ icon: "🎁", text: "За 100 игрушек Дед Мороз выдаёт случайную белую вещь из своего костюма. Три одинаковые вещи одного качества можно обменять на одну следующего качества, вплоть до мифического." },
+{ icon: "❄", text: "Стрелки у слотов брони переключают показ обычной экипировки и костюма. Обмен, улучшение и бонусы костюма доступны круглый год." },
+],
+},
+{
 version: "v0.53.4", date: "22.12.2026", title: "Логово Матки",
 changes: [
 { icon: "🃏", text: "Шанс выпадения карт вырос втрое в бою и экспедициях. Обычные монстры — 0,0231%, древние — 0,03%, кровавые — 0,039%." },
@@ -9101,6 +9110,17 @@ bloody: 'Кровавый голем — загадка даже для охот
 
 // ==== ФАЙЛ js/data/quests.js ====
 const QUESTS = {
+winter: {
+id: 'winter',
+name: 'Похищенные игрушки',
+giver: 'Дед Мороз', place: 'Город',
+stages: ['collect'],
+offered: () => winterSeasonOpen(),
+offer: 'Монстры утащили игрушки с ёлки. Поговори с Дедом Морозом в городе.',
+journal: 'Дед Мороз просит вернуть ёлочные игрушки. До 31 января включительно каждый побеждённый монстр может уронить одну игрушку с шансом 1%.',
+reward: 'Случайная белая вещь Деда Мороза за каждые 100 игрушек.',
+steps: [{ stage: 'collect', text: () => winterGoal() }],
+},
 firstSteps: {
 id: 'firstSteps',
 name: 'Первые шаги',
@@ -10458,6 +10478,14 @@ return;
 }
 let bonusSTR = 0, bonusDEX = 0, bonusCON = 0;
 let bonusINT = 0, bonusWIT = 0, bonusMEN = 0;
+const costume = p.quests?.winter?.worn;
+if (costume) {
+bonusINT += costume.hat || 0;
+bonusCON += costume.coat || 0;
+bonusSTR += costume.pants || 0;
+bonusDEX += costume.boots || 0;
+bonusWIT += costume.gloves || 0;
+}
 Object.values(p.equipment).forEach(item => {
 if (!item || !item.bonusStats) return;
 bonusSTR += item.bonusStats.STR || 0;
@@ -11137,6 +11165,7 @@ function saveNormalizePlayer(p) {
 'guildBuffs', 'tavernBuffs', 'quests', 'expeditionKills', 'expeditionKillRemainders', 'huntPace', 'huntVariant'].forEach(k => {
 if (!saveIsPlainObject(p[k])) p[k] = saveClone(SAVE_PLAYER_DEFAULTS[k]);
 });
+if (p.quests.winter) p.quests.winter = winterNormalize(p.quests.winter);
 for (const [id, stat] of Object.entries(p.huntRewardChoices)) {
 if (!Object.hasOwn(HUNT_REWARD_STATS, stat) || !getMonsterLocation(id)) delete p.huntRewardChoices[id];
 }
@@ -15831,6 +15860,7 @@ const selectors = [
 '.settings-overlay.active',
 '.dialogue-overlay.active',
 '#ilgrad-forge-dialog[open]',
+'#winter-dialog[open]',
 '.battle-overlay.active',
 '.travel-overlay.active',
 '.slot-picker.active',
@@ -16314,6 +16344,7 @@ const esc = escChronicle;
 const active = [], offered = [], done = [], lost = [];
 Object.values(QUESTS).forEach(q => {
 const pr = getQuestProgress(q.id);
+if (q.id === 'winter' && pr && !winterSeasonOpen() && pr.toys < 100) return;
 if (pr && pr.stage === 'done') done.push(q);
 else if (pr && questLost(q)) lost.push(q);
 else if (pr) active.push(q);
@@ -16386,6 +16417,228 @@ markQuestsSeen();
 
 ;
 
+// ==== ФАЙЛ js/systems/winter.js ====
+const WINTER_YEAR = 2026;
+const WINTER_START = new Date(WINTER_YEAR, 11, 1).getTime();
+const WINTER_END = new Date(WINTER_YEAR + 1, 1, 1).getTime();
+const WINTER_COLORS = ['white', 'green', 'blue', 'purple', 'yellow', 'red'];
+const WINTER_PIECES = {
+hat:    { slot: 'helmet',      name: 'Шапка',    stat: 'Интеллект' },
+coat:   { slot: 'armorTop',    name: 'Шуба',     stat: 'Телосложение' },
+gloves: { slot: 'gloves',      name: 'Перчатки', stat: 'Мудрость' },
+pants:  { slot: 'armorBottom', name: 'Штаны',    stat: 'Сила' },
+boots:  { slot: 'boots',       name: 'Сапоги',   stat: 'Ловкость' },
+};
+function winterSeasonOpen(now = Date.now()) {
+return now >= WINTER_START && now < WINTER_END;
+}
+function winterNormalize(raw) {
+const count = n => Number.isSafeInteger(n) && n > 0 ? n : 0;
+const quest = { stage: 'collect', toys: count(raw.toys), stock: {}, worn: {} };
+for (const key of Object.keys(WINTER_PIECES)) {
+quest.stock[key] = WINTER_COLORS.map((_, i) => count(raw.stock?.[key]?.[i]));
+const rank = count(raw.worn?.[key]);
+if (rank <= WINTER_COLORS.length) quest.worn[key] = rank;
+}
+return quest;
+}
+function winterGoal() {
+const quest = getQuestProgress('winter');
+if (!quest) return 'Поговорить с Дедом Морозом';
+if (quest.toys >= 100) return 'Обменять игрушки у Деда Мороза';
+if (!winterSeasonOpen()) return 'Сбор игрушек завершён';
+return 'Собрать ёлочные игрушки · ' + quest.toys + ' из 100';
+}
+function winterDrop(kills, time = Date.now()) {
+const quest = getQuestProgress('winter');
+if (!quest || !winterSeasonOpen(time)) return 0;
+let found = 0;
+for (let i = 0; i < kills; i++) {
+if (Math.random() < 0.01) found++;
+}
+if (found) {
+quest.toys += found;
+questJournalChanged();
+}
+return found;
+}
+function winterExpeditionDrop(exp, sim, kills) {
+const start = exp.startedLocal || exp.startedAt;
+if (!kills || !getQuestProgress('winter') || !winterSeasonOpen(start)) return 0;
+const eligible = start + sim.ms <= WINTER_END ? kills :
+Math.floor(expSimulateTrip(exp.supplies || [], exp.stages || [
+{ ms: expDurationMs(exp), kph: exp.kph || 0, use: {} },
+], WINTER_END - start).kills + 1e-8);
+return winterDrop(Math.min(kills, eligible), start);
+}
+function renderWinterCity() {
+const button = document.getElementById('winter-city');
+const quest = getQuestProgress('winter');
+button.hidden = !quest && !winterSeasonOpen();
+if (button.hidden) return;
+const town = state.player.currentLocation;
+const grid = document.getElementById('city-grid-' + town);
+if (grid && button.parentElement !== grid) grid.prepend(button);
+button.classList.toggle('city-card-stone', town === 'ilgrad');
+button.title = quest ? 'Ёлочные игрушки · ' + quest.toys + ' / 100' : 'Похищенные игрушки · до 31 января';
+}
+function renderWinterSlots() {
+const quest = getQuestProgress('winter');
+for (const [key, piece] of Object.entries(WINTER_PIECES)) {
+const armor = document.querySelector('.equip-slot[data-slot="' + piece.slot + '"]');
+if (!armor) continue;
+let row = armor.closest('.winter-slot');
+if (!quest) {
+if (row) row.replaceWith(armor);
+continue;
+}
+if (!row) {
+row = document.createElement('div');
+row.className = 'winter-slot';
+armor.before(row);
+row.append(armor);
+const costume = document.createElement('button');
+costume.type = 'button';
+costume.dataset.piece = key;
+costume.onclick = () => openWinter(key);
+const arrow = document.createElement('button');
+arrow.type = 'button';
+arrow.className = 'winter-switch';
+arrow.onclick = () => {
+hideTooltip();
+row.classList.toggle('show-winter');
+renderWinterSlots();
+};
+row.append(costume, arrow);
+}
+const rank = quest.worn[key];
+const costume = row.children[1];
+costume.className = 'equip-slot winter-piece' + (rank ? ' filled rarity-' + WINTER_COLORS[rank - 1] : '');
+costume.innerHTML = rank ? '<span class="winter-icon" data-piece="' + key + '"></span>' : '';
+costume.dataset.empty = piece.name;
+costume.title = piece.name + ' Деда Мороза' + (rank ? ' · ' + piece.stat + ' +' + rank : '');
+costume.setAttribute('aria-label', costume.title);
+const arrow = row.children[2];
+const showing = row.classList.contains('show-winter');
+arrow.textContent = showing ? '‹' : '›';
+arrow.title = showing ? 'Показать обычную броню' : 'Показать костюм · ' + piece.name;
+arrow.setAttribute('aria-label', arrow.title);
+}
+}
+function winterInCity() {
+return isTownLoc(state.player.currentLocation) && !state.travel.active && !state.battle.active && !state.player.expedition;
+}
+function openWinter(key = '') {
+const dialog = document.getElementById('winter-dialog');
+if (dialog.open || (!key && !winterInCity())) return;
+if (!key && typeof cancelWaitingForResume === 'function') cancelWaitingForResume('открыт Дед Мороз');
+dialog.dataset.piece = key;
+dialog.classList.toggle('winter-visit', !key);
+dialog.querySelector('header button').textContent = key ? 'Закрыть' : '← Назад в город';
+renderWinterDialog();
+dialog.showModal();
+dialog.querySelector('.window-content').scrollTop = 0;
+}
+function winterItemLabel(key, rank) {
+const piece = WINTER_PIECES[key];
+const rarity = RARITIES[WINTER_COLORS[rank - 1]];
+return '<span style="color:' + rarity.color + '">' + rarity.name + ' · ' + piece.stat + ' +' + rank + '</span>';
+}
+function renderWinterDialog(message = '') {
+const dialog = document.getElementById('winter-dialog');
+const key = dialog.dataset.piece;
+const quest = getQuestProgress('winter');
+const city = winterInCity();
+const body = document.getElementById('winter-body');
+document.getElementById('winter-title').textContent = key ? WINTER_PIECES[key].name + ' Деда Мороза' : 'Дед Мороз';
+if (!quest) {
+body.innerHTML = '<h3>Похищенные игрушки</h3>' +
+'<p>Зверьё растащило игрушки с нашей ёлки. Поможешь вернуть? За каждые 100 игрушек подарю одну случайную вещь из моего костюма.</p>' +
+'<p>До 31 января включительно с каждого побеждённого монстра, включая боссов, может выпасть одна игрушка. Шанс 1%.</p>' +
+'<button class="btn success" onclick="winterAction(\'accept\')">Взять поручение</button>';
+return;
+}
+let html = '';
+if (!key) {
+html += '<div class="winter-line"><span class="winter-icon" data-piece="toy"></span>' +
+'<strong>Игрушки · ' + quest.toys + ' / 100</strong>' +
+'<button class="btn success" onclick="winterAction(\'exchange\')" ' + (quest.toys < 100 ? 'disabled' : '') + '>Обменять 100</button></div>';
+html += '<p>' + (winterSeasonOpen() ? 'Сбор до 31 января включительно · шанс 1%.' : 'Сбор завершён.') +
+' За 100 игрушек даю случайную белую вещь. Три одинаковые вещи одного качества обменяю на одну следующего качества.</p>';
+}
+if (message) html += '<p class="winter-message" role="status">' + message + '</p>';
+for (const id of key ? [key] : Object.keys(WINTER_PIECES)) {
+const piece = WINTER_PIECES[id];
+const worn = quest.worn[id];
+const rows = [];
+quest.stock[id].forEach((qty, index) => {
+if (!qty) return;
+const rank = index + 1;
+const upgrade = city && rank < WINTER_COLORS.length && qty >= 3;
+rows.push('<div class="winter-line"><span>' + winterItemLabel(id, rank) + ' ×' + qty + '</span>' +
+'<button class="btn" onclick="winterAction(\'wear\',\'' + id + '\',' + rank + ')">Надеть</button>' +
+(upgrade ? '<button class="btn success" onclick="winterAction(\'upgrade\',\'' + id + '\',' + rank + ')">3 → 1 · +' + (rank + 1) + '</button>' : '') + '</div>');
+});
+html += '<section><div class="winter-line"><span class="winter-icon" data-piece="' + id + '"></span>' +
+'<strong>' + piece.name + '<small>' + (worn ? winterItemLabel(id, worn) : piece.stat + ' · пусто') + '</small></strong>' +
+(worn ? '<button class="btn" onclick="winterAction(\'remove\',\'' + id + '\')">Снять</button>' : '') + '</div>' +
+rows.join('') + '</section>';
+}
+if (key && !city) html += '<p>Обмен и улучшение у Деда Мороза в городе.</p>';
+body.innerHTML = html;
+}
+function winterAction(action, key, rank) {
+const p = state.player;
+const old = getQuestProgress('winter');
+const next = winterNormalize(old || {});
+const city = winterInCity();
+if (state.activeSlotIndex == null || p.expedition || state.travel.active || state.battle.active) return;
+let message = '';
+if (action === 'accept') {
+if (old || !city || !winterSeasonOpen()) return;
+message = 'Поручение принято. Стрелки у слотов брони показывают костюм.';
+} else if (!old) {
+return;
+} else if (action === 'exchange') {
+if (!city || next.toys < 100) return;
+const keys = Object.keys(WINTER_PIECES);
+key = keys[Math.floor(Math.random() * keys.length)];
+next.toys -= 100;
+next.stock[key][0]++;
+message = 'Получено · ' + WINTER_PIECES[key].name + ' · ' + winterItemLabel(key, 1);
+} else {
+if (!Object.hasOwn(WINTER_PIECES, key)) return;
+const stock = next.stock[key];
+const worn = next.worn[key];
+if (action === 'upgrade') {
+if (!city || rank >= WINTER_COLORS.length || !(stock[rank - 1] >= 3)) return;
+stock[rank - 1] -= 3;
+stock[rank]++;
+message = 'Улучшено · ' + winterItemLabel(key, rank + 1);
+} else if (action === 'wear' || action === 'remove') {
+if (action === 'wear' && !stock[rank - 1]) return;
+if (worn) stock[worn - 1]++;
+if (action === 'wear') stock[rank - 1]--;
+next.worn[key] = action === 'wear' ? rank : 0;
+} else return;
+}
+const player = { ...p, quests: { ...p.quests, winter: next } };
+if (action === 'wear' || action === 'remove') calculatePlayerStats(player);
+const payload = { ...currentSlotPayload(), player };
+if (!writeSlot(state.activeSlotIndex, payload)) return;
+Object.assign(p, player);
+publishCurrentSlot(payload);
+renderWinterCity();
+renderWinterSlots();
+updateCharacterPanel();
+updateTopStatus();
+renderInventoryHero();
+questJournalChanged();
+renderWinterDialog(message);
+}
+
+;
+
 // ==== ФАЙЛ js/systems/quest-guide.js ====
 const QUEST_GUIDE_NPCS = {
 firstSteps: 'elder', smithBeard: 'smith', traderBox: 'trader',
@@ -16393,6 +16646,7 @@ hostessBorka: 'hostess', refinerGift: 'refiner', mentorStone: 'mentor',
 lielShard: 'guildmage', ilgradCount: 'commander', ilgradArmor: 'commander', ilgradScouts: 'commander',
 };
 function questGuideCanTrack(q) {
+if (q?.id === 'winter' && !winterSeasonOpen() && (getQuestProgress('winter')?.toys || 0) < 100) return false;
 return !!q && !questLost(q) && !isQuestDone(q.id) &&
 (isQuestStarted(q.id) || isQuestOffered(q.id) || (q.id === 'firstSteps' && isQuestAvailable(q.id)));
 }
@@ -16424,6 +16678,13 @@ const city = q.place === 'Ильград' ? 'ilgrad' : 'town';
 const npc = QUEST_GUIDE_NPCS[q.id];
 const visit = (text, who = npc, loc = city) => ({text, npc: who, loc, count: 0, total: 1});
 const bag = text => ({text, bag: true, count: 0, total: 1});
+if (q.id === 'winter') {
+return {
+text: winterGoal(), count: progress?.toys || 0, total: 100,
+loc: isTownLoc(state.player.currentLocation) ? state.player.currentLocation : homeTown(),
+selector: '#winter-city',
+};
+}
 if (!progress) {
 if (q.bag) return bag('Поговорить с Заплечником');
 return visit(q.id === 'firstSteps' ? 'Поговорить со Старейшиной' : 'Взять поручение · ' + q.giver);
@@ -19886,6 +20147,7 @@ showToast('⚗', `${name} закончилось — слот микстуры �
 logLoot(`⚗ ${name} закончилось. Слот микстуры очищен.`, 'log-info');
 }
 document.querySelectorAll('.equip-slot').forEach(el => {
+if (el.classList.contains('winter-piece')) return;
 const slotKey = el.dataset.slot;
 if (slotKey === 'potionSlot' || slotKey === 'mixtureSlot') return;
 if (slotKey === 'bag') { if (typeof renderBagSlot === 'function') renderBagSlot(el); return; }
@@ -19920,6 +20182,7 @@ el.innerHTML = '';
 el.onclick = (!item && slotKey === 'shield') ? () => openOffhandPicker() : () => unequipSlot(slotKey);
 }
 });
+renderWinterSlots();
 renderConsumableSlots();
 }
 function renderConsumableSlots() {
@@ -25166,6 +25429,7 @@ const g = document.getElementById('city-grid-' + id);
 if (g) g.style.display = id === loc ? '' : 'none';
 });
 renderIlgradCommandOffer();
+renderWinterCity();
 applyTownWindowTitles();
 }
 const ILGRAD_WINDOW_TITLES = {
@@ -35560,6 +35824,7 @@ const countsAsKill = !m.fled;
 const oldTitle = getMonsterTitle(m.id, m.variantId);
 if (countsAsKill) {
 incrementMonsterKills(m.id, m.variantId);
+if (winterDrop(1)) logLoot('🎄 Ёлочная игрушка · ' + getQuestProgress('winter').toys, 'log-loot');
 huntRewardOnKill(m.id, m.variantId);
 }
 const newTitle = countsAsKill ? getMonsterTitle(m.id, m.variantId) : oldTitle;
@@ -40431,6 +40696,7 @@ return { name: s.name, used, left };
 }).filter(s => s.used > 0 || s.left > 0);
 const burned = expBurnTimers(sim.ms / 1000);
 const kills = template ? Math.floor(sim.kills + 1e-8) : 0;
+const toys = winterExpeditionDrop(exp, sim, kills);
 const rewardFactor = full ? 1 : 1 / (1 + EXPEDITION_FULL_BONUS);
 const rewardBudget = kills * rewardFactor;
 const rewardRolls = Math.floor(rewardBudget) + (Math.random() < rewardBudget % 1 ? 1 : 0);
@@ -40463,7 +40729,7 @@ kills, creditedKills, totalKills, xp: loot.xp, gold: loot.gold, supplyCost: exp.
 reason: sim.ranOut ? heroText(EXPEDITION_SUPPLY_OUT_REASON.replace('%name%', sim.ranOut.name))
 : sim.pacedOut ? `${expired ? `Закончилось действие ${expired}.` : 'Усиления из замера закончились.'} Для продолжения нужен подходящий замер автоохоты.`
 : full ? '' : expPickReason(exp.loc),
-supplies: supplyRep, burned, cards,
+supplies: supplyRep, burned, cards, toys,
 };
 rep.bagLine = expPickBagLine(rep);
 if (typeof annalsFirst === 'function') annalsFirst('expedition.hunt');
@@ -40502,6 +40768,7 @@ body += `<div class="exp-rep-supplies">Засчитано за этот похо
 body += '<div class="exp-rep-supplies">Герой делит победы со спутниками. В личный счёт идёт половина, а нечётный остаток переносится на следующий поход на ту же цель.</div>';
 const balanceNote = Number.isFinite(rep.supplyCost) ? 'Фактические расходы на подготовку' : 'Расходы на подготовку этого похода не записаны';
 body += huntBalanceHtml(rep.gold, rep.supplyCost, balanceNote);
+if (rep.toys) body += '<div class="exp-rep-bonus">🎄 Ёлочные игрушки · ' + expNum(rep.toys) + '</div>';
 if (rep.cards?.length) {
 body += `<div class="exp-rep-bonus">🃏 В альбоме · ${rep.cards.join(' · ')}</div>`;
 }
