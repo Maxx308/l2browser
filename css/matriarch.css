@@ -10,12 +10,44 @@
 #mat-entry[hidden],#mat-status:empty,.mat-battle #btn-repeat,.mat-battle #battle-kills { display:none!important }
 #mat-entry:hover,#mat-entry:focus-visible {border-color:#f6cb80}
 #mat-title-earned {color:#ebc27a;font-size:13px}
-#mat-dialog {padding:0 0 16px; width:min(410px,90vw); max-height:90dvh; overflow:auto; border-radius:9px; box-shadow:0 10px 60px #000}
+#mat-dialog {margin:auto; width:min(460px,94vw); max-height:90dvh; overflow:auto; border-radius:9px; box-shadow:0 10px 60px #000}
 #mat-dialog::backdrop {background:#080508ce}
 #mat-dialog img {width:100%;height:min(24dvh,190px);object-fit:cover;object-position:50% 42%}
 #mat-dialog h2 {margin:10px 10px 0;font-size:21px}
+#mat-progress {
+  margin: 14px 16px;
+  padding: 12px;
+  border: 1px solid #6f4831;
+  border-radius: 6px;
+  background: #271718;
+  text-align: left;
+  color: #e8d6bf;
+  font: 14px/1.45 var(--font-text, Georgia, serif);
+}
+#mat-progress strong { color: #ffd58a; }
+#mat-progress .mat-boss-stats { margin: 6px 0 10px; }
+#mat-progress .mat-resists { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+#mat-progress .mat-resists span {
+  padding: 3px 7px;
+  background: #3c2120;
+  border: 1px solid #815338;
+  border-radius: 4px;
+  color: #ffdfb4;
+}
+#mat-progress .mat-bonuses { margin-top: 10px; }
 #mat-dialog p {white-space:pre-line; text-align:left; font:16px/1.36 Georgia,serif;margin:12px 20px 20px;color:#eddfca}
-#mat-dialog button {margin:3px;min-height:42px}
+#mat-dialog .mat-actions {
+  position: sticky;
+  bottom: 0;
+  background: #160f10;
+  border-top: 1px solid #6f4831;
+  padding: 8px;
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+#mat-dialog button {min-height:42px}
 #mat-status {padding:4px;flex-shrink:0;font-size:clamp(12px,2.6vw,15px);background:#241019}
 #mat-status.danger {background:#5e1714;border-color:#efac71;color:#fff4d8}
 .mat-battle #bx-bg {background-image:linear-gradient(#1b040961,#1206068c),url(../img/matriarch/8.webp)!important;background-position:center 65%}

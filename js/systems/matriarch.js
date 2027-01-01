@@ -8,8 +8,37 @@ const MAT_PARTS = {
   elite: ['Гвардеец Матки', 1550, 155, 110, 85, 7],
   parasite: ['Древний Паразит', 44000, 205, 540, 320, 6],
 };
+const MAT_RESISTANCE_CAP = 60;
+const MAT_RESISTANCE_STEP = 5;
+const MAT_DAMAGE_NAMES = {
+  ...Object.fromEntries(Object.values(WEAPON_SKILLS).map(item => [item.id, item.name])),
+  ...Object.fromEntries(Object.values(ELEMENTS).map(item => [item.id, item.name])),
+  bleed: 'Кровотечение', poison: 'Яд', magic: 'Обычная магия',
+  physical: 'Физический урон', allies: 'Удары союзников',
+};
+
+function matNormalizeProgress(player) {
+  const saved = player.matriarchProgress;
+  const count = value => Number.isSafeInteger(value) && value > 0 ? value : 0;
+  const wins = Math.max(count(saved?.wins), player.matriarchSlain ? 1 : 0);
+  const bonuses = {}, resistances = {};
+  for (const stat of Object.keys(HUNT_REWARD_STATS)) {
+    const value = count(saved?.bonuses?.[stat]);
+    if (value) bonuses[stat] = Math.min(value, wins);
+  }
+  for (const kind of Object.keys(MAT_DAMAGE_NAMES)) {
+    const value = count(saved?.resistances?.[kind]);
+    if (value) resistances[kind] = Math.min(value, MAT_RESISTANCE_CAP);
+  }
+  return { wins, bonuses, resistances };
+}
+
 function matTemplate(part) {
-  const [name,hp,atk,pDef,mDef,pic] = MAT_PARTS[part];
+  const [name,baseHp,baseAtk,pDef,mDef,pic] = MAT_PARTS[part];
+  const boss = part === 'queen' || part === 'parasite';
+  const wins = boss ? state.player?.matriarchProgress?.wins || 0 : 0;
+  const hp = Math.round(baseHp * 1.15 ** wins);
+  const atk = Math.round(baseAtk * 1.02 ** wins);
   return { ...BELLY_COMMON_STATS, id:'mat_'+part, name,hp,atk,pDef,mDef,level:40,
     attackType:part === 'parasite' ? 'hybrid' : 'physical', tags:['flesh','cave'],
     art:'img/matriarch/'+pic+'.webp', goldChance:0 };
@@ -30,6 +59,7 @@ function matMessage(text) {
 }
 function matDialog(title,text,label,action,pic=0) {
   const d = document.getElementById('mat-dialog');
+  d.querySelector('#mat-progress').hidden = true;
   d.querySelector('img').src = 'img/matriarch/'+pic+'.webp';
   d.querySelector('h2').textContent = title;
   d.querySelector('p').textContent = text;
@@ -40,9 +70,25 @@ function matDialog(title,text,label,action,pic=0) {
   if (!d.open) d.showModal();
 }
 function matOffer() {
+  const progress = state.player.matriarchProgress;
+  const queen = matTemplate('queen'), parasite = matTemplate('parasite');
+  const resists = Object.entries(progress.resistances)
+    .sort((a,b) => b[1] - a[1])
+    .map(([kind, pct]) => '<span>' + MAT_DAMAGE_NAMES[kind] + ' · ' + pct + '%</span>');
+  const bonuses = Object.entries(progress.bonuses)
+    .map(([stat, value]) => HUNT_REWARD_STATS[stat] + ' +' + value);
   matDialog('Прародительница Бездны',
     'Под Ильградом роют последний ход. Останови Матку, пока он не вышел под дома.\n\nЛевое сердце лечит её, правое укрепляет панцирь. Железа рождает личинок. В ручном бою нажми на орган, чтобы выбрать цель. При угрозе «Схлопывания» выбери «Защиту».\n\nПанцирь Матки пропускает до 15% её здоровья за ход героя. Смена фазы останавливает удар. Матка и Древний Паразит вдвое снижают дополнительный урон критов.\n\nРекомендуется Т5. При поражении опыт сохраняется, потраченные зелья не возвращаются.',
     'Войти в логово',matStart);
+  const panel = document.getElementById('mat-progress');
+  panel.innerHTML = '<strong>Побед над Маткой: ' + progress.wins + '</strong>' +
+    '<div class="mat-boss-stats">Матка · ' + queen.hp.toLocaleString('ru-RU') + ' HP · атака ' + queen.atk +
+    '<br>Древний Паразит · ' + parasite.hp.toLocaleString('ru-RU') + ' HP · атака ' + parasite.atk + '</div>' +
+    '<strong>Сопротивления Матки</strong><div class="mat-resists">' + (resists.join('') || 'Пока нет') + '</div>' +
+    (bonuses.length ? '<div class="mat-bonuses">Награды героя · ' + bonuses.join(' · ') + '</div>' : '') +
+    '<div class="mat-bonuses">Победи обоих противников, чтобы навсегда получить +1 к случайной характеристике. Матка получит +5 п. п. сопротивления к виду урона, который снял ей больше всего HP. Предел — 60%.</div>';
+  panel.hidden = false;
+  document.getElementById('mat-dialog').scrollTop = 0;
 }
 function matStart() {
   const b=state.battle, p=state.player;
@@ -50,11 +96,12 @@ function matStart() {
   b.waitingForResume=false;
   b.waitingTemplate=null;
   b.repeatBattle=false;
-  b.matka={phase:1,turn:0,hero:0,skills:{},hunger:0,warning:null,rupture:0};
+  b.matka={phase:1,turn:0,hero:0,skills:{},damage:{},hunger:0,warning:null,rupture:0};
   startBattle(matTemplate('queen'),'normal');
   b.lastTarget=null;
   b.packTemplate=null;
   b.monsters[0].part='queen';
+  b.matka.queenAttack = b.monsters[0].atk;
   b.monsters[0].summoned=true;
   for (const part of ['blood','shell','nest']) matSpawn(part);
   document.getElementById('battle-window').classList.add('mat-battle');
@@ -70,14 +117,38 @@ function matClear() {
   document.getElementById('battle-window').classList.remove('mat-battle');
   document.getElementById('mat-status').textContent='';
 }
+function matVictoryReward(player, damage) {
+  const progress = player.matriarchProgress;
+  const stats = Object.keys(HUNT_REWARD_STATS);
+  const stat = stats[Math.floor(Math.random() * stats.length)];
+  progress.wins++;
+  progress.bonuses[stat] = (progress.bonuses[stat] || 0) + 1;
+  const reward = HUNT_REWARD_STATS[stat] + ' +1 навсегда';
+  logLoot('Победа над Маткой · ' + reward, 'log-loot');
+  const dominant = Object.keys(damage).sort((a,b) => damage[b] - damage[a])[0];
+  if (!dominant) return reward;
+  const previous = progress.resistances[dominant] || 0;
+  const next = Math.min(MAT_RESISTANCE_CAP, previous + MAT_RESISTANCE_STEP);
+  progress.resistances[dominant] = next;
+  const description = MAT_DAMAGE_NAMES[dominant] + ' · ' + previous + '% → ' + next + '%';
+  return reward + '\n' + (next === previous ? 'Предел сопротивления Матки · ' + MAT_DAMAGE_NAMES[dominant] + ' ' + next + '%' :
+    'Сопротивление Матки · ' + description);
+}
+
 function matEnd(won) {
+  const fight = state.battle.matka;
+  if (!fight) return;
   const p=state.player, first=won && !p.matriarchSlain;
   if (first) {
     p.matriarchSlain=true;
     p.gold+=25000;
     logLoot('Первая победа над Маткой · 25 000 оболов','log-loot');
   }
-  if (!won) {
+  let reward;
+  if (won) {
+    reward = matVictoryReward(p, fight.damage);
+    recalcStats();
+  } else {
     p.hp=p.maxHp;
     p.mp=p.maxMp;
     matMessage('Ты выбрался из логова. Опыт сохранён.');
@@ -88,10 +159,10 @@ function matEnd(won) {
   updateCharacterPanel();
   if (won) {
     window.gameSfx?.('rare_card');
-    matDialog('Глава I завершена',
-      'Золотой глаз гаснет. Впервые за много дней земля под Ильградом неподвижна. Последний прокладчик застыл в двух шагах от фундамента первого дома.'+
-      (first?'\n\nТы получил 25 000 оболов и звание «Гроза Бездны».':'')+
-      '\n\nИстория первой главы окончена. Мир остаётся открыт для охоты и путешествий.',
+    matDialog(first ? 'Глава I завершена' : 'Победа над Маткой · ' + p.matriarchProgress.wins,
+      (first ? 'Золотой глаз гаснет. Впервые за много дней земля под Ильградом неподвижна. Последний прокладчик застыл в двух шагах от фундамента первого дома.' +
+        '\n\nТы получил 25 000 оболов и звание «Гроза Бездны».\n\n' : '') +
+      reward + '\n\nВ следующем бою у Матки и Паразита будет на 15% больше здоровья и на 2% больше атаки.',
       'Продолжить игру',null,8);
   } else matDialog('Отступление','Матка осталась в глубине. Здоровье и мана восстановлены. Можно сразу вернуться в бой.','Попробовать снова',matStart,2);
 }
@@ -109,7 +180,17 @@ function matRemember(skill,data) {
 function matPhaseFloor(m, phase) {
   return Math.floor(m.maxHp * (phase === 1 ? 70 : phase === 2 ? 35 : 0) / 100);
 }
-function matDamage(m, damage) {
+function matDamageKind(kinds, sourceAlly) {
+  if (kinds.includes('bleed')) return 'bleed';
+  if (kinds.includes('poison')) return 'poison';
+  if (kinds.includes('magic')) return ELEMENT_ORDER.find(id => kinds.includes(id)) || 'magic';
+  if (kinds.includes('life')) return 'life';
+  if (sourceAlly) return 'allies';
+  const weapon = state.player.equipment.weapon;
+  return getWeaponCategory(weapon?.name) || 'physical';
+}
+
+function matDamage(m, damage, kind, hit) {
   const f = state.battle.matka;
   if (!f || (m.part !== 'queen' && m.part !== 'parasite') || damage <= 0) return damage;
   if (m.shellTurn !== f.hero) {
@@ -117,8 +198,20 @@ function matDamage(m, damage) {
     const queen = m.part === 'queen';
     const limit = Math.floor(m.maxHp * (queen ? 15 : 25) / 100);
     m.shellFloor = Math.max(m.hp - limit, queen ? matPhaseFloor(m, f.phase) : 0);
+    m.shellRemaining = m.hp - m.shellFloor;
   }
-  return Math.min(damage, Math.max(0, m.hp - m.shellFloor));
+  const available = Math.max(0, m.hp - m.shellFloor);
+  // Повторная проверка суммы серии и карт только ограничивает урон.
+  if (!kind || m.part !== 'queen') return Math.min(damage, available);
+  const pct = state.player.matriarchProgress.resistances[kind] || 0;
+  const reduced = Math.max(1, Math.floor(damage * (hit?.multiplier ?? 1) * (100 - pct) / 100));
+  // Удары одной массовой атаки рассчитываются до списания HP.
+  const dealt = Math.max(0, Math.min(reduced, available, m.shellRemaining, hit?.nonlethal ? m.hp - 1 : m.hp));
+  if (dealt > 0) {
+    m.shellRemaining -= dealt;
+    f.damage[kind] = (f.damage[kind] || 0) + dealt;
+  }
+  return dealt;
 }
 
 function matUpdate() {
@@ -130,6 +223,7 @@ function matUpdate() {
       q.hp=matPhaseFloor(q,f.phase);
       q.shellTurn=f.hero;
       q.shellFloor=q.hp;
+      q.shellRemaining=0;
       f.phase++;
       f.turn=0;
       q.art='img/matriarch/'+(f.phase-1)+'.webp';
@@ -304,7 +398,7 @@ function matTurn(m) {
   if (f.phase===3) {
     f.rupture=Math.min(60,f.turn*6);
     m.armorIgnore=f.rupture/100;
-    m.atk=Math.floor(185*(1+.08*f.turn));
+    m.atk=Math.floor(f.queenAttack*(1+.08*f.turn));
     if (f.turn%5===0 && !matFind('elite')) matSpawn('elite');
   }
   if (f.phase>=2 && f.turn%3===0) {

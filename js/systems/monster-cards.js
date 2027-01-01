@@ -32,7 +32,9 @@ function renderMonsters() {
   const entrance = document.getElementById('mat-entry');
   if (entrance) {
     entrance.hidden = loc !== 'belly';
-    entrance.textContent = state.player.matriarchSlain ? '✦ Глава I пройдена · Повторить бой' : 'Логово Матки · Финал главы I';
+    entrance.textContent = state.player.matriarchSlain
+      ? 'Логово Матки · Побед: ' + state.player.matriarchProgress.wins + ' · Повторить бой'
+      : 'Логово Матки · Финал главы I';
   }
   const list = getMonstersByLocation(loc);
 

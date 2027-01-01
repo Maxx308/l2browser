@@ -21,6 +21,7 @@ const SAVE_VERSION = 4;
 // Порядок и содержимое повторяют state.js — держать их в согласии.
 const SAVE_PLAYER_DEFAULTS = {
   matriarchSlain: false,
+  matriarchProgress: null,
   name: 'Воич', classId: null, raceId: null, level: 1, xp: 0, xpNext: 100,
   hp: 0, maxHp: 0, mp: 0, maxMp: 0,
   STR: 0, DEX: 0, CON: 0, INT: 0, WIT: 0, MEN: 0,
@@ -117,6 +118,7 @@ function saveNormalizePlayer(p) {
     if (!saveIsPlainObject(p[k])) p[k] = saveClone(SAVE_PLAYER_DEFAULTS[k]);
   });
   if (p.quests.winter) p.quests.winter = winterNormalize(p.quests.winter);
+  p.matriarchProgress = matNormalizeProgress(p);
   for (const [id, stat] of Object.entries(p.huntRewardChoices)) {
     if (!Object.hasOwn(HUNT_REWARD_STATS, stat) || !getMonsterLocation(id)) delete p.huntRewardChoices[id];
   }

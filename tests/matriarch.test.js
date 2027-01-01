@@ -11,6 +11,10 @@ const ctx = vm.createContext({
   document:{getElementById:()=>({classList:{toggle(){}}})},
   setText(){}, logCombat(){}, spawnFloatDamage(){}, onMonsterDeath(m){m.dead=true},
 });
+Object.assign(ctx, { PROFICIENCY_XP_THRESHOLDS: [], PROFICIENCY_DMG_BONUS: [], PROFICIENCY_MAX_LEVEL: 100 });
+for (const name of ['weaponSkills','elements','weaponTypes']) {
+  vm.runInContext(fs.readFileSync(path.join(__dirname,'../js/data',name+'.js'),'utf8'),ctx);
+}
 for (const name of ['matriarch','battle-aoe','battle-skills']) {
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../js/systems',name+'.js'),'utf8'),ctx);
 }
@@ -87,3 +91,69 @@ for (const part of [undefined,'shell','blood','nest','larva','elite']) {
   assert.equal(hit(m,8000),8000);
 }
 console.log('Матка — фазы, серии ударов, лечение и Паразит проверены');
+
+// Старая победа задаёт сложность второго боя, без награды задним числом.
+for (const name of ['systems/hunt-rewards', 'systems/battle-monster-kit']) {
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '../js', name + '.js'), 'utf8'), ctx);
+}
+ctx.MONSTER_TAGS = {};
+const p = ctx.state.player;
+p.matriarchSlain = true;
+p.matriarchProgress = ctx.matNormalizeProgress(p);
+const progress = p.matriarchProgress;
+assert.equal(progress.wins, 1);
+assert.deepEqual(Object.keys(progress.bonuses), []);
+assert.deepEqual(Object.keys(progress.resistances), []);
+assert.equal(ctx.matTemplate('queen').hp, 138000);
+assert.equal(ctx.matTemplate('parasite').hp, 50600);
+assert.equal(ctx.matTemplate('shell').hp, 1900);
+assert.equal(ctx.matTemplate('queen').atk, 189);
+assert.equal(ctx.matTemplate('parasite').atk, 209);
+
+// Одна серия, два вида урона. Повторный расчёт суммы не списывает HP дважды.
+Object.assign(q, ctx.matTemplate('queen'), { maxHp: 138000, index: 0 });
+b.monsters = [q];
+Object.assign(f, { hero: 100, phase: 1, damage: {} });
+p.equipment.weapon = { name: 'Меч' };
+progress.resistances.swords = 10;
+progress.resistances.fire = 20;
+const sword = ctx.monsterTagDmg(q, 10000, ['physical', 'slash']);
+const fire = ctx.monsterTagDmg(q, 20000, ['magic', 'fire']);
+assert.equal(sword, 9000);
+assert.equal(fire, 11700);
+assert.equal(ctx.aoeApply([{ m:q, dmg:sword }, { m:q, dmg:fire }]).total, 20700);
+assert.equal(ctx.monsterTagDmg(q, 1000, ['physical', 'bleed']), 0);
+assert.equal(f.damage.swords, 9000);
+assert.equal(f.damage.fire, 11700);
+assert.equal(f.damage.bleed, undefined);
+f.hero++;
+assert.equal(ctx.monsterTagDmg(q, 1000, ['physical', 'bleed']), 1000);
+assert.equal(ctx.monsterTagDmg(q, 1000, ['magic']), 1000);
+assert.equal(ctx.monsterTagDmg(q, 1000, ['physical'], {}), 1000);
+const nextParasite = { ...ctx.matTemplate('parasite'), part:'parasite', maxHp:50600 };
+assert.equal(ctx.monsterTagDmg(nextParasite, 1000, ['magic', 'fire']), 1000);
+assert.equal(f.damage.fire, 11700);
+
+Object.assign(ctx, {
+  BSESS: {peek:false}, logLoot(){}, recalcStats(){}, updateTopStatus(){},
+  updateCharacterPanel(){}, matDialog(){}, closeBattle(){ b.matka = null; },
+});
+p.gold = 25000;
+ctx.matEnd(true);
+ctx.matEnd(true);
+assert.equal(progress.wins, 2);
+assert.equal(p.gold, 25000);
+assert.equal(progress.bonuses.INT, 1);
+assert.equal(progress.resistances.fire, 25);
+assert.equal(progress.resistances.swords, 10);
+assert.equal(ctx.matTemplate('queen').hp, 158700);
+const afterWin = JSON.stringify(progress);
+b.matka = {damage:{swords:5000}};
+ctx.matEnd(false);
+assert.equal(JSON.stringify(progress), afterWin);
+assert.equal(JSON.stringify(ctx.matNormalizeProgress(JSON.parse(JSON.stringify(p)))), afterWin);
+for (let i=0; i<20; i++) ctx.matVictoryReward(p, {swords:1000, fire:10});
+assert.equal(progress.resistances.swords, 60);
+assert.equal(progress.wins, 22);
+assert.equal(progress.bonuses.INT, 21);
+console.log('Матка — рост сложности, сопротивления, награды и старые сохранения проверены');

@@ -26,7 +26,7 @@ function aoeTargets(max) {
 
 // ---------- РАСЧЁТ УДАРА ----------
 // Физический удар по одному мобу. Возвращает { miss, dmg, crit }.
-function aoePhysHit(m, mult, elemBonusPct) {
+function aoePhysHit(m, mult, elemBonusPct, quake = false) {
   const p = state.player;
   const weapon = p.equipment.weapon;
   const cat = weapon ? getWeaponCategory(weapon.name) : null;
@@ -61,7 +61,11 @@ function aoePhysHit(m, mult, elemBonusPct) {
   const light = typeof subclassOnWeaponHit === 'function' ? subclassOnWeaponHit(m) : 0;
   // v0.36.3: зарубка — у каждой цели своя (раньше массовые навыки её не учитывали)
   const hit = applyT5HitDamage(m, applyWoundMult(m, withSkillFlat(Math.max(1, dmg)) + light), false);
-  return { miss: false, dmg: monsterTagDmg(m, hit, heroPhysKinds(cat)), crit };
+  const result = { m, miss: false, dmg: hit, crit };
+  // Раскол должен удвоить удар до проверки панциря и учёта снятых HP.
+  if (quake && m.part === 'queen' && typeof subclassQuakeHit === 'function') subclassQuakeHit(result);
+  result.dmg = monsterTagDmg(m, result.dmg, heroPhysKinds(cat));
+  return result;
 }
 
 // Магический удар по одному мобу. Возвращает { miss, dmg }.
@@ -341,11 +345,11 @@ function performAoeSkill(skill, data) {
     // ---- Гном-воин: Ледяной раскол ----
     case 'quake': {
       const eb = getElementDamageBonus('ice');
-      const hits = aoeTargets(data.targets).map(m => ({ m, ...aoePhysHit(m, data.multiplier, eb), fx: 'ice' }))
+      const hits = aoeTargets(data.targets).map(m => ({ m, ...aoePhysHit(m, data.multiplier, eb, true), fx: 'ice' }))
         .map(h => ({ ...h, type: h.crit ? 'crit' : 'magic' }));
       // v0.19.1: Раскол разносит Метки Жадности на всех задетых (до урона — чтобы убитые тоже считались)
       if (typeof copyGreedMarks === 'function') copyGreedMarks(hits.filter(h => !h.miss).map(h => h.m), 'warrior');
-      if (typeof subclassQuakeHit === 'function') hits.forEach(subclassQuakeHit);   // v0.38: Раскол — замороженные ×2 и оттаивают
+      if (typeof subclassQuakeHit === 'function') hits.filter(h => h.m.part !== 'queen').forEach(subclassQuakeHit);
       let frozen = 0;
       hits.forEach(h => {
         if (h.miss || h.m.hp - h.dmg <= 0) return;

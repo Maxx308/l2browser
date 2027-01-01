@@ -76,7 +76,7 @@ function monsterTagAnnounce(m, kinds, pct) {
 }
 
 // Урон героя с учётом тегов твари. kinds — виды урона этого удара.
-function monsterTagDmg(m, dmg, kinds, sourceAlly) {
+function monsterTagDmg(m, dmg, kinds, sourceAlly, matHit) {
   const weakness = getDebuff('player', 'lichWeakness');
   if (weakness && (!sourceAlly || weakness.allyIds.includes(sourceAlly.uid))) {
     dmg = Math.max(1, Math.floor(dmg * (100 - weakness.cutPct) / 100));
@@ -103,7 +103,7 @@ function monsterTagDmg(m, dmg, kinds, sourceAlly) {
   }
   if (list.includes('fire') && monsterHasTagFlag(m, 'roots')) m.rootBlock = 3;   // огонь гасит лечение Корней
   let final = monsterManaAbsorb(m, dmg);   // весь урон героя проходит здесь — и щит маны тоже
-  if (m.part) final = matDamage(m, final);
+  if (m.part) final = matDamage(m, final, m.part === 'queen' ? matDamageKind(list, sourceAlly) : null, matHit);
   if (m.undying && final >= m.hp) {          // Неупокоенный: первый смертельный удар
     m.undying = false;
     // v0.37: не всегда, а с шансом (один бросок на тварь — на её первый смертельный удар)

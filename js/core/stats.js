@@ -56,6 +56,16 @@ function calculatePlayerStats(p) {
   let bonusSTR = 0, bonusDEX = 0, bonusCON = 0;
   let bonusINT = 0, bonusWIT = 0, bonusMEN = 0;
 
+  const mat = p.matriarchProgress?.bonuses;
+  if (mat) {
+    bonusSTR += mat.STR || 0;
+    bonusDEX += mat.DEX || 0;
+    bonusCON += mat.CON || 0;
+    bonusINT += mat.INT || 0;
+    bonusWIT += mat.WIT || 0;
+    bonusMEN += mat.MEN || 0;
+  }
+
   // Костюм надевается поверх брони. Число обозначает и ступень, и размер бонуса.
   const costume = p.quests?.winter?.worn;
   if (costume) {

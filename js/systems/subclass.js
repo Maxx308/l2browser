@@ -1782,7 +1782,7 @@ function orcOnMonsterDeath(m) {
       HEX_CURSES.forEach(id => { const deb = getDebuff('monster', id, m.index); if (deb && !getDebuff('monster', id, t.index)) addDebuff('monster', id, t.index, Object.assign({}, deb)); });
       const d = scSkillData('hxBurst');
       const per = Math.max(1, Math.floor(p.mAtk * d.pct / 100 * on.length));
-      const hits = others.map(x => ({ m: x, miss: false, dmg: monsterTagDmg(x, per, ['magic', 'death']), type: 'poison', fx: 'toxic' }));
+      const hits = others.map(x => ({ m: x, miss: false, dmg: monsterTagDmg(x, per, ['magic', 'death'], null, { nonlethal: true }), type: 'poison', fx: 'toxic' }));
       // урон — без немедленных смертей внутри чужой смерти: смертельный удар оставляет 1 HP
       hits.forEach(h => { h.m.hp = Math.max(1, h.m.hp - h.dmg); spawnFloatDamage('fighter-monster', h.dmg, 'poison', { mon: h.m }); });
       logCombat(`💥 Взрыв проклятий: ${per} каждому рядом`, 'log-entry poison', `проклятия → ${t.name}`);
@@ -2468,7 +2468,7 @@ function elfOnHeroHeal(healed, overflow) {
       const m = getCurrentMonster();
       if (m && m.hp > 0) {
         const d = scSkillData('bsSprout');
-        const dmg = monsterTagDmg(m, Math.max(1, Math.floor(overflow * d.pct / 100)), ['magic', 'life']);
+        const dmg = monsterTagDmg(m, Math.max(1, Math.floor(overflow * d.pct / 100)), ['magic', 'life'], null, { nonlethal: true });
         m.hp -= Math.min(dmg, m.hp - 1);   // росток не добивает (лечение может прийти посреди чужого хода)
         spawnFloatDamage('fighter-monster', dmg, 'magic', { mon: m });
         bladesingerLivingHeal(dmg);
@@ -2970,7 +2970,7 @@ function drowSpellAfter(skill, m, dmg) {
     const other = aoeAlive().find(x => x !== m);
     const notes = [];
     if (other) {
-      const splash = monsterTagDmg(other, Math.max(1, Math.floor(dmg * SUBCLASSES.drow_stormcaller.mods.fireball.splash / 100)), ['magic', 'lightning']);
+      const splash = monsterTagDmg(other, Math.max(1, Math.floor(dmg * SUBCLASSES.drow_stormcaller.mods.fireball.splash / 100)), ['magic', 'lightning'], null, { nonlethal: true });
       other.hp -= Math.min(splash, other.hp - 1);
       spawnFloatDamage('fighter-monster', splash, 'magic', { mon: other });
       notes.push(`отскок в ${other.name}: ${splash}`);
@@ -3235,7 +3235,7 @@ function dwarfHeat(m, n) {
     const others = aoeAlive().filter(x => x !== m);
     if (others.length) {
       const per = Math.max(1, Math.floor(p.mAtk * d.pct / 100));
-      others.forEach(x => { const dmg = monsterTagDmg(x, per, ['magic', 'fire']); x.hp = Math.max(1, x.hp - dmg); spawnFloatDamage('fighter-monster', dmg, 'fire', { mon: x }); });
+      others.forEach(x => { const dmg = monsterTagDmg(x, per, ['magic', 'fire'], null, { nonlethal: true }); x.hp = Math.max(1, x.hp - dmg); spawnFloatDamage('fighter-monster', dmg, 'fire', { mon: x }); });
       logCombat(`✨ Искры: ${m.name} вспыхивает — ${per} соседям.`, 'log-entry player-magic');
     }
     stacks = 2;
@@ -3554,7 +3554,7 @@ function dwarfOnAllyHit(a, m, mixtureMult = 1) {
     m._veinTouched = true;
     const other = aoeAlive().find(x => x !== m);
     if (other) {
-      const dmg = monsterTagDmg(other, Math.max(1, Math.floor(a.atk * 0.5 * mixtureMult * (1 + equippedCardCount('kobold') / 20))), ['physical']);
+      const dmg = monsterTagDmg(other, Math.max(1, Math.floor(a.atk * 0.5 * mixtureMult * (1 + equippedCardCount('kobold') / 20))), ['physical'], null, { nonlethal: true });
       const dealt = Math.max(0, Math.min(dmg, other.hp - 1));   // кристалл не добивает вторую цель
       other.hp -= dealt;
       other._veinTouched = true;

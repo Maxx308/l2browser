@@ -125,7 +125,9 @@ function finishT5Action() {
   const weaponMult = 1 + (category ? getWeaponDamageBonus(category) : 0) / 100;
   const raw = Math.max(1, p.pAtk + (p.offhandPAtk || 0) - (target.pDef || 0));
   const ordinary = raw * weaponMult * getMixtureAtkMult() + (e.autoDamage || 0);
-  const damage = Math.max(1, Math.floor(monsterTagDmg(target, Math.floor(ordinary), heroPhysKinds(category)) * 0.75));
+  const queen = target.part === 'queen';
+  const hitDamage = monsterTagDmg(target, Math.floor(ordinary), heroPhysKinds(category), null, queen ? { multiplier: 0.75 } : null);
+  const damage = queen ? hitDamage : Math.max(1, Math.floor(hitDamage * 0.75));
   const hit = aoeApply([{ m: target, miss: false, dmg: damage, type: 'dmg', fx: 'slash' }]);
   logCombat('⚔ Быстрый натиск наносит ' + hit.total + ' урона.', 'log-entry player-skill');
   updateBattleUI();

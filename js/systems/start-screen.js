@@ -720,6 +720,7 @@ function resetStateToFresh() {
   state.player.monsterKills = {};
   state.player.encounteredMonsters = {};
   state.player.huntRewardChoices = {};
+  state.player.matriarchProgress = { wins: 0, bonuses: {}, resistances: {} };
 
   // v0.36.3: поручения, экспедиция, темп охоты и личные настройки прошлого героя
   // не переходят новому. Раньше слот удаляли, создавали персонажа — и квесты
