@@ -28,6 +28,9 @@
 // ========================================================
 
 function switchTab(tab) {
+  if (tab === 'inventory' && !document.getElementById('panel-inventory')?.classList.contains('active')) {
+    window.gameSfx?.('bag_open');
+  }
   if (tab !== 'inventory' && document.getElementById('inv-theme')?.open) document.getElementById('inv-theme-cancel').click();
   if (tab !== 'inventory' && document.getElementById('equip-compare')?.open) closeEquipmentComparison();
   // Скрываем тултип — при переключении вкладки он не нужен.

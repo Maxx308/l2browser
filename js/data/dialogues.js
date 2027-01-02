@@ -56,17 +56,15 @@ const DIALOGUES = {
 
       choose_weapon: {
         text: 'Держи, {парень|дочка}. Выбери, с чем пойдёшь. Тут всё старое, ржавое, но послужит.',
-        options: [
-          { text: '🗡 Меч',      onSelect: () => pickStarterWeapon('sword') },
-          { text: '🪓 Топор',    onSelect: () => pickStarterWeapon('axe') },
-          { text: '🏏 Дубина',   onSelect: () => pickStarterWeapon('club') },
-          { text: '🔪 Кинжал',   onSelect: () => pickStarterWeapon('dagger') },
-          { text: '🔱 Копьё',    onSelect: () => pickStarterWeapon('spear') },
-          { text: '🏹 Лук',      onSelect: () => pickStarterWeapon('bow') },
-          { text: '🎯 Арбалет',  onSelect: () => pickStarterWeapon('crossbow') },
-          { text: '🔮 Посох',    onSelect: () => pickStarterWeapon('staff') },
-          { text: 'Позже выберу', action: 'close' },
-        ],
+        options() {
+          const names = { sword: 'Меч', axe: 'Топор', club: 'Дубина', dagger: 'Кинжал',
+            spear: 'Копьё', bow: 'Лук', crossbow: 'Арбалет', staff: 'Посох' };
+          const choices = Object.entries(names).map(([key, name]) => ({
+            text: `<img class="starter-weapon-icon" src="${STARTER_WEAPONS[key].icon}" alt="">${name}`,
+            onSelect: () => pickStarterWeapon(key),
+          }));
+          return [...choices, { text: 'Позже выберу', action: 'close' }];
+        },
       },
 
       final: {

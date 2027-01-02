@@ -117,6 +117,14 @@
   text-align: left;
   letter-spacing: calc(0.5 * var(--u));
 }
+.dialogue-option .starter-weapon-icon {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+  vertical-align: middle;
+  margin-right: 10px;
+}
+.dialogue-option:has(.starter-weapon-icon) { padding-block: 6px; }
 .dialogue-option:hover {
   border-color: var(--gold-bright);
   background: linear-gradient(180deg, #2a2a3a, #151520);

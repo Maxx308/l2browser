@@ -538,6 +538,7 @@ function closeSoon() { document.getElementById('soon-overlay').classList.remove(
 // ========================================================
 
 function initGame() {
+  startPlayerActivity();
   gameAudio.enter();
   vipPickingSeal = false;
   vipRefreshTrial(true);

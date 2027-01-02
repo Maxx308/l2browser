@@ -800,6 +800,7 @@ function craftItem(category, recipeId) {
 
   if (!addToInventory(drop)) { cost?.transfer?.cancel(); return; }
   if (!commitForgeMaterials(cost)) return;
+  window.gameSfx?.('forge_create');
 
   // ---- Лог с учётом редкости и цены ----
   const rarity = RARITIES[rarityId];
@@ -950,6 +951,7 @@ function craftItemBatch(category, recipeId, count) {
   const stack = p.inventory.find(i => i.name === res.name);
   if (stack) stack.qty += n - 1;
   if (!commitForgeMaterials(cost)) return;
+  window.gameSfx?.('forge_create');
 
   const total = price * n;
   logLoot(`⚒ Создано: ${res.name} ×${n} (−${total} 🪙)`, 'log-craft');

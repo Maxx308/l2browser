@@ -4,7 +4,44 @@ const gameAudio = (() => {
   const cfg = { master:80, music:30, battle:50, reward:65, background:false, muted:false };
   const battle = ('sword_slash sword_hit axe_hit mace_hit dagger_hit spear_hit bow_release crossbow_release ' +
     'shield_block miss critical magic_fire magic_ice magic_lightning magic_heal magic_death monster_defeat').split(' ');
-  const reward = ['loot_chord','level_up','rare_card'];
+  const lootSounds = ['loot_chord', ...RARITY_ORDER.map(r => 'loot_' + r)];
+  const interfaceSounds = ['ui_click','trade_buy','trade_sell','refine_success','refine_fail','refine_milestone',
+    'forge_create','alchemy_dust','alchemy_ascend',
+    'bag_open','bag_page','bag_equip','bag_remove'];
+  const reward = [...lootSounds,'level_up','rare_card', ...interfaceSounds];
+  let actionSound = 0;
+  function buttonClick(event) {
+    if (!event.isTrusted || !audible() || !cfg.reward) return;
+    const btn = event.target.closest?.('button,[role="button"],.btn,.tab,.city-card,[data-tab][onclick],.leaderboard-sort-btn');
+    if (!btn || btn.closest(':disabled,[aria-disabled="true"],.disabled,[inert]')) return;
+    // Let the action handler replace the ordinary click with its own sound.
+    const before = actionSound;
+    setTimeout(() => {
+      if (before === actionSound) play('ui_click');
+    },0);
+  }
+  let pendingLoot = -1, lootTimer = null;
+  function collectLoot(kill) {
+    if (!audible() || !cfg.reward || !ctx) return;
+    if (kill.gold > 0) pendingLoot = Math.max(pendingLoot,0);
+    for (const item of kill.loot || []) {
+      pendingLoot = Math.max(pendingLoot,1,RARITY_ORDER.indexOf(item.rarity)+1);
+    }
+    if (pendingLoot >= 0 && lootTimer === null) lootTimer = setTimeout(flushLoot,220);
+  }
+  function flushLoot() {
+    const delay = quietUntil - performance.now();
+    if (delay > 0) {
+      lootTimer = setTimeout(flushLoot,delay+10);
+      return;
+    }
+    const id = lootSounds[pendingLoot];
+    pendingLoot = -1;
+    lootTimer = null;
+    if (id) play(id);
+  }
+  // Три фрагмента по 640 мс в каждом боевом MP3.
+  const clipSeconds = .64, lastClip = new Map();
   const buffers = new Map(), voices = new Set(), last = new Map(), buses = {};
   let ctx, music, offset = 0, entered = false, away = false, wanted = false;
   let generation = 0, nextHit = 0, quietUntil = 0;
@@ -22,7 +59,8 @@ const gameAudio = (() => {
   function load(id) {
     if (!buffers.has(id)) {
       const url = (id === 'city' || id === 'matriarch') ? 'audio/'+id+'.mp3' : 'audio/sfx/' + id + '.mp3';
-      buffers.set(id, fetch(url).then(r => {
+      const version = battle.includes(id) ? '?mix=2' : reward.includes(id) ? '?mix=3' : '';
+      buffers.set(id, fetch(url+version).then(r => {
         if (!r.ok) throw Error(r.status);
         return r.arrayBuffer();
       }).then(data => ctx.decodeAudioData(data)).catch(() => {
@@ -83,6 +121,11 @@ const gameAudio = (() => {
   function refresh() {
     if (!ctx) return;
     const on = audible();
+    if (!on || !cfg.reward) {
+      clearTimeout(lootTimer);
+      lootTimer = null;
+      pendingLoot = -1;
+    }
     for (const k of Object.keys(buses)) buses[k].gain.setTargetAtTime(on ? cfg[k]/100 : 0,ctx.currentTime,.012);
     if (!on) {
       generation++;
@@ -96,6 +139,7 @@ const gameAudio = (() => {
     }
   }
   async function play(id, test = false) {
+    if (interfaceSounds.includes(id) && id !== 'ui_click') actionSound++;
     const group = reward.includes(id) ? 'reward' : 'battle';
     if (!ctx || !audible() || !cfg[group] || (group === 'battle' && !battle.includes(id) && !['mat_roar','mat_warn'].includes(id))) return;
     const stamp = generation, time = performance.now();
@@ -105,9 +149,9 @@ const gameAudio = (() => {
     const important = id === 'mat_warn' || id === 'mat_roar' || id === 'level_up' || id === 'rare_card';
     if (!test) {
       if (now-time > (important ? 1600 : 240)) return;
-      const gap = important ? 1100 : id === 'loot_chord' ? 850 : id === 'monster_defeat' ? 440 : 165;
+      const gap = id === 'ui_click' ? 70 : important ? 1100 : lootSounds.includes(id) ? 850 : id === 'monster_defeat' ? 440 : 165;
       if (now-(last.get(id) ?? -Infinity) < gap) return;
-      if (!important && (now < quietUntil || voices.size >= 4)) return;
+      if (!important && (now < quietUntil || (voices.size >= 4 && !lootSounds.includes(id)))) return;
       if (!important && group === 'battle' && id !== 'monster_defeat' && now < nextHit) return;
       if (important) quietUntil = now+620;
       if (group === 'battle') nextHit = now+110;
@@ -115,20 +159,31 @@ const gameAudio = (() => {
     }
     const s = ctx.createBufferSource();
     s.buffer = buffer;
+    if (interfaceSounds.includes(id)) s.playbackRate.value = .975 + Math.random()*.05;
     if (group === 'battle') s.playbackRate.value = .965 + Math.random()*.07;
     s.connect(buses[group]);
     voices.add(s);
     s.onended = () => voices.delete(s);
-    s.start();
+    if (battle.includes(id) && buffer.duration >= clipSeconds * 3 - .01) {
+      const previous = lastClip.get(id);
+      const clip = previous === undefined ? Math.floor(Math.random()*3)
+        : (previous + 1 + Math.floor(Math.random()*2)) % 3;
+      lastClip.set(id,clip);
+      s.start(0,clip*clipSeconds,clipSeconds);
+    } else {
+      s.start();
+    }
   }
   if (typeof window !== 'undefined' && window.addEventListener) {
     for (const ev of ['pointerdown','keydown','touchend','click']) window.addEventListener(ev,unlock,true);
     document.addEventListener('visibilitychange',refresh);
+    document.addEventListener('click',buttonClick,true);
     window.addEventListener('pagehide',()=>{ away = true; refresh(); });
     window.addEventListener('pageshow',()=>{ away = false; refresh(); });
     window.gameSfx = id => play(id);
   }
   return {
+    collectLoot,
     sync,
     enter() { entered = true; refresh(); },
     leave() { entered = false; refresh(); },
@@ -142,7 +197,7 @@ const gameAudio = (() => {
     test() {
       unlock();
       if (cfg.battle) play('sword_hit',true);
-      if (cfg.reward) setTimeout(()=>play('loot_chord',true),cfg.battle ? 430 : 0);
+      if (cfg.reward) setTimeout(()=>play('loot_blue',true),cfg.battle ? 430 : 0);
     }
   };
 })();

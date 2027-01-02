@@ -79,6 +79,7 @@ function tryRefineItem(item) {
   const success = roll < chance;
 
   if (!success) {
+    window.gameSfx?.('refine_fail');
     if (typeof markDeed === 'function') markDeed('refine.failed');   // v0.31: тема у мастерицы
     const scBack = typeof subclassRefineFailRefund === 'function' ? subclassRefineFailRefund(price) : 0;   // v0.38: Твёрдая рука — неудача за полцены
     if (scBack > 0) p.gold += scBack;
@@ -100,6 +101,7 @@ function tryRefineItem(item) {
 
   // Гарантированный бонус от вехи или случайный?
   const isMilestone = isMilestoneLevel(newLevel);
+  window.gameSfx?.(isMilestone ? 'refine_milestone' : 'refine_success');
   let bonus;
   if (isMilestone) {
     // Номер вехи: +5 → 1, +10 → 2, +15 → 3, +20 → 4, +25 → 5.

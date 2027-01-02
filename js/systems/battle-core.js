@@ -240,6 +240,9 @@ function renderBattleSwitches() {
     const btn = document.getElementById(id);
     btn.classList.toggle('active', on);
     btn.setAttribute('aria-pressed', String(on));
+    const label = id === 'btn-autobattle' ? 'Автобой' : 'Повтор';
+    btn.setAttribute('aria-label', label);
+    btn.textContent = label + (on ? ' · вкл' : ' · выкл');
   };
   update('btn-autobattle', state.battle.autoBattle);
   update('btn-repeat', state.battle.repeatBattle);

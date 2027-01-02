@@ -666,6 +666,7 @@ function renderInventoryPagination(pages) {
 
 function setInventoryPage(page) {
   if (page < 0 || page >= invPages()) return;
+  if (page !== state.currentInventoryPage) window.gameSfx?.('bag_page');
   state.currentInventoryPage = page;
   renderInventory();
 }

@@ -1,0 +1,7 @@
+Battle SFX mix 2 (17 files, excluding mat_warn, mat_roar and rewards)
+Reward and inventory mix 3 (loot_*, bag_*, level_up) uses the same sources, one clip per file.
+Town and UI (trade_*, refine_*, forge_create, alchemy_*, ui_click) use the same sources, one clip per file.
+Battle files only: three 640 ms clips per file. Original synthesis and edited layers from Kenney:
+https://kenney.nl/assets/rpg-audio
+https://kenney.nl/assets/impact-sounds
+Both source packs: CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/

@@ -302,3 +302,25 @@
   #leaderboard-list[data-sort="gold"]  .lb-col:not(.lb-col-gold),
   #leaderboard-list[data-sort="kills"] .lb-col:not(.lb-col-kills) { display: none; }
 }
+
+#players-tab { background-color: transparent; border: 0; font-weight: inherit; }
+#players-tab[hidden] { display: none; }
+.activity-stats, .activity-row {
+  display: flex;
+  gap: 8px;
+  padding: 12px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-dim);
+  font-size: var(--fs-base);
+  line-height: 1.5;
+}
+.activity-stats { flex-wrap: wrap; text-align: center; background: #191510; }
+.activity-stats div { flex: 1 0 70px; }
+.activity-stats b { display: block; font-size: 1.3em; }
+.activity-stats b, .activity-row b { color: var(--gold-bright); }
+.activity-row { justify-content: space-between; align-items: center; overflow-wrap: anywhere; }
+.activity-row div:last-child { text-align: right; flex-shrink: 0; }
+@media (max-width: 600px) {
+  .leaderboard-sort:has(#players-tab:not([hidden])) { display: grid; grid-template-columns: repeat(2,1fr); }
+  .activity-row, .activity-stats { padding: 8px; font-size: 12px; }
+}

@@ -88,6 +88,7 @@ function equipItem(item, toOffhand = false, chosenSlot) {
   const gainedMp = next.maxMp - oldMaxMp;
   if (gainedMp > 0) next.mp = Math.min(next.maxMp, next.mp + gainedMp);
   Object.assign(p, next);
+  window.gameSfx?.('bag_equip');
 
   renderInventory();
   renderEquipSlots();
@@ -304,6 +305,7 @@ function unequipSlot(slotKey) {
   const oldMaxMp = p.maxMp;
   p.equipment[slotKey] = null;
   p.inventory.push({ ...item, qty: 1 });
+  window.gameSfx?.('bag_remove');
   recalcStats();
   const diff = oldMaxMp - p.maxMp;
   if (diff > 0 && p.mp > p.maxMp) p.mp = p.maxMp;

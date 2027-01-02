@@ -255,6 +255,7 @@ function guestAdoptIntoAccount() {
     console.warn('[guest] перенос в аккаунт не удался:', e);
     return;
   }
+  if (moved) queueGuestActivity(uid);
   if (moved && typeof showToast === 'function') showToast('☁️', `Гостевые герои перенесены в аккаунт: ${moved}`);
 }
 
@@ -302,9 +303,11 @@ function initCloud() {
 
     supabaseClient.auth.onAuthStateChange((event, session) => {
       if (session && session.user) {
+        if (cloudUser?.id !== session.user.id) resetPlayerAccess();
         cloudUser = session.user;
       } else {
         cloudUser = null;
+        resetPlayerAccess();
         cloudSlotsCache = {};
       }
       if (session && session.user) guestAdoptIntoAccount();   // v0.37: гостевые герои → в аккаунт (до облака)

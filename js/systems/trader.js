@@ -220,6 +220,7 @@ function sellItemByKey(groupKey, count) {
 
   const total = totalSold * price;
   p.gold += total;
+  if (totalSold > 0) window.gameSfx?.('trade_sell');
 
   // Формируем читаемый лог с названием и редкостью.
   const sample = matching[0];
@@ -258,6 +259,7 @@ function buyItem(shopId, count) {
   const actualCount = Math.min(count, maxAffordable);
   const totalCost = actualCount * item.price;
   p.gold -= totalCost;
+  if (actualCount > 0) window.gameSfx?.('trade_buy');
 
   // 1. Ищем предмет с таким же shopId.
   const existing = p.inventory.find(i => i.shopId === shopId);
@@ -430,6 +432,7 @@ function buybackItem(index, count) {
   }
 
   p.gold -= cost;
+  window.gameSfx?.('trade_buy');
   it.qty = (it.qty || 1) - n;
   if (it.qty <= 0) list.splice(index, 1);
 

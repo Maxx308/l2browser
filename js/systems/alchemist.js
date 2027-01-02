@@ -381,6 +381,7 @@ function disenchantItem(item) {
   if (yieldData.gem) {
     p.inventory.splice(idx, 1);
     const got = addSoulGems(yieldData.gem, qty);
+    window.gameSfx?.('alchemy_dust');
     if (typeof bumpChronicleCounter === 'function') bumpChronicleCounter('disenchanted', qty);
     alchemistDeed('alchemy.disenchant');
     if (typeof logLoot === 'function') logLoot(`🗑 Распылено: ${item.name}${refineSuffix}${qtySuffix} → 💎 ${yieldData.gem}${got > 1 ? ' ×' + got : ''}`, 'log-craft rarity-' + yieldData.color);
@@ -401,6 +402,7 @@ function disenchantItem(item) {
 
   p.inventory.splice(idx, 1);
   addDustToInventory(yieldData.color, totalDust);
+  window.gameSfx?.('alchemy_dust');
   if (typeof bumpChronicleCounter === 'function') bumpChronicleCounter('disenchanted', qty);   // v0.30: скрытый счётчик
   alchemistDeed('alchemy.disenchant');
 
@@ -731,6 +733,7 @@ function ascendItem(item) {
   item.rarity = target;
   item.bonusStats = bonus;
   alchemistDeed('alchemy.ascend');
+  window.gameSfx?.('alchemy_ascend');
 
   recalcStats();
 
@@ -982,6 +985,7 @@ function disenchantBulk(rarity) {
     if (typeof logLoot === 'function') logLoot(`🗑 Распылено пачкой: ${gainedGems[name]} шт. → 💎 ${name} ×${got}`, 'log-craft rarity-' + SOUL_GEM_ITEMS[name].color);
   });
 
+  if (Object.keys(gained).length || Object.keys(gainedGems).length) window.gameSfx?.('alchemy_dust');
   showToast('🗑', parts.length ? parts.join(', ') : 'Распылено');
   // v0.35.1: пачка тоже идёт в скрытый счётчик (раньше считалось только поштучное)
   if (typeof bumpChronicleCounter === 'function') bumpChronicleCounter('disenchanted', totalQty);

@@ -1,4 +1,4 @@
-// L2 BROWSER — СБОРКА v0.53.6 (build.js; правки — в js/**, а не сюда). Файлов: 121
+// L2 BROWSER — СБОРКА v0.53.7 (build.js; правки — в js/**, а не сюда). Файлов: 122
 // ==== ФАЙЛ js/data/config.js ====
 const CHEAT_MULTIPLIER = 10;
 const PROFICIENCY_MAX_LEVEL = 100;
@@ -6467,6 +6467,14 @@ return Math.min(50, total);
 // ==== ФАЙЛ js/data/changelog.js ====
 const CHANGELOG = [
 {
+version: "v0.53.7", date: "02.01.2027", title: "Звуки Андервуда и первые шаги",
+changes: [
+{ icon: "⚔", text: "У оружия и заклинаний появились разные варианты звучания. При выпадении нескольких предметов слышен сигнал самой редкой находки." },
+{ icon: "🔊", text: "Добавлены звуки инвентаря, повышения уровня, торговли, подгонки, ковки, распыления и возвышения. Громкость меняется в настройках «Награды и интерфейс»." },
+{ icon: "📜", text: "Обновлены подсказки для новичков и выбор оружия у Старейшины. Кнопки автобоя и повтора показывают, включены ли они." },
+],
+},
+{
 version: "v0.53.6", date: "01.01.2027", title: "Возвращение в логово Матки",
 changes: [
 { icon: "⚔", text: "За каждую победу над Маткой и Древним Паразитом герой навсегда получает +1 к случайной характеристике. Если глава уже пройдена, в счётчик идёт одна победа, а первая награда ждёт в следующем бою." },
@@ -7802,17 +7810,15 @@ options: [
 },
 choose_weapon: {
 text: 'Держи, {парень|дочка}. Выбери, с чем пойдёшь. Тут всё старое, ржавое, но послужит.',
-options: [
-{ text: '🗡 Меч',      onSelect: () => pickStarterWeapon('sword') },
-{ text: '🪓 Топор',    onSelect: () => pickStarterWeapon('axe') },
-{ text: '🏏 Дубина',   onSelect: () => pickStarterWeapon('club') },
-{ text: '🔪 Кинжал',   onSelect: () => pickStarterWeapon('dagger') },
-{ text: '🔱 Копьё',    onSelect: () => pickStarterWeapon('spear') },
-{ text: '🏹 Лук',      onSelect: () => pickStarterWeapon('bow') },
-{ text: '🎯 Арбалет',  onSelect: () => pickStarterWeapon('crossbow') },
-{ text: '🔮 Посох',    onSelect: () => pickStarterWeapon('staff') },
-{ text: 'Позже выберу', action: 'close' },
-],
+options() {
+const names = { sword: 'Меч', axe: 'Топор', club: 'Дубина', dagger: 'Кинжал',
+spear: 'Копьё', bow: 'Лук', crossbow: 'Арбалет', staff: 'Посох' };
+const choices = Object.entries(names).map(([key, name]) => ({
+text: `<img class="starter-weapon-icon" src="${STARTER_WEAPONS[key].icon}" alt="">${name}`,
+onSelect: () => pickStarterWeapon(key),
+}));
+return [...choices, { text: 'Позже выберу', action: 'close' }];
+},
 },
 final: {
 text: 'Вот, держи. Удачи. И запомни: за воротами без оружия не ходят.',
@@ -9790,7 +9796,42 @@ const key = 'underwood.audio.v1';
 const cfg = { master:80, music:30, battle:50, reward:65, background:false, muted:false };
 const battle = ('sword_slash sword_hit axe_hit mace_hit dagger_hit spear_hit bow_release crossbow_release ' +
 'shield_block miss critical magic_fire magic_ice magic_lightning magic_heal magic_death monster_defeat').split(' ');
-const reward = ['loot_chord','level_up','rare_card'];
+const lootSounds = ['loot_chord', ...RARITY_ORDER.map(r => 'loot_' + r)];
+const interfaceSounds = ['ui_click','trade_buy','trade_sell','refine_success','refine_fail','refine_milestone',
+'forge_create','alchemy_dust','alchemy_ascend',
+'bag_open','bag_page','bag_equip','bag_remove'];
+const reward = [...lootSounds,'level_up','rare_card', ...interfaceSounds];
+let actionSound = 0;
+function buttonClick(event) {
+if (!event.isTrusted || !audible() || !cfg.reward) return;
+const btn = event.target.closest?.('button,[role="button"],.btn,.tab,.city-card,[data-tab][onclick],.leaderboard-sort-btn');
+if (!btn || btn.closest(':disabled,[aria-disabled="true"],.disabled,[inert]')) return;
+const before = actionSound;
+setTimeout(() => {
+if (before === actionSound) play('ui_click');
+},0);
+}
+let pendingLoot = -1, lootTimer = null;
+function collectLoot(kill) {
+if (!audible() || !cfg.reward || !ctx) return;
+if (kill.gold > 0) pendingLoot = Math.max(pendingLoot,0);
+for (const item of kill.loot || []) {
+pendingLoot = Math.max(pendingLoot,1,RARITY_ORDER.indexOf(item.rarity)+1);
+}
+if (pendingLoot >= 0 && lootTimer === null) lootTimer = setTimeout(flushLoot,220);
+}
+function flushLoot() {
+const delay = quietUntil - performance.now();
+if (delay > 0) {
+lootTimer = setTimeout(flushLoot,delay+10);
+return;
+}
+const id = lootSounds[pendingLoot];
+pendingLoot = -1;
+lootTimer = null;
+if (id) play(id);
+}
+const clipSeconds = .64, lastClip = new Map();
 const buffers = new Map(), voices = new Set(), last = new Map(), buses = {};
 let ctx, music, offset = 0, entered = false, away = false, wanted = false;
 let generation = 0, nextHit = 0, quietUntil = 0;
@@ -9808,7 +9849,8 @@ return entered && !away && !cfg.muted && cfg.master && (!document.hidden || cfg.
 function load(id) {
 if (!buffers.has(id)) {
 const url = (id === 'city' || id === 'matriarch') ? 'audio/'+id+'.mp3' : 'audio/sfx/' + id + '.mp3';
-buffers.set(id, fetch(url).then(r => {
+const version = battle.includes(id) ? '?mix=2' : reward.includes(id) ? '?mix=3' : '';
+buffers.set(id, fetch(url+version).then(r => {
 if (!r.ok) throw Error(r.status);
 return r.arrayBuffer();
 }).then(data => ctx.decodeAudioData(data)).catch(() => {
@@ -9869,6 +9911,11 @@ music = {track,source,fade,startAt:t-from};
 function refresh() {
 if (!ctx) return;
 const on = audible();
+if (!on || !cfg.reward) {
+clearTimeout(lootTimer);
+lootTimer = null;
+pendingLoot = -1;
+}
 for (const k of Object.keys(buses)) buses[k].gain.setTargetAtTime(on ? cfg[k]/100 : 0,ctx.currentTime,.012);
 if (!on) {
 generation++;
@@ -9882,6 +9929,7 @@ if (cfg.reward) reward.forEach(load);
 }
 }
 async function play(id, test = false) {
+if (interfaceSounds.includes(id) && id !== 'ui_click') actionSound++;
 const group = reward.includes(id) ? 'reward' : 'battle';
 if (!ctx || !audible() || !cfg[group] || (group === 'battle' && !battle.includes(id) && !['mat_roar','mat_warn'].includes(id))) return;
 const stamp = generation, time = performance.now();
@@ -9891,9 +9939,9 @@ if (!buffer || stamp !== generation || !audible() || !cfg[group] || ctx.state !=
 const important = id === 'mat_warn' || id === 'mat_roar' || id === 'level_up' || id === 'rare_card';
 if (!test) {
 if (now-time > (important ? 1600 : 240)) return;
-const gap = important ? 1100 : id === 'loot_chord' ? 850 : id === 'monster_defeat' ? 440 : 165;
+const gap = id === 'ui_click' ? 70 : important ? 1100 : lootSounds.includes(id) ? 850 : id === 'monster_defeat' ? 440 : 165;
 if (now-(last.get(id) ?? -Infinity) < gap) return;
-if (!important && (now < quietUntil || voices.size >= 4)) return;
+if (!important && (now < quietUntil || (voices.size >= 4 && !lootSounds.includes(id)))) return;
 if (!important && group === 'battle' && id !== 'monster_defeat' && now < nextHit) return;
 if (important) quietUntil = now+620;
 if (group === 'battle') nextHit = now+110;
@@ -9901,20 +9949,31 @@ last.set(id,now);
 }
 const s = ctx.createBufferSource();
 s.buffer = buffer;
+if (interfaceSounds.includes(id)) s.playbackRate.value = .975 + Math.random()*.05;
 if (group === 'battle') s.playbackRate.value = .965 + Math.random()*.07;
 s.connect(buses[group]);
 voices.add(s);
 s.onended = () => voices.delete(s);
+if (battle.includes(id) && buffer.duration >= clipSeconds * 3 - .01) {
+const previous = lastClip.get(id);
+const clip = previous === undefined ? Math.floor(Math.random()*3)
+: (previous + 1 + Math.floor(Math.random()*2)) % 3;
+lastClip.set(id,clip);
+s.start(0,clip*clipSeconds,clipSeconds);
+} else {
 s.start();
+}
 }
 if (typeof window !== 'undefined' && window.addEventListener) {
 for (const ev of ['pointerdown','keydown','touchend','click']) window.addEventListener(ev,unlock,true);
 document.addEventListener('visibilitychange',refresh);
+document.addEventListener('click',buttonClick,true);
 window.addEventListener('pagehide',()=>{ away = true; refresh(); });
 window.addEventListener('pageshow',()=>{ away = false; refresh(); });
 window.gameSfx = id => play(id);
 }
 return {
+collectLoot,
 sync,
 enter() { entered = true; refresh(); },
 leave() { entered = false; refresh(); },
@@ -9928,7 +9987,7 @@ refresh();
 test() {
 unlock();
 if (cfg.battle) play('sword_hit',true);
-if (cfg.reward) setTimeout(()=>play('loot_chord',true),cfg.battle ? 430 : 0);
+if (cfg.reward) setTimeout(()=>play('loot_blue',true),cfg.battle ? 430 : 0);
 }
 };
 })();
@@ -10920,6 +10979,9 @@ else badge.innerHTML = `НАВЫКИ <b>${p.skillPoints}</b>`;
 
 // ==== ФАЙЛ js/core/tabs.js ====
 function switchTab(tab) {
+if (tab === 'inventory' && !document.getElementById('panel-inventory')?.classList.contains('active')) {
+window.gameSfx?.('bag_open');
+}
 if (tab !== 'inventory' && document.getElementById('inv-theme')?.open) document.getElementById('inv-theme-cancel').click();
 if (tab !== 'inventory' && document.getElementById('equip-compare')?.open) closeEquipmentComparison();
 if (typeof hideTooltip === 'function') hideTooltip();
@@ -11844,6 +11906,7 @@ localStorage.removeItem(GUEST_FLAG_KEY);
 console.warn('[guest] перенос в аккаунт не удался:', e);
 return;
 }
+if (moved) queueGuestActivity(uid);
 if (moved && typeof showToast === 'function') showToast('☁️', `Гостевые герои перенесены в аккаунт: ${moved}`);
 }
 function cloudIsAdmin() {
@@ -11874,9 +11937,11 @@ supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 console.log('[cloud] Supabase-клиент инициализирован.');
 supabaseClient.auth.onAuthStateChange((event, session) => {
 if (session && session.user) {
+if (cloudUser?.id !== session.user.id) resetPlayerAccess();
 cloudUser = session.user;
 } else {
 cloudUser = null;
+resetPlayerAccess();
 cloudSlotsCache = {};
 }
 if (session && session.user) guestAdoptIntoAccount();
@@ -13151,6 +13216,7 @@ vipRefreshSeal();
 
 // ==== ФАЙЛ js/systems/leaderboard.js ====
 let __lbSortBy = 'level';
+let leaderboardRequest = 0;
 let __lbLastPushAt = 0;
 const LB_PUSH_THROTTLE_MS = 30 * 1000;
 const LB_TOP_N = 50;
@@ -13379,18 +13445,23 @@ cloudPushLeaderboard(true);
 const overlay = document.getElementById('leaderboard-overlay');
 if (!overlay) return;
 overlay.classList.add('active');
+checkPlayerAccess();
 renderLeaderboard();
 }
 function closeLeaderboard() {
+leaderboardRequest++;
+resetPlayerAccess();
 const overlay = document.getElementById('leaderboard-overlay');
 if (overlay) overlay.classList.remove('active');
 }
 function switchLeaderboardSort(sortBy) {
-if (sortBy !== 'level' && sortBy !== 'gold' && sortBy !== 'kills') return;
+if (!['level','gold','kills'].includes(sortBy) &&
+!(sortBy === 'players' && activityOwnerId && activityOwnerId === cloudUser?.id)) return;
 __lbSortBy = sortBy;
 renderLeaderboard();
 }
 async function renderLeaderboard() {
+const request = ++leaderboardRequest;
 const list = document.getElementById('leaderboard-list');
 if (!list) return;
 document.querySelectorAll('.leaderboard-sort-btn').forEach(btn => {
@@ -13398,7 +13469,9 @@ btn.classList.toggle('active', btn.dataset.sort === __lbSortBy);
 });
 list.dataset.sort = __lbSortBy;
 list.innerHTML = `<div class="leaderboard-empty">Загружаем...</div>`;
+if (__lbSortBy === 'players') return renderPlayerActivity(list, request);
 const res = await cloudFetchLeaderboard(__lbSortBy);
+if (request !== leaderboardRequest) return;
 const realRows = res.ok ? res.rows : [];
 const merged = buildMergedLeaderboard(realRows, __lbSortBy);
 const top = merged.slice(0, LB_TOP_N);
@@ -13521,6 +13594,110 @@ for (const id of ['city-card-leaderboard', 'city-card-ilgrad-leaderboard']) {
 const card = document.getElementById(id);
 if (card) card.style.display = canSee ? '' : 'none';
 }
+}
+
+;
+
+// ==== ФАЙЛ js/systems/player-activity.js ====
+const activityGuestKey = 'uw.activity.guest';
+const activityMergeKey = uid => 'uw.activity.merge.' + uid;
+let activityOwnerId = null;
+let activityLast = 0;
+let activityTimer;
+function queueGuestActivity(uid) {
+try {
+const token = localStorage.getItem(activityGuestKey);
+if (token) {
+localStorage.setItem(activityMergeKey(uid), token);
+localStorage.removeItem(activityGuestKey);
+}
+} catch {}
+}
+async function recordActivity(force = false) {
+try {
+const p = state.player;
+if (!supabaseClient || !Number.isInteger(state.activeSlotIndex) || state.activeSlotIndex < 0 ||
+!p?.name || !p.classId || (!cloudUser && !cloudIsGuest())) return;
+if (!force && (document.hidden || Date.now() - activityLast < 10000)) return;
+const uid = cloudUser?.id || null;
+const key = uid ? activityMergeKey(uid) : activityGuestKey;
+let token = localStorage.getItem(key);
+if (!uid && !token) {
+token = Array.from(crypto.getRandomValues(new Uint8Array(32)), b => b.toString(16).padStart(2,'0')).join('');
+localStorage.setItem(key,token);
+}
+activityLast = Date.now();
+const { error } = await supabaseClient.rpc('uw_record_activity', {
+nick:p.name, race_id:p.raceId || null, profession:p.classId, hero_level:p.level || 1,
+guest_token:token, expected_uid:uid
+});
+if (!error && uid && token && localStorage.getItem(key) === token) localStorage.removeItem(key);
+} catch {  }
+}
+function startPlayerActivity() {
+clearInterval(activityTimer);
+recordActivity(true);
+activityTimer = setInterval(() => recordActivity(), 120000);
+}
+document.addEventListener('visibilitychange', () => {
+if (activityTimer) recordActivity(true);
+});
+function resetPlayerAccess() {
+activityOwnerId = null;
+const btn = document.getElementById('players-tab');
+if (btn) btn.hidden = true;
+if (__lbSortBy === 'players') {
+__lbSortBy = 'level';
+const list = document.getElementById('leaderboard-list');
+if (list) list.textContent = '';
+}
+}
+async function checkPlayerAccess() {
+resetPlayerAccess();
+if (cloudUser?.email?.toLowerCase() !== CLOUD_ADMIN_EMAILS[0]) return;
+const uid = cloudUser.id;
+try {
+const {data,error} = await supabaseClient.rpc('uw_activity_owner');
+if (!error && data === true && cloudUser?.id === uid) {
+activityOwnerId = uid;
+document.getElementById('players-tab').hidden = false;
+}
+} catch {}
+}
+function playerActivityHtml(rows, now = new Date()) {
+const today = new Date(now).setHours(0,0,0,0);
+const day = offset => new Date(now.getFullYear(),now.getMonth(),now.getDate()-offset).getTime();
+const guests = rows.filter(r => r.guest).length;
+const visits = rows.filter(r => !r.from_save);
+const since = start => visits.filter(r => Date.parse(r.seen) >= start).length;
+const stats = [['Всего',rows.length],['Аккаунты',rows.length-guests],['Гости',guests],
+['Сегодня',since(today)],['За 7 дней',since(day(6))]];
+const header = '<div class="activity-stats">'+stats.map(([label,n]) =>
+`<div><b>${n}</b>${label}</div>`).join('')+'</div>';
+return header + (rows.map(r => {
+const date = new Date(r.seen);
+const when = date >= today ? 'Сегодня' : date >= day(1) ? 'Вчера' : date.toLocaleDateString('ru-RU');
+const time = date.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
+const race = hasOwnKey(RACES,r.race) ? RACES[r.race].name : r.race;
+const job = hasOwnKey(CLASSES,r.class_id) ? CLASSES[r.class_id].name : r.class_id;
+const detail = [race,job,r.lvl && 'ур. '+r.lvl].filter(Boolean).join(' · ');
+const mins = Math.floor(r.seconds/60);
+const duration = mins ? Math.floor(mins/60)+' ч '+mins%60+' мин' : 'менее минуты';
+return `<div class="activity-row"><div><b>${escapeHtml(r.hero)}</b> · ${r.guest?'Гость':'Аккаунт'}
+      <br>${escapeHtml(detail)}</div><div>${r.from_save?'Сохранение':'Последний визит'}
+      <br><b>${when}, ${time}</b>${r.from_save?'':'<br>В игре ≈ '+duration}</div></div>`;
+}).join('') || '<div class="leaderboard-empty">Пока нет игроков</div>');
+}
+async function renderPlayerActivity(list, request) {
+const uid = activityOwnerId;
+if (!uid || uid !== cloudUser?.id) return;
+let html = '<div class="leaderboard-empty">Не удалось загрузить игроков. Нажмите «Обновить».</div>';
+try {
+const {data,error} = await supabaseClient.rpc('uw_list_players');
+if (!error && Array.isArray(data)) html = playerActivityHtml(data);
+} catch {}
+if (request === leaderboardRequest && uid === cloudUser?.id && uid === activityOwnerId &&
+__lbSortBy === 'players') list.innerHTML = html;
 }
 
 ;
@@ -19615,6 +19792,7 @@ cont.appendChild(trash);
 }
 function setInventoryPage(page) {
 if (page < 0 || page >= invPages()) return;
+if (page !== state.currentInventoryPage) window.gameSfx?.('bag_page');
 state.currentInventoryPage = page;
 renderInventory();
 }
@@ -19921,6 +20099,7 @@ calculatePlayerStats(next);
 const gainedMp = next.maxMp - oldMaxMp;
 if (gainedMp > 0) next.mp = Math.min(next.maxMp, next.mp + gainedMp);
 Object.assign(p, next);
+window.gameSfx?.('bag_equip');
 renderInventory();
 renderEquipSlots();
 updateCharacterPanel();
@@ -20114,6 +20293,7 @@ return;
 const oldMaxMp = p.maxMp;
 p.equipment[slotKey] = null;
 p.inventory.push({ ...item, qty: 1 });
+window.gameSfx?.('bag_remove');
 recalcStats();
 const diff = oldMaxMp - p.maxMp;
 if (diff > 0 && p.mp > p.maxMp) p.mp = p.maxMp;
@@ -20430,6 +20610,7 @@ if (idx >= 0) p.inventory.splice(idx, 1);
 }
 const total = totalSold * price;
 p.gold += total;
+if (totalSold > 0) window.gameSfx?.('trade_sell');
 const sample = matching[0];
 const rarityId = sample.rarity || 'white';
 const rarity = (typeof RARITIES !== 'undefined') ? RARITIES[rarityId] : null;
@@ -20459,6 +20640,7 @@ if (maxAffordable <= 0) { logLoot(`Недостаточно Оболов.`, 'log
 const actualCount = Math.min(count, maxAffordable);
 const totalCost = actualCount * item.price;
 p.gold -= totalCost;
+if (actualCount > 0) window.gameSfx?.('trade_buy');
 const existing = p.inventory.find(i => i.shopId === shopId);
 if (existing) {
 existing.qty += actualCount;
@@ -20593,6 +20775,7 @@ back.id = 'item_' + Date.now() + '_' + Math.random();
 p.inventory.push(back);
 }
 p.gold -= cost;
+window.gameSfx?.('trade_buy');
 it.qty = (it.qty || 1) - n;
 if (it.qty <= 0) list.splice(index, 1);
 const refine = (it.refineLevel > 0) ? ` +${it.refineLevel}` : '';
@@ -21285,6 +21468,7 @@ drop.icon = SVG.gold;
 }
 if (!addToInventory(drop)) { cost?.transfer?.cancel(); return; }
 if (!commitForgeMaterials(cost)) return;
+window.gameSfx?.('forge_create');
 const rarity = RARITIES[rarityId];
 const bonusText = formatRarityBonus(bonusStats);
 const qualityText = drop.craftQuality === undefined ? '' : ` · качество +${drop.craftQuality}%`;
@@ -21402,6 +21586,7 @@ if (!addToInventory(drop)) { cost.transfer?.cancel(); return; }
 const stack = p.inventory.find(i => i.name === res.name);
 if (stack) stack.qty += n - 1;
 if (!commitForgeMaterials(cost)) return;
+window.gameSfx?.('forge_create');
 const total = price * n;
 logLoot(`⚒ Создано: ${res.name} ×${n} (−${total} 🪙)`, 'log-craft');
 showToast('⚒', `Создано: ${res.name} ×${n}${n < count ? ` (больше не хватило)` : ''} (−${total} 🪙)`);
@@ -22045,6 +22230,7 @@ const chance = getRefineChance(currentLevel);
 const roll = Math.random() * 100;
 const success = roll < chance;
 if (!success) {
+window.gameSfx?.('refine_fail');
 if (typeof markDeed === 'function') markDeed('refine.failed');
 const scBack = typeof subclassRefineFailRefund === 'function' ? subclassRefineFailRefund(price) : 0;
 if (scBack > 0) p.gold += scBack;
@@ -22062,6 +22248,7 @@ const oldMilestones = hasOldArmorMilestones(item);
 const newLevel = currentLevel + 1;
 item.refineLevel = newLevel;
 const isMilestone = isMilestoneLevel(newLevel);
+window.gameSfx?.(isMilestone ? 'refine_milestone' : 'refine_success');
 let bonus;
 if (isMilestone) {
 const milestoneIndex = Math.floor(newLevel / 5);
@@ -23007,6 +23194,7 @@ returnArmorCards(item);
 if (yieldData.gem) {
 p.inventory.splice(idx, 1);
 const got = addSoulGems(yieldData.gem, qty);
+window.gameSfx?.('alchemy_dust');
 if (typeof bumpChronicleCounter === 'function') bumpChronicleCounter('disenchanted', qty);
 alchemistDeed('alchemy.disenchant');
 if (typeof logLoot === 'function') logLoot(`🗑 Распылено: ${item.name}${refineSuffix}${qtySuffix} → 💎 ${yieldData.gem}${got > 1 ? ' ×' + got : ''}`, 'log-craft rarity-' + yieldData.color);
@@ -23025,6 +23213,7 @@ if (one) totalDust += one.sample;
 if (totalDust <= 0) totalDust = 1;
 p.inventory.splice(idx, 1);
 addDustToInventory(yieldData.color, totalDust);
+window.gameSfx?.('alchemy_dust');
 if (typeof bumpChronicleCounter === 'function') bumpChronicleCounter('disenchanted', qty);
 alchemistDeed('alchemy.disenchant');
 const colorTag = yieldData.color;
@@ -23277,6 +23466,7 @@ Object.keys(add).forEach(stat => { bonus[stat] = (bonus[stat] || 0) + add[stat];
 item.rarity = target;
 item.bonusStats = bonus;
 alchemistDeed('alchemy.ascend');
+window.gameSfx?.('alchemy_ascend');
 recalcStats();
 const name = `${item.name}${refineSuffix}`;
 logLoot(`⬆ Возвышение: ${name} → ${RARITIES[target].name} (${formatBonusStatsShort(add)}; −${pay.fmt(price)})`, 'log-craft rarity-' + target);
@@ -23478,6 +23668,7 @@ const got = addSoulGems(name, gainedGems[name]);
 parts.push(`💎 ${name} ×${got}`);
 if (typeof logLoot === 'function') logLoot(`🗑 Распылено пачкой: ${gainedGems[name]} шт. → 💎 ${name} ×${got}`, 'log-craft rarity-' + SOUL_GEM_ITEMS[name].color);
 });
+if (Object.keys(gained).length || Object.keys(gainedGems).length) window.gameSfx?.('alchemy_dust');
 showToast('🗑', parts.length ? parts.join(', ') : 'Распылено');
 if (typeof bumpChronicleCounter === 'function') bumpChronicleCounter('disenchanted', totalQty);
 alchemistDeed('alchemy.disenchant');
@@ -24617,7 +24808,7 @@ const TUT_TOTAL = 8;
 const TUT_SKIP_LEVEL = 5;
 let __tutKey = null;
 let __tutScrolledKey = null;
-let __tutMeetTried = false;
+let __tutMeetTried = null;
 let __tutHelloTimer = null;
 let __tutSettingsOpen = false;
 function tutorialNewHero(skip) {
@@ -24815,7 +25006,7 @@ return { key: 'lootInventoryTab', el: tutQ('.tab[data-tab="inventory"]'), ...TT(
 if (!prepared) {
 return { key: 'lootReturnToPrep', el: tutQ('#btn-close-battle'), ...TT().lootReturnToPrep };
 }
-return { key: 'final', el: null, text: TT().final.text, btn: TT().final.btn, final: true, onBtn: tutorialFinish };
+return { key: 'final', el: null, text: TT().final.text, btn: t.rewarded ? TT().final.btn : `Завершить · +${TUTORIAL_REWARD.gold} Оболов`, final: true, onBtn: tutorialFinish };
 }
 function tutRoute() {
 const p = state.player, t = p.tutorial;
@@ -24823,9 +25014,9 @@ const battle = tutIsOpen('#battle-window');
 if (tutDialogueOpen() || tutIsOpen('#travel-overlay') || document.querySelector('.travel-overlay.active')) return null;
 if (typeof bagMet === 'function' && !bagMet()) {
 if (battle || tutOtherOverlay()) return null;
-if (!__tutMeetTried) {
-__tutMeetTried = true;
-setTimeout(() => { if (tutorialActive() && !t.later && typeof startBagMeeting === 'function') startBagMeeting(); }, 900);
+if (__tutMeetTried !== t) {
+if (typeof startBagMeeting === 'function') startBagMeeting();
+if (tutDialogueOpen()) __tutMeetTried = t;
 return null;
 }
 return { key: 'meetRetry', el: null, ...TT().meetRetry, btn: 'Поговорить',
@@ -25302,7 +25493,7 @@ if (settingsOpen && !__tutSettingsOpen) renderTutorialSettings();
 __tutSettingsOpen = settingsOpen;
 const t = tutState();
 const onScreen = !!document.querySelector('.screen-overlay.active');
-if (!t || onScreen) { tutHide(); tutChip(false); if (!t) __tutMeetTried = false; return; }
+if (!t || onScreen) { tutHide(); tutChip(false); if (!t) __tutMeetTried = null; return; }
 if (t.firstLoot && !t.firstLoot.itemId && tutDeliverFirstLoot(t.firstLoot)) saveCurrentSlot();
 if (t.hello && !t.on) {
 tutChip(false);
@@ -36876,6 +37067,9 @@ const update = (id, on) => {
 const btn = document.getElementById(id);
 btn.classList.toggle('active', on);
 btn.setAttribute('aria-pressed', String(on));
+const label = id === 'btn-autobattle' ? 'Автобой' : 'Повтор';
+btn.setAttribute('aria-label', label);
+btn.textContent = label + (on ? ' · вкл' : ' · выкл');
 };
 update('btn-autobattle', state.battle.autoBattle);
 update('btn-repeat', state.battle.repeatBattle);
@@ -38978,7 +39172,7 @@ bxActionSound(ctx, ctx.actor === 'player' ? bxPlayerActionLook(ctx.skill) : bxMo
 const ev = ctx.events.find(e => e.sound);
 if (ev) window.gameSfx(ev.sound);
 if (ctx.levelUp) window.gameSfx('level_up');
-if (ctx.kills.some(k => k.gold > 0)) window.gameSfx('loot_chord');
+ctx.kills.forEach(gameAudio.collectLoot);
 }
 ctx.kills.forEach(k => { const c = BX.cards.get(k.mon); if (c) bxKillCard(c); });
 }
@@ -39084,7 +39278,7 @@ setTimeout(() => {
 if (c) bxKillCard(c);
 if (!bxOn()) return;
 if (!kill.mon.fled) window.gameSfx?.('monster_defeat');
-if (kill.gold > 0) setTimeout(() => { if (bxOn()) window.gameSfx?.('loot_chord'); }, 220);
+gameAudio.collectLoot(kill);
 const card = c ? c.card : null;
 if (card) {
 const pos = bxCenter(card);
@@ -42974,6 +43168,7 @@ document.getElementById('soon-overlay').classList.add('active');
 }
 function closeSoon() { document.getElementById('soon-overlay').classList.remove('active'); }
 function initGame() {
+startPlayerActivity();
 gameAudio.enter();
 vipPickingSeal = false;
 vipRefreshTrial(true);

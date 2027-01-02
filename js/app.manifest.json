@@ -51,6 +51,7 @@
     "js/systems/cloud.js",
     "js/systems/vip.js",
     "js/systems/leaderboard.js",
+    "js/systems/player-activity.js",
     "js/systems/hero-inspect.js",
     "js/systems/start-screen.js",
     "js/systems/mobile.js",

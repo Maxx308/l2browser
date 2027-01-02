@@ -24,7 +24,7 @@ const TUT_SKIP_LEVEL = 5;       // есть герой выше этого ур�
 
 let __tutKey = null;            // какая подсказка сейчас на экране
 let __tutScrolledKey = null;    // к какой подсказке уже прокрутили страницу
-let __tutMeetTried = false;     // знакомство с сумкой уже открывали сами
+let __tutMeetTried = null;     // знакомство с сумкой уже открывали сами
 let __tutHelloTimer = null;
 let __tutSettingsOpen = false;
 
@@ -260,7 +260,7 @@ function tutLootRoute(t, battle, prepared = true) {
   if (!prepared) {
     return { key: 'lootReturnToPrep', el: tutQ('#btn-close-battle'), ...TT().lootReturnToPrep };
   }
-  return { key: 'final', el: null, text: TT().final.text, btn: TT().final.btn, final: true, onBtn: tutorialFinish };
+  return { key: 'final', el: null, text: TT().final.text, btn: t.rewarded ? TT().final.btn : `Завершить · +${TUTORIAL_REWARD.gold} Оболов`, final: true, onBtn: tutorialFinish };
 }
 
 function tutRoute() {
@@ -271,9 +271,9 @@ function tutRoute() {
   // 1. Знакомство с сумкой — сам разговор и есть подсказка
   if (typeof bagMet === 'function' && !bagMet()) {
     if (battle || tutOtherOverlay()) return null;
-    if (!__tutMeetTried) {
-      __tutMeetTried = true;
-      setTimeout(() => { if (tutorialActive() && !t.later && typeof startBagMeeting === 'function') startBagMeeting(); }, 900);
+    if (__tutMeetTried !== t) {
+      if (typeof startBagMeeting === 'function') startBagMeeting();
+      if (tutDialogueOpen()) __tutMeetTried = t;
       return null;
     }
     return { key: 'meetRetry', el: null, ...TT().meetRetry, btn: 'Поговорить',
@@ -836,7 +836,7 @@ function tutTick() {
 
     const t = tutState();
     const onScreen = !!document.querySelector('.screen-overlay.active');   // экран входа / создания
-    if (!t || onScreen) { tutHide(); tutChip(false); if (!t) __tutMeetTried = false; return; }
+    if (!t || onScreen) { tutHide(); tutChip(false); if (!t) __tutMeetTried = null; return; }
     if (t.firstLoot && !t.firstLoot.itemId && tutDeliverFirstLoot(t.firstLoot)) saveCurrentSlot();
 
     if (t.hello && !t.on) {

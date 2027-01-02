@@ -21,6 +21,7 @@
 
 // Текущая сортировка: 'level' | 'gold' | 'kills'.
 let __lbSortBy = 'level';
+let leaderboardRequest = 0;
 
 // Последний раз, когда мы пушили в облако (для throttle).
 let __lbLastPushAt = 0;
@@ -371,10 +372,13 @@ function openLeaderboard() {
   if (!overlay) return;
 
   overlay.classList.add('active');
+  checkPlayerAccess();
   renderLeaderboard();
 }
 
 function closeLeaderboard() {
+  leaderboardRequest++;
+  resetPlayerAccess();
   const overlay = document.getElementById('leaderboard-overlay');
   if (overlay) overlay.classList.remove('active');
 }
@@ -384,7 +388,8 @@ function closeLeaderboard() {
 // ========================================================
 
 function switchLeaderboardSort(sortBy) {
-  if (sortBy !== 'level' && sortBy !== 'gold' && sortBy !== 'kills') return;
+  if (!['level','gold','kills'].includes(sortBy) &&
+      !(sortBy === 'players' && activityOwnerId && activityOwnerId === cloudUser?.id)) return;
   __lbSortBy = sortBy;
   renderLeaderboard();
 }
@@ -394,6 +399,7 @@ function switchLeaderboardSort(sortBy) {
 // ========================================================
 
 async function renderLeaderboard() {
+  const request = ++leaderboardRequest;
   const list = document.getElementById('leaderboard-list');
   if (!list) return;
 
@@ -409,7 +415,9 @@ async function renderLeaderboard() {
   list.innerHTML = `<div class="leaderboard-empty">Загружаем...</div>`;
 
   // Тянем из облака.
+  if (__lbSortBy === 'players') return renderPlayerActivity(list, request);
   const res = await cloudFetchLeaderboard(__lbSortBy);
+  if (request !== leaderboardRequest) return;
 
   const realRows = res.ok ? res.rows : [];
   const merged = buildMergedLeaderboard(realRows, __lbSortBy);
